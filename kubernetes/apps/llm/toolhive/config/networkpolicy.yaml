@@ -109,9 +109,10 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: llm
             app: toolhive-embed
-        # Replies: session storage.
+        # Replies: session storage, from the gateway's own Dragonfly.
         - matchLabels:
-            io.kubernetes.pod.namespace: database
+            io.kubernetes.pod.namespace: llm
+            app: toolhive-config-dragonfly
             app.kubernetes.io/name: dragonfly
         # Replies: the two remote backends (MCPServerEntry), which the gateway
         # calls itself with no proxy pod between.
