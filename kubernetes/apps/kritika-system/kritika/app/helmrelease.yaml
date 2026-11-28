@@ -110,12 +110,21 @@ spec:
         # The Framework's model by its real name: it moves with the active
         # file in llm/litellm/app/kustomization.yaml, as the key's scope does.
         model: litellm/qwen3.8-flash-next
+        # Holds approval from high and critical changes. The default, low,
+        # would hold it from routine updates: the rubric rates a minor of
+        # anything shared, and any 0.x minor, at least medium. A repository's
+        # .kritika.yaml can only lower it. This was confidence.risk until
+        # 0.0.129. A block turns approval on for every repository, not just
+        # those whose .kritika.yaml says approve: true (home-ops and warden
+        # both do).
+        approve:
+          risk: medium
       # After each review, one more call to the same model: the PR, its diff
       # and the review's account, no tools, for a score of 0-5 and a risk
       # rating. It cannot drop a finding (a P1 caps the score at 3, a P0 at
-      # 2); approval then needs both settings below. No gate: nothing requires
-      # the status, as main has no branch protection or ruleset and automerge
-      # PRs are not reviewed.
+      # 2); approval then needs the threshold below and review.approve's risk
+      # above. No gate: nothing requires the status, as main has no branch
+      # protection or ruleset and automerge PRs are not reviewed.
       #
       # The scorer's budget is fixed in code: 2m, the wait for a slot
       # (providers.litellm.concurrency, shared with reviews) included, and
@@ -132,10 +141,6 @@ spec:
         # the scorer's own lowers the score and shows in its reason without
         # holding the approval.
         threshold: 4
-        # Holds approval from high and critical changes. The default, low,
-        # would hold it from routine updates: the rubric rates a minor of
-        # anything shared, and any 0.x minor, at least medium.
-        risk: medium
       agent:
         # The run tool offers the runner image's curl, find, gh, grep and jq
         # plus the aqua packages in the tools key of .kritika.yaml: flate,
