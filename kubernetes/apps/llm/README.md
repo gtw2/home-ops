@@ -15,7 +15,6 @@ litellm/app/        # the proxy, its database, and the models it serves
   qwen3.6-35b-a3b.yaml     # the alternative; kustomization.yaml picks one
   models/             #   LiteLLMModel for the backends that are not the Framework's model
   virtualkeys/        #   one API key per consumer; out-of-namespace ones pushed to 1Password
-llama-desk/         # HAProxy in front of the workstation 3090 (qwen3.6-35b-a3b)
 toolhive/           # MCP tooling: the operator, the servers, and the gateway
   crds/ app/          #   operator install, split so CRDs land first
   config/             #   MCPGroup, embedding model, VirtualMCPServer, route
@@ -31,10 +30,9 @@ app that consumes them, reconciled by that app's own Kustomization.
 `client -> litellm.${SECRET_DOMAIN} (envoy-external) -> LiteLLMProxy -> llama-strix InferenceService -> Strix Halo iGPU (DRA)`
 
 Clients ask for a model by its real name (`qwen3.8-flash-next`,
-`qwen3.6-35b-a3b`, `jina-reranker-v2-base-multilingual`); every name the proxy
-serves is a hand-written `LiteLLMModel`. The Services behind them keep
-hardware or role names (`llama-strix`, `llama-desk`, `memini-rerank`), which
-clients never see.
+`jina-reranker-v2-base-multilingual`); every name the proxy serves is a
+hand-written `LiteLLMModel`. The Services behind them keep hardware or role
+names (`llama-strix`, `memini-rerank`), which clients never see.
 
 The GPU is claimed through DRA: the `framework-gpu` ResourceClaimTemplate
 requests the `gpu.amd.com` DeviceClass published by the ROCm
@@ -77,29 +75,34 @@ pointing at a 500Gi `openebs-hostpath` claim on the Framework's own NVMe
 (`nvme1n1p1`, 4.1TB). openebs-hostpath provisions fine on the tainted node: the
 localpv helper pod copies the target node's taints into its own tolerations.
 
-## The workstation 3090 (qwen3.6-35b-a3b)
+## The 3090
 
-`qwen3.6-35b-a3b` is served from the workstation's RTX 3090 by the Compose
-stack in `docker/workstation/llama-desk/` on `10.10.40.30`. It is up only while
-the desktop is not using the GPU:
+`qwen3.6-35b-a3b` used to run on the workstation's RTX 3090: a Compose stack
+behind an HAProxy Service (`llama-desk`), up only while the desktop was not
+using the GPU. The card has moved into the cluster for game streaming
+(`games/games-on-whales`), and that setup is gone. It is in git history under
+`docker/workstation/llama-desk/` and `kubernetes/apps/llm/llama-desk/`.
+`litellm/app/qwen3.6-35b-a3b.yaml` is the same model on the Framework, one of
+its options, not active.
 
-`client -> litellm (qwen3.6-35b-a3b) -> llama-desk (HAProxy) -> workstation:8080`
+Serving a model from the 3090 again is a follow-up, and it will come and go
+the same way: up only while nobody is gaming. What the workstation setup
+taught:
 
-When the workstation is down, HAProxy answers 503 at once and the request
-fails: there is no fallback to another model and no retry, so a name always
-means the model that answered, and the failure is immediate. Prompts over its
-114688 input tokens are refused the same way. Open WebUI's task calls
-(`TASK_MODEL_EXTERNAL`) use it to keep those short calls off the Framework,
-and go without titles, tags and follow-ups while it is down. Whether the 3090
-is up is `haproxy_server_status` from the llama-desk ServiceMonitor.
-
-HAProxy only sees `/health`, which a server running on the CPU still passes.
-`--device CUDA0` in the Compose file makes a lost GPU a failed start instead;
-the image comment there has the CUDA forward-compat trap that once kept it on
-the CPU for weeks.
-
-The API key is `LLAMA_DESK_API_KEY` on the 1Password `litellm` item; the
-workstation reads the same field into `/etc/llama-desk/api-keys`.
+- **No retries for it.** LiteLLM never cools down a model group's only
+  deployment, so with the global `num_retries` every request retried the dead
+  backend first: 5.6-8.1s, against 0.8s without (measured 2026-10-08). Give
+  its model `model_group_retry_policy: {<name>: {DefaultRetries: 0}}` in
+  `litellm/app/litellmproxy.yaml`. `DefaultRetries` covers every error type,
+  including a connection cut mid-request.
+- **A server on the CPU still passes `/health`.** Make a lost GPU fail the
+  start (llama-server's `--device CUDA0`) rather than serve slowly.
+- **No CUDA forward compat on a GeForce card.** llama.cpp's CUDA images ship
+  forward-compat libraries that only datacenter GPUs can use. When the image's
+  CUDA is newer than the host driver, the toolkit's CDI `enable-cuda-compat`
+  hook loads them, and CUDA init fails with error 803. The workstation server
+  ran on the CPU that way from 2026-10-08 to 2026-10-29. Pick an image whose
+  CUDA the node's driver supports, or disable the hook.
 
 ## Adding a model
 
