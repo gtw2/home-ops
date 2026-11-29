@@ -17,6 +17,11 @@ spec:
       publicUrl: https://{{ .Release.Name }}.${SECRET_DOMAIN}
       mcp: true
       verifyImages: true
+      # One render at a time. Each renders the whole repo at base and head and
+      # peaked at 664-1023Mi (7 days to 2026-11-29). Auto is 4 here (no CPU
+      # limit), so #2421, #2423 and #2424, pushed within 20 minutes, overlapped
+      # and were OOMKilled at 1Gi.
+      maxDiffConcurrency: 1
     secret:
       existingSecret: konflate-webhook-token-secret
     httpRoute:
@@ -29,13 +34,20 @@ spec:
     monitoring:
       serviceMonitor:
         enabled: true
+    # Keeps the rendered diffs, caches and git mirror across restarts. Without
+    # it, a restart forgot every render, so after the first OOM all 3 open PRs
+    # re-rendered at once and it was OOMKilled 5s after each start. With it,
+    # an open PR re-renders only if its head moved. Since 0.7 nothing prunes
+    # the source cache (config.cacheTtl does nothing): it was 26Mi after ~20h
+    # (2026-11-28), so 5Gi lasts months, and `flate cache gc` against the
+    # volume frees it.
+    persistence:
+      enabled: true
+      size: 5Gi
     resources:
       requests:
         cpu: 50m
+      # A single render reached 1023Mi on 0.6.6 against the old 1Gi. The limit
+      # sets GOMEMLIMIT (90%), so this leaves one render ~800Mi of headroom.
       limits:
-        memory: 1Gi
-        # Since 0.7, konflate never prunes its source cache (config.cacheTtl
-        # does nothing), and the cache is an emptyDir. Past this limit the
-        # pod is evicted and comes back with an empty cache. On 0.6.6 the
-        # cache was 26Mi and /tmp 15Mi after ~20h of uptime (2026-11-28).
-        ephemeral-storage: 2Gi
+        memory: 2Gi
