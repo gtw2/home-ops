@@ -246,13 +246,27 @@ joins only after the workstation has moved to other hardware. Its values in
    task talos:render NODE=tower | talosctl -n <maintenance-ip> apply-config --insecure --file /dev/stdin
    ```
 
+   There is no second way in. bond0 is the only configured link, and every
+   `talos:` task reaches the node at the `address` in `nodes/tower.yaml`. If
+   the node comes up without a network (a wrong MAC or address), the fix is
+   at the machine. The installed systemd-boot has no "reset" entry, and the
+   ISO only has one when it boots through GRUB (BIOS, not UEFI). So boot a
+   live Linux USB and wipe the 1TB:
+
+   ```sh
+   sudo wipefs --all /dev/disk/by-id/nvme-Samsung_SSD_970_EVO_Plus_1TB_S59ANM0W416325X
+   ```
+
+   With no installation left, the Talos ISO starts in maintenance mode
+   again, and the apply can be repeated.
+
 7. **Check.**
 
    ```sh
    kubectl get node tower -L node.kubernetes.io/gpu-vendor          # Ready, nvidia
    kubectl get node tower -o jsonpath='{.spec.taints}'               # nvidia.com/gpu=present:NoSchedule
    talosctl -n 10.10.40.26 get extensions                            # the NVIDIA modules, the toolkit, uinput, uhid, joydev
-   talosctl -n 10.10.40.26 read /proc/modules | grep -E '^(nvidia|uinput)'
+   talosctl -n 10.10.40.26 read /proc/modules | grep -E '^(nvidia|uinput|uhid|joydev)'
    talosctl -n 10.10.40.26 ls -l /dev/dri/by-path                    # the 3090 -> renderD128
    ```
 
@@ -274,9 +288,10 @@ Notes on the profile:
   the Ceph CSI node plugins do not tolerate the taint, so nothing here can
   mount Ceph. The Steam libraries are on `local-hostpath`.
 - **Kernel modules.** Talos autoloads none of `nvidia`, `nvidia_uvm`,
-  `nvidia_drm`, `nvidia_modeset` or `uinput`, so each has a
-  `KernelModuleConfig`. `user.max_user_namespaces`, which Steam needs, is
-  already set on every node.
+  `nvidia_drm`, `nvidia_modeset`, `uinput`, `uhid` or `joydev`, so each has a
+  `KernelModuleConfig`. An extension only ships its module, and the uhid and
+  joydev READMEs both say to load it explicitly. `user.max_user_namespaces`,
+  which Steam needs, is already set on every node.
 
 ## Changing a schematic
 

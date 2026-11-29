@@ -395,13 +395,16 @@ cgroupRankingExpression: "{Besteffort: 1.0, Burstable: 0.5, Guaranteed: 0.0, Pod
 sampleInterval: 100ms
 {% endif %}
 {% if profile == "nvidia" %}
-{% for module in ["nvidia", "nvidia_uvm", "nvidia_drm", "nvidia_modeset", "uinput"] %}
+{% for module in ["nvidia", "nvidia_uvm", "nvidia_drm", "nvidia_modeset", "uinput", "uhid", "joydev"] %}
 ---
 {% if loop.first %}
 # Talos autoloads none of these. The four NVIDIA modules come from the
 # schematic's open-kernel-modules extension, as the working reference for
-# games/games-on-whales loads them. uinput is how wolf creates a virtual
-# device for each Moonlight controller.
+# games/games-on-whales loads them. The other three are the schematic's
+# controller extensions, and each one's README says to load it this way:
+# uinput is how wolf creates a virtual device for each Moonlight controller,
+# uhid gives /dev/uhid for virtual HID pads (wolf's PS5 emulation), and joydev
+# gives the /dev/input/js* joystick interface.
 {% endif %}
 apiVersion: v1alpha1
 kind: KernelModuleConfig
