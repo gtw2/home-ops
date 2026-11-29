@@ -197,7 +197,8 @@ One step at a time, each with a check before the next.
    If only `x264`/`x265` appear, wolf cannot see CUDA, and every stream would
    be software-encoded.
 
-4. **Pair and stream.** See below. Launch Test Ball first, then Steam.
+4. **Pair and stream.** See below. Launch Test Ball first, then Steam, then
+   try a controller in Big Picture (see "Known issues").
 
 ## Pairing a device, adding a person
 
@@ -214,7 +215,16 @@ One step at a time, each with a check before the next.
 
 ## Known issues
 
-From upstream and the reference, not yet seen here:
+From upstream, the reference and the Fenrir source, not yet seen here:
+
+- **Gamepads may not reach Steam.** wolf creates each Moonlight controller
+  as a virtual device in its own pod, and this Fenrir build hands a session
+  pod only wolf's Wayland and PulseAudio sockets (`pkg/dra/cdi.go`), so Steam
+  may never see the pad. Keyboard and mouse are unaffected: they go over
+  Wayland. The reference has not tested gamepads either. If a pad does not
+  show up in Big Picture, the fix is getting wolf's `/dev/input` devices into
+  the session pod (a privileged Steam, or a Fenrir change). `devic.es/uinput`
+  does not do that: it lets Steam create devices, not see wolf's.
 
 - **One live session per Profile.** Resuming a Profile's stream from a second
   device crashes wolf, which then crash-loops. Quit on one device before

@@ -2,9 +2,17 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/app-template-5.3.0/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 #
 # Advertises /dev/uinput as the extended resource devic.es/uinput on the NVIDIA
-# game-streaming node. Moonlight gamepads become virtual controllers through
-# uinput, and Steam Input creates its own through it as well. Steam does not
-# run privileged, so it only sees /dev/uinput if a device plugin mounts it in.
+# game-streaming node, for the Steam session pod. Steam Input creates its own
+# virtual controller through uinput. Steam does not run privileged, so it can
+# open /dev/uinput only if a device plugin adds it to the pod's devices: a
+# hostPath mount shows the file, but the container's device rules block it.
+#
+# This does not bring Moonlight gamepads into a session. wolf creates those
+# through uinput itself, in its own privileged pod, and this Fenrir build hands
+# a session pod only wolf's Wayland and PulseAudio sockets (see "Known issues"
+# in games/games-on-whales/README.md). Keyboard and mouse go over Wayland and
+# need neither. It is here because the working reference runs it; whether
+# Steam needs it is untested.
 #
 # The device has to exist on the node, which means the Talos node loads the
 # uinput module (KernelModuleConfig). If it does not, this plugin advertises
