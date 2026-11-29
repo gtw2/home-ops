@@ -82,8 +82,9 @@ plus fixes. Renovate is told to leave the three Fenrir images alone (see
 
 ## Node requirements
 
-These belong to the Talos phase, not this directory. They are listed here
-because everything above assumes them.
+These belong to the Talos phase, not this directory: `talos/nodes/tower.yaml`
+and the `nvidia` profile, with the steps in `docs/talos.md` ("Adding the GPU
+node"). They are listed here because everything above assumes them.
 
 The node is the i7-12700K tower (ASUS TUF Gaming Z690-Plus WiFi D4, 128GB
 DDR4), with the 3090 in its x16 slot. It is not an MS-01, so it gets its own
@@ -91,8 +92,8 @@ Talos profile.
 
 - **BIOS:** leave the iGPU off, as it is today. The 3090 is then the only
   render node, `renderD128`, which `ks.yaml` assumes.
-- **Network:** one 10G SFP+ port (Intel 82599) and the onboard 2.5G
-  (I225-V), not the MS-01s' two 10G ports in LACP.
+- **Network:** the one 10G SFP+ port (Intel 82599), not the MS-01s' two 10G
+  ports in LACP. The onboard 2.5G is not used.
 - **Disks:** the 1TB 970 EVO Plus is the system disk. The 2TB 970 EVO Plus
   is the `local-hostpath` volume that holds the Steam libraries
   (`disk.model == "Samsung SSD 970 EVO Plus 2TB"`). Rook's `devicePathFilter`
@@ -109,9 +110,9 @@ Talos profile.
   `siderolabs/uhid` and `siderolabs/joydev` for controllers.
 - **Kernel modules:** `nvidia`, `nvidia_uvm`, `nvidia_drm`, `nvidia_modeset`
   and `uinput` (it is not autoloaded).
-- **Sysctl:** `user.max_user_namespaces` above 0 (the reference uses
-  `11255`). Talos turns user namespaces off, and Steam refuses to start
-  without them.
+- **Sysctl:** `user.max_user_namespaces` above 0. Talos turns user
+  namespaces off, and Steam refuses to start without them.
+  `talos/machineconfig.yaml.j2` already sets it to `11255` on every node.
 - **Label:** `node.kubernetes.io/gpu-vendor: nvidia`. This is what everything
   here selects on. It sits under the prefix NodeRestriction allows (see
   `docs/talos.md`).
@@ -258,13 +259,12 @@ they fit. It is accounting, not enforcement. Turning it on also means
 without one takes all of the memory and leaves no room for anything else.
 
 "AI only when nobody is gaming" needs something to evict the model when a
-session starts, as `docker/workstation/llama-desk/gpu-guard` does on the
-workstation today. Upstream's draft
-[#68](https://github.com/games-on-whales/fenrir/pull/68) adds this: it taints
-the node `NoExecute` while a session is live. That is a follow-up, as is
-moving `qwen3.6-35b-a3b` (`docker/workstation/llama-desk`) into the cluster:
-it runs on the tower today, and stops when the tower is reinstalled as this
-node.
+session starts, as the workstation's gpu-guard did for `qwen3.6-35b-a3b`.
+Upstream's draft [#68](https://github.com/games-on-whales/fenrir/pull/68)
+adds this: it taints the node `NoExecute` while a session is live. Serving a
+model from the 3090 in the cluster is a follow-up. The workstation setup is
+retired when the tower becomes this node, and `llm/README.md` ("The 3090")
+keeps what it taught.
 
 ## Upgrading
 
