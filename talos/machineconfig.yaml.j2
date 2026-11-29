@@ -48,6 +48,14 @@ machine:
         - key: llm-workload
           value: "true"
           effect: NoSchedule
+{% elif profile == "nvidia" %}
+      # Dedicate the node to game streaming: only pods tolerating
+      # nvidia.com/gpu land here. RuntimeClass/nvidia adds that toleration to
+      # every pod that uses the card (kube-system/nvidia-gpu-dra-driver).
+      registerWithTaints:
+        - key: nvidia.com/gpu
+          value: present
+          effect: NoSchedule
 {% endif %}
 {% if profile == "amd-ai" %}
     extraArgs:
@@ -138,6 +146,11 @@ machine:
     # Intel nodes' node.kubernetes.io/gpu works.
     node.kubernetes.io/gpu: "true"
     node.kubernetes.io/gpu-vendor: amd
+{% elif profile == "nvidia" %}
+    # gpu-vendor is what the NVIDIA DRA driver, the uinput device plugin and
+    # games-on-whales select on. Same allowed prefix as above.
+    node.kubernetes.io/gpu: "true"
+    node.kubernetes.io/gpu-vendor: nvidia
 {% else %}
     node.kubernetes.io/gpu: "true"
 {% endif %}
@@ -251,7 +264,7 @@ provisioning:
     match: '{{ localHostpathMatch }}'
   minSize: {{ localHostpathMinSize }}
 ---
-# UPS-driven shutdown. The nut-client extension (in both schematics) runs
+# UPS-driven shutdown. The nut-client extension (in every schematic) runs
 # upsmon on the node as a secondary of the NUT server on tank. When tank
 # declares a forced shutdown, upsmon runs /sbin/poweroff: Talos's own init
 # binary, which asks machined over the node's local socket for an ordinary
@@ -278,10 +291,11 @@ configFiles:
       SHUTDOWNCMD "/sbin/poweroff"
       SHUTDOWNEXIT no
     mountPath: /usr/local/etc/nut/upsmon.conf
-{% if profile == "amd-ai" %}
+{% if profile in ["amd-ai", "nvidia"] %}
 ---
-# Single onboard NIC. Bonded with one link so a second can be added later
-# without renumbering addresses or rewriting this block.
+# A single NIC: the Framework's onboard port, or the tower's 10G SFP+ (its
+# onboard 2.5G is left unconfigured). Bonded with one link so a second can be
+# added later without renumbering addresses or rewriting this block.
 apiVersion: v1alpha1
 kind: LinkAliasConfig
 name: bond0-m0
@@ -379,4 +393,21 @@ kind: OOMConfig
 triggerExpression: 'memory_full_avg10 > 20.0 && d_memory_full_avg10 > 0.0 && time_since_trigger > duration("500ms")'
 cgroupRankingExpression: "{Besteffort: 1.0, Burstable: 0.5, Guaranteed: 0.0, Podruntime: 0.0, System: 0.0}[class] * double(memory_current.orValue(0u))"
 sampleInterval: 100ms
+{% endif %}
+{% if profile == "nvidia" %}
+{% for module in ["nvidia", "nvidia_uvm", "nvidia_drm", "nvidia_modeset", "uinput", "uhid", "joydev"] %}
+---
+{% if loop.first %}
+# Talos autoloads none of these. The four NVIDIA modules come from the
+# schematic's open-kernel-modules extension, as the working reference for
+# games/games-on-whales loads them. The other three are the schematic's
+# controller extensions, and each one's README says to load it this way:
+# uinput is how wolf creates a virtual device for each Moonlight controller,
+# uhid gives /dev/uhid for virtual HID pads (wolf's PS5 emulation), and joydev
+# gives the /dev/input/js* joystick interface.
+{% endif %}
+apiVersion: v1alpha1
+kind: KernelModuleConfig
+name: {{ module }}
+{% endfor %}
 {% endif %}
