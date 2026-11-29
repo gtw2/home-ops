@@ -1,0 +1,25 @@
+---
+# The i7-12700K tower with the RTX 3090 (ASUS TUF Gaming Z690-Plus WiFi D4,
+# 128GB DDR4), dedicated to games/games-on-whales. The values below were read
+# off the hardware under Arch on 2026-11-28. Confirm them in maintenance mode
+# before the first apply (docs/talos.md, "Adding the GPU node").
+hostname: tower
+profile: nvidia
+controlPlane: false
+
+# The 1TB Samsung 970 EVO Plus.
+installDiskSerial: S59ANM0W416325X
+
+# The Intel 82599 10G SFP+ port, on USW Pro Aggregation p27 with Production as
+# its native VLAN and MTU 9000, as the workstation uses it today.
+primaryNic: "98:b7:85:8a:19:8a"
+
+# Outside the Cilium LB pool, which skips .21-.39 for static hosts.
+address: 10.10.40.26/24
+mtu: 9000
+
+# The 2TB Samsung 970 EVO Plus holds the Steam libraries: four at 400Gi, about
+# 1.72TB. Rook's devicePathFilter matches only the U.2 drives, so it leaves
+# this disk alone.
+localHostpathMatch: disk.model == "Samsung SSD 970 EVO Plus 2TB" && !system_disk
+localHostpathMinSize: 1.8TB

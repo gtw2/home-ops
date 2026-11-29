@@ -98,7 +98,8 @@ schematic and the network topology:
 | profile  | hardware                        | network                                    |
 | -------- | ------------------------------- | ------------------------------------------ |
 | `intel`  | Intel NUC-class, dual NIC       | 10G LACP `bond0` + 2.5G mgmt `bond1` (VLAN 5), VLANs 20/90, MTU 9000 |
-| `amd-ai` | Framework Desktop, Strix Halo   | single onboard NIC, one-link `bond0`, MTU 1500 |
+| `amd-ai` | Framework Desktop, Strix Halo   | single onboard NIC, one-link `bond0`, MTU 9000 |
+| `nvidia` | i7-12700K tower, RTX 3090       | 10G SFP+ only, one-link `bond0`, MTU 9000 |
 
 Kernel cmdline args live in the **schematic**, not machineconfig — Talos 1.14's
 multi-document config covers sysctl/sysfs/modules only. Changing a kernel arg
@@ -177,6 +178,104 @@ Still to do at the Kubernetes layer, separate from machineconfig: the AMD GPU
 device plugin (or GPU Operator with driver installation disabled), which
 advertises `amd.com/gpu` and exposes `/dev/dri` + `/dev/kfd` to pods.
 
+## Adding the GPU node
+
+`tower` is the i7-12700K desktop with the RTX 3090 (ASUS TUF Gaming Z690-Plus
+WiFi D4, 128GB DDR4), dedicated to game streaming
+(`kubernetes/apps/games/games-on-whales`). It is the workstation today, so it
+joins only after the workstation has moved to other hardware. Its values in
+`nodes/tower.yaml` were read off the hardware under Arch.
+
+1. **Back up, then wipe the 2TB 970 EVO Plus.** It holds an old LVM install,
+   and Talos provisions the `local-hostpath` volume only on free space: it
+   will not overwrite partitions. From Arch, once nothing on it is needed:
+
+   ```sh
+   sudo wipefs --all /dev/disk/by-id/nvme-Samsung_SSD_970_EVO_Plus_2TB_S59CNM0R851019M
+   ```
+
+   The 1TB is blank, and the installer partitions it. Take the 4TB Lexar
+   NM790 out: it is the workstation's OS disk. Talos would leave it alone,
+   but if it stays, this node also needs the Framework's
+   `nvme_core.default_ps_max_latency_us=0` (a new schematic): it is the
+   same drive model that dropped out there.
+2. **Register the schematic.** The `nvidia` id in `cluster.yaml` was computed
+   from this definition, and the Image Factory serves installers only for ids
+   it has been sent:
+
+   ```sh
+   jq -n '{customization: {
+     extraKernelArgs: ["-init_on_alloc", "-init_on_free", "-selinux", "apparmor=0",
+       "init_on_alloc=0", "init_on_free=0", "intel_iommu=on", "iommu=pt",
+       "mitigations=off", "security=none", "talos.auditd.disabled=1"],
+     systemExtensions: {officialExtensions: ["siderolabs/intel-ucode",
+       "siderolabs/joydev", "siderolabs/nfsrahead", "siderolabs/nut-client",
+       "siderolabs/nvidia-container-toolkit-production",
+       "siderolabs/nvidia-open-gpu-kernel-modules-production",
+       "siderolabs/uhid", "siderolabs/uinput"]}}}' |
+     curl -sS -X POST --data-binary @- https://factory.talos.dev/schematics
+   ```
+
+   The reply's `id` should be `549191d6…23a2`. If it is not, the reply is
+   right: put it in `cluster.yaml`.
+3. **BIOS.** Leave the iGPU off, as it is today. The 3090 is then the only
+   render node, `renderD128`, which `games-on-whales/ks.yaml` assumes. Set
+   **Advanced → APM Configuration → Restore AC Power Loss → Power On** so it
+   boots by itself when power returns.
+4. **Network and power.** Keep it on USW Pro Aggregation p27, the
+   workstation's 10G port today: Production native, MTU 9000. Another port
+   needs Production as its native VLAN; p23 and p25 are native Servers. Plug
+   it into the UPS, and check that ups-main can carry a gaming session of
+   about 500W (the 3090 alone is allowed 370W).
+5. **Boot the installer in maintenance mode** from
+   `https://factory.talos.dev/image/<id>/v1.14.7/metal-amd64.iso`. It takes
+   an address from Production's DHCP range (.250-.254). Confirm the two
+   values:
+
+   ```sh
+   talosctl -n <maintenance-ip> get disks --insecure   # S59ANM0W416325X is the 1TB 970 EVO Plus
+   talosctl -n <maintenance-ip> get links --insecure   # 98:b7:85:8a:19:8a is the 82599
+   ```
+
+6. **Apply.** `apply-node` targets the node's final address and needs a
+   configured node, so the first apply is by hand:
+
+   ```sh
+   task talos:render NODE=tower | talosctl -n <maintenance-ip> apply-config --insecure --file /dev/stdin
+   ```
+
+7. **Check.**
+
+   ```sh
+   kubectl get node tower -L node.kubernetes.io/gpu-vendor          # Ready, nvidia
+   kubectl get node tower -o jsonpath='{.spec.taints}'               # nvidia.com/gpu=present:NoSchedule
+   talosctl -n 10.10.40.26 get extensions                            # the NVIDIA modules, the toolkit, uinput, uhid, joydev
+   talosctl -n 10.10.40.26 read /proc/modules | grep -E '^(nvidia|uinput)'
+   talosctl -n 10.10.40.26 ls -l /dev/dri/by-path                    # the 3090 -> renderD128
+   ```
+
+   Then continue from "Enabling", step 2, in
+   `kubernetes/apps/games/games-on-whales/README.md`.
+
+Notes on the profile:
+
+- **Dedicated by taint.** `nvidia.com/gpu=present:NoSchedule`.
+  `RuntimeClass/nvidia` adds the toleration to every pod that uses the card.
+  The labels are `node.kubernetes.io/gpu` and
+  `node.kubernetes.io/gpu-vendor: nvidia`, under the prefix NodeRestriction
+  allows.
+- **One 10G link and nothing else.** bond0 is selected by MAC. The onboard
+  2.5G (I225-V) is not configured. There is no management bond, no VIP (it
+  is a worker), and no VLANs 20/90: multus does not tolerate the taint, so no
+  pod that attaches them can land here.
+- **No Ceph.** The CephCluster `devicePathFilter` targets the U.2 drives, and
+  the Ceph CSI node plugins do not tolerate the taint, so nothing here can
+  mount Ceph. The Steam libraries are on `local-hostpath`.
+- **Kernel modules.** Talos autoloads none of `nvidia`, `nvidia_uvm`,
+  `nvidia_drm`, `nvidia_modeset` or `uinput`, so each has a
+  `KernelModuleConfig`. `user.max_user_namespaces`, which Steam needs, is
+  already set on every node.
+
 ## Changing a schematic
 
 Extensions and kernel args live in the Image Factory schematic, so adding one
@@ -236,7 +335,8 @@ What decides the timing:
   primaries allow 0 disruptions, Ceph allows 1), and those evictions retry
   until Talos's fixed 5 minute drain timeout. Read from the 1.14.5 source and
   not yet measured: expect 6-7 minutes from the signal on the Intel nodes, and
-  a minute or two on `framework`, which runs nothing behind a budget.
+  a minute or two on `framework` and `tower`, which run nothing behind a
+  budget.
 - **What tank waits for.** `SHUTDOWNEXIT no` keeps each node's upsmon logged
   in until Talos stops the service, after the pods are gone. tank's Host Sync
   is how long it waits for those logins to drop before shutting down anyway.
