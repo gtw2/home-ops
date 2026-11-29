@@ -2,14 +2,16 @@
 
 Moonlight game streaming from the RTX 3090, built on
 [Fenrir](https://github.com/games-on-whales/fenrir), Games on Whales'
-Kubernetes operator for [Wolf](https://games-on-whales.github.io/wolf/). A
-paired Moonlight client sees the Apps in its person's Profile. Launching one
+Kubernetes operator for [Wolf](https://games-on-whales.github.io/wolf/). The
+card stays where it is: the i7-12700K tower, the workstation today, joins the
+cluster as the GPU node. A paired Moonlight client sees the Apps in its
+person's Profile. Launching one
 starts a pod for it on the GPU node, and wolf encodes that pod's display with
 NVENC and streams it. Several people can stream at once, each in their own
 session on the one card.
 
 **Disabled.** `./games-on-whales/ks.yaml` stays commented out in
-`../kustomization.yaml` until the NVIDIA node is in the cluster. The GPU
+`../kustomization.yaml` until the tower is in the cluster. The GPU
 plumbing it depends on (`kube-system/nvidia-gpu-dra-driver`,
 `kube-system/generic-device-plugin`) is enabled and inert: both select only
 nodes labelled `node.kubernetes.io/gpu-vendor=nvidia`, and none is yet.
@@ -83,9 +85,27 @@ plus fixes. Renovate is told to leave the three Fenrir images alone (see
 These belong to the Talos phase, not this directory. They are listed here
 because everything above assumes them.
 
-- **Extensions:** `siderolabs/nvidia-open-gpu-kernel-modules-production` (the
-  reference uses `nonfree-kmod-nvidia-production`, and either drives a 3090),
-  `siderolabs/nvidia-container-toolkit-production`, plus `siderolabs/uinput`,
+The node is the i7-12700K tower (ASUS TUF Gaming Z690-Plus WiFi D4, 128GB
+DDR4), with the 3090 in its x16 slot. It is not an MS-01, so it gets its own
+Talos profile.
+
+- **BIOS:** leave the iGPU off, as it is today. The 3090 is then the only
+  render node, `renderD128`, which `ks.yaml` assumes.
+- **Network:** one 10G SFP+ port (Intel 82599) and the onboard 2.5G
+  (I225-V), not the MS-01s' two 10G ports in LACP.
+- **Disks:** the 1TB 970 EVO Plus is the system disk. The 2TB 970 EVO Plus
+  is the `local-hostpath` volume that holds the Steam libraries
+  (`disk.model == "Samsung SSD 970 EVO Plus 2TB"`). Rook's `devicePathFilter`
+  matches only the U.2 drives (`MZQL21T9HCJR`), so it leaves both alone. The
+  4TB Lexar NM790, today's OS disk, is meant to move to the new workstation.
+  If it stays in the tower, the node needs the Framework's NVMe power-state
+  workaround (`nvme_core.default_ps_max_latency_us=0`, see
+  `talos/cluster.yaml`): it is the same drive model that dropped out there.
+- **Extensions:** the Intel schematic's `intel-ucode`, `nfsrahead` and
+  `nut-client` (`i915` is not needed with the iGPU off), plus
+  `siderolabs/nvidia-open-gpu-kernel-modules-production` (the reference uses
+  `nonfree-kmod-nvidia-production`, and either drives a 3090),
+  `siderolabs/nvidia-container-toolkit-production`, and `siderolabs/uinput`,
   `siderolabs/uhid` and `siderolabs/joydev` for controllers.
 - **Kernel modules:** `nvidia`, `nvidia_uvm`, `nvidia_drm`, `nvidia_modeset`
   and `uinput` (it is not autoloaded).
@@ -99,9 +119,10 @@ because everything above assumes them.
   the gaming node. The NVIDIA chart tolerates it by default, and
   `RuntimeClass/nvidia` adds the toleration to any pod that uses it.
 
-DaemonSets that do not tolerate that taint (node-exporter, spegel, the Ceph
-CSI node plugin) will not run on the node, as on the Framework. Nothing here
-mounts Ceph, so that is fine for this app.
+node-exporter, smartctl-exporter, the log collector and spegel tolerate any
+`NoSchedule` taint, so they run on the node. The Ceph CSI node plugins and
+drm-exporter tolerate only the Framework's `llm-workload` taint, so they do
+not. Nothing here mounts Ceph, so that is fine for this app.
 
 ## Enabling
 
@@ -124,7 +145,8 @@ One step at a time, each with a check before the next.
    ```
 
    Then find the 3090's render node, which `WOLF_RENDER_NODE` in `ks.yaml`
-   must name. The MS-01's Iris Xe is expected to take `renderD128`:
+   must name. With the iGPU off it should be `renderD128`, as it is on this
+   hardware under Arch today:
 
    ```sh
    talosctl -n <node-ip> get pcidevices | grep -i nvidia        # the 3090's PCI address
@@ -187,7 +209,7 @@ One step at a time, each with a check before the next.
    Flux owns the Profile, so a `kubectl edit` does not stick.
 3. A new person gets a new Profile: copy `greg`, rename it, and list their
    Apps. Their Steam library is created on their first launch. Each library
-   is sized at 400Gi on a ~1TB disk (not enforced), so plan on two or three
+   is sized at 400Gi on the 2TB disk (not enforced), so plan on up to four
    people.
 
 ## Known issues
@@ -230,8 +252,9 @@ session starts, as `docker/workstation/llama-desk/gpu-guard` does on the
 workstation today. Upstream's draft
 [#68](https://github.com/games-on-whales/fenrir/pull/68) adds this: it taints
 the node `NoExecute` while a session is live. That is a follow-up, as is
-moving `qwen3.6-35b-a3b` off the workstation, which loses its GPU when the
-card moves.
+moving `qwen3.6-35b-a3b` (`docker/workstation/llama-desk`) into the cluster:
+it runs on the tower today, and stops when the tower is reinstalled as this
+node.
 
 ## Upgrading
 

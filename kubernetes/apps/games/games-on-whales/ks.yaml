@@ -66,12 +66,13 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      # The 3090's render node as the node names it. The MS-01's Iris Xe
-      # probes first (i915 is in the schematic; the NVIDIA modules load
-      # later), so it is expected to be renderD128 and the 3090 renderD129.
-      # DRA injects only the 3090's nodes into a pod, so a wrong value here
-      # means a node wolf cannot open. Confirm before enabling (README.md).
-      WOLF_RENDER_NODE: /dev/dri/renderD129
+      # The 3090's render node as the node names it. The tower's iGPU stays
+      # off in BIOS, as it is today: under Arch on the same hardware the 3090
+      # is then the only render node, renderD128. Turning the iGPU on adds a
+      # second render node and can move the 3090 to renderD129. DRA injects
+      # only the 3090's nodes into a pod, so a wrong value here means a node
+      # wolf cannot open. Confirm before enabling (README.md).
+      WOLF_RENDER_NODE: /dev/dri/renderD128
   prune: true
   sourceRef:
     kind: GitRepository

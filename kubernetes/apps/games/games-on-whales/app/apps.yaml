@@ -88,8 +88,8 @@ spec:
   # operator makes the Profile its owner. On the GPU node's own NVMe, because a
   # session pod can only run there anyway, so Ceph's "survives a reschedule"
   # buys nothing, and a game library is the one thing here that is all
-  # re-downloadable. openebs-hostpath does not enforce the size: it is what the
-  # libraries are expected to share the ~1TB disk at.
+  # re-downloadable. openebs-hostpath does not enforce the size: it is each
+  # library's planned share of the node's 2TB local-hostpath disk, so four fit.
   volumeClaimTemplates:
     - metadata:
         name: steam-data
