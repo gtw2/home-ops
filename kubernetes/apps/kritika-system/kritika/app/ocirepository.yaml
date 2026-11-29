@@ -32,6 +32,8 @@ spec:
     # account's own provider keeps 2), and dropped the hourly follow-up
     # limit, with no key to restore it: every mention of the bot runs.
     # 0.0.126 sends runner egress through HTTPS_PROXY when the pod sets one;
-    # it sets none here.
-    tag: 0.0.128
+    # it sets none here. 0.0.129 moved approval's findings and risk from
+    # confidence into the review.approve block: confidence.risk is now an
+    # unknown key and fails startup, and an approve block turns approval on.
+    tag: 0.0.129
   url: oci://ghcr.io/home-operations/charts/kritika
