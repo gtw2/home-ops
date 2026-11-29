@@ -152,12 +152,8 @@ spec:
       periodSeconds: 10
       failureThreshold: 6
 ---
-# What clients call this model. The 3090 serves the same model under the same
-# name (models/qwen3.6-35b-a3b.yaml), so with this file live the two become one
-# model group that LiteLLM balances across and cools down independently. No
-# sampling overrides here, as there are none on the 3090's entry, so a request
-# behaves the same whichever deployment takes it; both servers run the same
-# --temp/--top-p.
+# What clients call this model. No sampling overrides here: the server's own
+# --temp/--top-p apply.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

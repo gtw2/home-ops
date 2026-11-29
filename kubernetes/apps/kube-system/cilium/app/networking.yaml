@@ -11,8 +11,8 @@ spec:
   #   .1        the gateway
   #   .2-.5     UniFi DHCP reservations - .2 the R730XD iDRAC (idrac.internal),
   #             .4 nas.internal, .5 tank.internal (.3 unused)
-  #   .21-.39   static host addresses - .21-.25 the Talos nodes, .30 the
-  #             workstation's 10G NIC (docker/workstation/llama-desk)
+  #   .21-.39   static host addresses - .21-.26 the Talos nodes (.26 the GPU
+  #             tower), .30 the workstation
   #   .250-.254 UniFi's dynamic DHCP range on this VLAN, which also serves the
   #             reservations above
   # .20 stays poolable on purpose: it is both the Talos VIP and the kube-api
