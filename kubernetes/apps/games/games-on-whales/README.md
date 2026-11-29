@@ -108,8 +108,9 @@ Talos profile.
   `nonfree-kmod-nvidia-production`, and either drives a 3090),
   `siderolabs/nvidia-container-toolkit-production`, and `siderolabs/uinput`,
   `siderolabs/uhid` and `siderolabs/joydev` for controllers.
-- **Kernel modules:** `nvidia`, `nvidia_uvm`, `nvidia_drm`, `nvidia_modeset`
-  and `uinput` (it is not autoloaded).
+- **Kernel modules:** `nvidia`, `nvidia_uvm`, `nvidia_drm`, `nvidia_modeset`,
+  `uinput`, `uhid` and `joydev`. None is autoloaded, and an extension only
+  ships its module. wolf uses uhid to emulate PS5 controllers.
 - **Sysctl:** `user.max_user_namespaces` above 0. Talos turns user
   namespaces off, and Steam refuses to start without them.
   `talos/machineconfig.yaml.j2` already sets it to `11255` on every node.
