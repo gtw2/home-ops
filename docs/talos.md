@@ -217,7 +217,9 @@ joins only after the workstation has moved to other hardware. Its values in
    ```
 
    The reply's `id` should be `549191d6…23a2`. If it is not, the reply is
-   right: put it in `cluster.yaml`.
+   right: put it in `cluster.yaml`. Done on 2026-11-28: the factory returned
+   that id and serves the v1.14.7 installer and ISO for it. The request is
+   kept here as the record of what the id stands for.
 3. **BIOS.** Leave the iGPU off, as it is today. The 3090 is then the only
    render node, `renderD128`, which `games-on-whales/ks.yaml` assumes. Set
    **Advanced → APM Configuration → Restore AC Power Loss → Power On** so it
