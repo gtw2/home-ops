@@ -83,21 +83,8 @@ spec:
     cooldown_time: 30
     enable_pre_call_checks: true
     # No fallbacks: the model a request names is the model that answers it.
-    # qwen3.6-35b-a3b is the workstation 3090, down whenever the desktop uses
-    # its GPU or sleeps. HAProxy (llm/llama-desk) then answers 503 at once and
-    # the client gets that failure, not another model's answer under the name.
-    #
-    # And no retries for it, so the failure is fast. It has one deployment, and
-    # LiteLLM never cools down a group's only deployment, so with the global
-    # num_retries every request retried the dead 3090 first: 5.6-8.1s for
-    # retries plus the fallback that then existed, against 0.8s for the
-    # fallback alone (measured 2026-10-08). DefaultRetries covers
-    # every error type, not just HAProxy's 503 (ServiceUnavailableError): a
-    # connection gpu-guard cuts mid-request is an APIConnectionError, which no
-    # named field matches.
-    model_group_retry_policy:
-      qwen3.6-35b-a3b:
-        DefaultRetries: 0
+    # A backend that comes and goes also wants no retries; see "The 3090" in
+    # llm/README.md.
   litellmSettings:
     success_callback:
       - prometheus

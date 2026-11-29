@@ -88,14 +88,15 @@ spec:
               # framework.internal:11434, retired when that host joined the
               # cluster.
               ENABLE_OLLAMA_API: false
-              # Titles, tags, follow-ups and search queries go to the 3090, off
-              # the Framework, where on llama-strix's single slot each of these
+              # Titles, tags, follow-ups and search queries. These went to the
+              # workstation's 3090 (qwen3.6-35b-a3b) to keep them off the
+              # Framework: when llama-strix had a single slot, each of these
               # short calls swapped out the context of whatever long
-              # conversation held it. While the 3090 is off they fail rather
-              # than fall back (litellm/app/litellmproxy.yaml): chats then get
-              # no title, tags or follow-ups, and web search queries the raw
-              # message instead of generated queries (v0.12.5 middleware.py).
-              TASK_MODEL_EXTERNAL: qwen3.6-35b-a3b
+              # conversation held it. The 3090 has left the workstation for
+              # game streaming, so they share llama-strix's sessions with the
+              # chats until it serves a model in the cluster ("The 3090" in
+              # llm/README.md).
+              TASK_MODEL_EXTERNAL: qwen3.8-flash-next
               # Context compaction: once a chat's history passes the threshold,
               # the older messages are summarised by the chat model and the
               # newest 40% (the retention default) are kept verbatim.

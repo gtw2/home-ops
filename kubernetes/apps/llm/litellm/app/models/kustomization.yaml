@@ -7,4 +7,3 @@ kind: Kustomization
 # file swaps the name clients see along with the weights.
 resources:
   - ./jina-reranker-v2-base-multilingual.yaml
-  - ./qwen3.6-35b-a3b.yaml
