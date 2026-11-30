@@ -15,3 +15,8 @@ spec:
     # network, games, database and rook-ceph depend on.
     serviceMonitor:
       enabled: true
+    # The operator's own dashboard as a ConfigMap, which
+    # instance/grafanadashboard.yaml loads. Kept with the chart rather than
+    # grafana.com 22785, which the chart notes is community-maintained.
+    dashboard:
+      enabled: true

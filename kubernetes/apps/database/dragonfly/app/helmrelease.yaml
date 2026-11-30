@@ -63,6 +63,10 @@ spec:
       enabled: true
       interval: 1m
       timeout: 10s
+    # The chart's ConfigMap only. Its own GrafanaDashboard cannot map the
+    # dashboard's DS_PROMETHEUS input, so grafanadashboard.yaml points at it.
+    grafanaDashboard:
+      enabled: true
     serviceAccount:
       create: true
       name: *app
