@@ -17,23 +17,33 @@ spec:
           reloader.stakater.com/auto: "true"
         containers:
           app:
-            image: &image
-              repository: ghcr.io/home-assistant-libs/python-matter-server
-              tag: 8.1.0@sha256:170aa093ce91c76cde4cc390918307590f0f5558fcec93f913af3cb019e6562a
+            # The matter.js rewrite that replaced python-matter-server (archived,
+            # 8.1.2 final). Same WebSocket API and data dir: the first start
+            # migrates chip.json and <fabric>.json into its own store and keeps
+            # <fabric>.json current, so the Python server can still be started
+            # on /data to roll back.
+            image:
+              repository: ghcr.io/matter-js/matterjs-server
+              tag: 1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
             env:
               TZ: ${TIMEZONE}
-              MATTER_SERVER__INSTANCE_NAME: "{{ .Release.Name }}"
-              MATTER_SERVER__PORT: &port 5580
-              MATTER_SERVER__APPLICATION_URL: &host "{{ .Release.Name }}.${SECRET_DOMAIN}"
-              MATTER_SERVER__LOG_LEVEL: info
+              PORT: &port 5580
+              # The dashboard only detects it is behind a proxy from a :5580 URL.
+              PRODUCTION_MODE: "true"
+              # Colour codes are the default even without a TTY.
+              MATTER_LOG_FORMAT: plain
+              # Node sizes its heap without regard to the limit below; upstream
+              # suggests 75-80% of it. The Python server peaked at 153Mi over
+              # 30 days; re-measure once the fabric has been interviewed.
+              NODE_OPTIONS: --max-old-space-size=384
+            # --log-level-sdk is gone: matter.js has one log level.
             args:
               - --storage-path=/data
               - --primary-interface=net1
               - --log-level=debug
-              - --log-level-sdk=info
             resources:
               limits:
-                memory: 256Mi
+                memory: 512Mi
         # Thread devices live on the mesh ULA prefix, reachable only via the
         # border router - not via the VLAN 20 gateway the default route points
         # at. The border router advertises that prefix in an RA Route
@@ -53,11 +63,14 @@ spec:
         # net1 and installs each RIO up to /64 via the advertising router, with
         # the advertised lifetime. If Thread nodes drop out, its log shows which
         # router the mesh prefix was last installed through.
-        # Reuses the app image for its python3 and iproute2 - nothing extra to
-        # pull.
+        # Runs on the last python-matter-server image only for its python3 and
+        # iproute2 (the script needs `ip -6 route ... proto ra expires`); no
+        # Matter code runs here. The matter.js image has neither.
         initContainers:
           thread-routes:
-            image: *image
+            image:
+              repository: ghcr.io/home-assistant-libs/python-matter-server
+              tag: 8.1.0@sha256:170aa093ce91c76cde4cc390918307590f0f5558fcec93f913af3cb019e6562a
             command: ["python3", "-I", "/scripts/thread-routes.py", "net1"]
             resources:
               limits:
@@ -77,6 +90,9 @@ spec:
             "mac": "aa:2e:f9:93:40:5b"
           }]
       hostUsers: false
+      # The matter.js image defaults to uid 1000, but the data files are the
+      # Python server's root-owned 0600 files (and kopiur backs them up as
+      # root). Root here is unprivileged on the host: hostUsers is false.
       securityContext:
         runAsNonRoot: false # Must be run as root user
         runAsUser: 0        # Must be run as root user
@@ -91,7 +107,7 @@ spec:
             port: *port
     route:
       app:
-        hostnames: [*host]
+        hostnames: ["{{ .Release.Name }}.${SECRET_DOMAIN}"]
         parentRefs:
           - name: envoy-internal
             namespace: network
