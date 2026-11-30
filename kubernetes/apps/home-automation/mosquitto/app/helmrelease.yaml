@@ -23,7 +23,9 @@ spec:
           app:
             image:
               repository: public.ecr.aws/docker/library/eclipse-mosquitto
-              tag: 2.0.23
+              # 2.1 is published only as -alpine tags (the image was already
+              # Alpine), so Renovate could not cross from the plain 2.0 tags.
+              tag: 2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
             env:
               TZ: ${TIMEZONE}
             securityContext:
@@ -62,7 +64,6 @@ spec:
             autosave_interval 60
             connection_messages false
             listener 1883
-            per_listener_settings false
             persistence true
             persistence_location /data
     persistence:

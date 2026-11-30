@@ -25,8 +25,10 @@ spec:
             env:
               SEARXNG_BASE_URL: https://search.${SECRET_DOMAIN}
               SEARXNG_PORT: &port 8080
-              # SearXNG's own Dragonfly (components/dragonfly), db 0.
-              SEARXNG_REDIS_URL: "redis://searxng-dragonfly.llm.svc.cluster.local:6379/0"
+              # SearXNG's own Dragonfly (components/dragonfly), db 0. VALKEY_URL
+              # since SearXNG moved to the valkey client (2025-07); REDIS_URL
+              # still works but logs a deprecation warning.
+              SEARXNG_VALKEY_URL: "redis://searxng-dragonfly.llm.svc.cluster.local:6379/0"
             envFrom:
               - secretRef:
                   name: "{{ .Release.Name }}-secret"
