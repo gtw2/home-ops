@@ -7,7 +7,7 @@ metadata:
   name: kritika-postgres
 spec:
   instances: 2
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:4eae19c85f20f9ad1457b25f0dfeabef8673e67a96a6fa37ef91e6af343d6631
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:16127a86b16cfb45269aec7c1be34e4d29d347ef505745941aabb2767879b25a
   enableSuperuserAccess: false
   primaryUpdateStrategy: unsupervised
   # Update the standby first, then switch over to it, rather than restart the
