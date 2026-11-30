@@ -33,7 +33,7 @@ spec:
             # signature build. freshclam fetches the database into the volume.
             image:
               repository: docker.io/clamav/clamav
-              tag: 1.5.5_base@sha256:92bf5569b64d3a51cfd5f660b1556b8855e082e0c2e551d1ed7be39304f53d67
+              tag: 1.5.5_base@sha256:548d1393f9623108e24867107d0efe13ff29b9bff6a2a52efe7d9541f8d10a2b
             # The image's own entrypoint for running without root. It fetches
             # the database on first start, then runs freshclam and clamd.
             command: ["/init-unprivileged"]
