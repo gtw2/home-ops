@@ -21,9 +21,10 @@ kubernetesVersion: v1.37.3
 # The id is the sha256 of exactly that text, so an edited copy POSTed to
 # https://factory.talos.dev/schematics returns the id to put here.
 schematics:
-  # Intel NUC-class nodes: i915, intel-ucode, mei, nfsrahead, nut-client,
-  # thunderbolt.
-  intel: eedc5a208f7758edf7df3fbdbe293c9300b9822f94de0cfe890f28ed884b91c7
+  # Intel NUC-class nodes: gvisor, i915, intel-ucode, mei, nfsrahead,
+  # nut-client, thunderbolt. gvisor (2026-11-30) provides runsc for the gvisor
+  # RuntimeClass; the id before it was eedc5a20...91c7.
+  intel: 7ba0406ef34d64e1fc6becc6ec0abb6f195280dc895cdb620dbc55f660ab9446
   # AMD Strix Halo (Framework Desktop): amdgpu, amd-ucode, nfsrahead,
   # nut-client.
   # Kernel args reserve 124GiB of the 128GB unified memory for the iGPU
@@ -40,16 +41,17 @@ schematics:
   # from page cache, so it can sit hours with no I/O, while the identical
   # sibling holding EPHEMERAL never idles and has never failed.
   amd-ai: a5a5e7ad335558510cd41aa5295262b8dfb9320a7869cf38a433fc17b2529c88
-  # The GPU tower (i7-12700K + RTX 3090, games/games-on-whales): intel-ucode,
-  # nfsrahead, nut-client, the NVIDIA open kernel modules and container
+  # The GPU tower (i7-12700K + RTX 3090, games/games-on-whales): gvisor,
+  # intel-ucode, nfsrahead, nut-client, the NVIDIA open kernel modules and container
   # toolkit, and uinput, uhid and joydev for game controllers. The modules and
   # the toolkit are both the production branch: they have to match. Kernel
   # args are the Intel set without i915.enable_guc, since its iGPU is off in
   # BIOS and i915 is left out.
   #
-  # Registered 2026-11-28 with the request in docs/talos.md ("Adding the GPU
-  # node"). The factory returned this id.
-  nvidia: 549191d6a4edb89f52c4af8ef1fa1322c57c1429baa58f773c20f2b0c86923a2
+  # Registered 2026-11-30 with the request in docs/talos.md ("Adding the GPU
+  # node"), adding gvisor before the node is installed; the factory returned
+  # this id. Without gvisor it was 549191d6...23a2 (2026-11-28).
+  nvidia: 7dbdb3c362c327524c0b1bbcd92dea3ff8e64b0eba49dc2c77e7fbf2b3752959
 
 dnsDomain: cluster.local
 podSubnets: ["10.42.0.0/16"]
