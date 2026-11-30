@@ -14,3 +14,14 @@ spec:
     monitoring:
       serviceMonitor:
         enabled: true
+      # Failed, stuck and blocked Talos/Kubernetes upgrades, upgrade jobs
+      # over an hour, and the operator going absent. None fired against the
+      # live metrics on 2026-11-30.
+      prometheusRule:
+        enabled: true
+      dashboards:
+        enabled: true
+        grafanaOperator:
+          enabled: true
+          matchLabels:
+            grafana.internal/instance: grafana
