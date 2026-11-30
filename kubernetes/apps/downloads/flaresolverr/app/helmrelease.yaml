@@ -28,10 +28,39 @@ spec:
             image:
               repository: ghcr.io/flaresolverr/flaresolverr
               tag: v3.5.2
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: 8191
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness: *probes
+            # Chromium runs with --no-sandbox as uid 1000 and already holds no
+            # effective capabilities (checked 2026-11-30), so this pins the
+            # current state. The root filesystem stays writable: Chromium keeps
+            # its profile under /app/.config.
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
+            # p50 469Mi, peak 1.2Gi per pod over Prometheus' 14 days. Chromium
+            # leaks across solves; the limit turns a runaway into a restart.
             resources:
               requests:
                 cpu: 15m
-                memory: 150Mi
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
     service:
       app:
         type: ClusterIP
