@@ -42,6 +42,15 @@ spec:
               PROWLARR__AUTH__REQUIRED: DisabledForLocalAddresses
               PROWLARR__LOG__DBENABLED: "False"
               PROWLARR__LOG__LEVEL: info
+              # Hostname validation (v5/7.x develop, Prowlarr 3.x): without a list it
+              # raises an "Allowed Hosts is not configured" health warning under
+              # DisabledForLocalAddresses, and "*" still warns. Every service DNS form
+              # plus the route; clients use .downloads (Seerr, Bazarr, Maintainerr,
+              # Agregarr, Homepage) or .svc.cluster.local (Prowlarr, Recyclarr).
+              # Localhost and the pod hostname are always allowed.
+              PROWLARR__SERVER__ALLOWEDHOSTS: >-
+                prowlarr, prowlarr.downloads, prowlarr.downloads.svc, prowlarr.downloads.svc.cluster,
+                prowlarr.downloads.svc.cluster.local, prowlarr.${SECRET_DOMAIN}
               PROWLARR__SERVER__PORT: &port 80
               PROWLARR__UPDATE__BRANCH: develop
               TZ: ${TIMEZONE}
@@ -54,6 +63,10 @@ spec:
                   httpGet:
                     path: /ping
                     port: *port
+                    # The kubelet sends the pod IP as Host, which ALLOWEDHOSTS
+                    # rejects with a 400 before /ping is routed; localhost is
+                    # always allowed.
+                    httpHeaders: &host [{ name: Host, value: localhost }]
                   initialDelaySeconds: 0
                   periodSeconds: 10
                   timeoutSeconds: 1
