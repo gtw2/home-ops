@@ -1,0 +1,33 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnodeconfig_v2.json
+#
+# Moves the datapath from netkit to veth one node at a time. netkit came in
+# with the 2025-07-11 Cilium values and is required by nothing here: BBR, BIG
+# TCP, BPF masquerade, endpoint routes and DSR need eBPF host routing, not
+# netkit (onedr0p/home-ops#11335). It costs the "netkit reply" workarounds in
+# the network policies, and gVisor sandbox networking does not work on it
+# (gvisor/gvisor#18002).
+#
+# The datapath cannot be flipped in place: an agent in veth mode refuses to
+# start while netkit endpoints exist on its node (onedr0p/home-ops#11336), so
+# changing bpf.datapathMode for the whole cluster crash-loops every agent. This
+# applies veth only to labelled nodes, and only from their next agent start.
+# A reboot gives it a clean start: endpoint state lives in /var/run/cilium,
+# which is /run, a tmpfs. Per node:
+#
+#   kubectl label node <node> home-ops/cilium-datapath=veth
+#   task talos:upgrade-node NODE=<node>    # or a plain reboot
+#
+# then `cilium-dbg status` on that node's agent shows "Device Mode: veth".
+# Once every node is on veth, bpf.datapathMode becomes veth in the
+# HelmRelease, and this object and the labels go.
+apiVersion: cilium.io/v2
+kind: CiliumNodeConfig
+metadata:
+  name: datapath-veth
+spec:
+  nodeSelector:
+    matchLabels:
+      home-ops/cilium-datapath: veth
+  defaults:
+    datapath-mode: veth

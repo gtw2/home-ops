@@ -208,18 +208,19 @@ joins only after the workstation has moved to other hardware. Its values in
      extraKernelArgs: ["-init_on_alloc", "-init_on_free", "-selinux", "apparmor=0",
        "init_on_alloc=0", "init_on_free=0", "intel_iommu=on", "iommu=pt",
        "mitigations=off", "security=none", "talos.auditd.disabled=1"],
-     systemExtensions: {officialExtensions: ["siderolabs/intel-ucode",
-       "siderolabs/joydev", "siderolabs/nfsrahead", "siderolabs/nut-client",
+     systemExtensions: {officialExtensions: ["siderolabs/gvisor",
+       "siderolabs/intel-ucode", "siderolabs/joydev", "siderolabs/nfsrahead",
+       "siderolabs/nut-client",
        "siderolabs/nvidia-container-toolkit-production",
        "siderolabs/nvidia-open-gpu-kernel-modules-production",
        "siderolabs/uhid", "siderolabs/uinput"]}}}' |
      curl -sS -X POST --data-binary @- https://factory.talos.dev/schematics
    ```
 
-   The reply's `id` should be `549191d6…23a2`. If it is not, the reply is
-   right: put it in `cluster.yaml`. Done on 2026-11-28: the factory returned
-   that id and serves the v1.14.7 installer and ISO for it. The request is
-   kept here as the record of what the id stands for.
+   The reply's `id` should be `7dbdb3c3…2959`. If it is not, the reply is
+   right: put it in `cluster.yaml`. Registered on 2026-11-30, when gVisor was
+   added; the id without it, `549191d6…23a2`, was registered 2026-11-28. The
+   request is kept here as the record of what the id stands for.
 3. **BIOS.** Leave the iGPU off, as it is today. The 3090 is then the only
    render node, `renderD128`, which `games-on-whales/ks.yaml` assumes. Set
    **Advanced → APM Configuration → Restore AC Power Loss → Power On** so it
