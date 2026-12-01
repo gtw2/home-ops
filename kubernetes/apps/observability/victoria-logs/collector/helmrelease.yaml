@@ -24,6 +24,16 @@ spec:
       tag: v1.55.0@sha256:8a021af6e46f9fda22d3c7b7152617ef4c55cccd34c855735697083cd9d52e5d
     remoteWrite:
       - url: http://victoria-logs.observability.svc.cluster.local:9428
+        # The send queue under tmpDataPath is a hostPath on each node's /var,
+        # unbounded by default (0). At the ~32KB/s the whole cluster sends
+        # (7-day peak, 2026-11-30) 10GB holds weeks of a VictoriaLogs outage
+        # per node; past it the oldest chunks are dropped, not /var filled.
+        maxDiskUsagePerURL: 10GB
+    collector:
+      # ocis and several app containers log ANSI colour codes (about 236k
+      # lines a day on 2026-11-30), which break text search and render as
+      # escape noise in Grafana. Merged into the chart's collector defaults.
+      decolorizeFields: [_msg]
     # Every node, whatever it is tainted with. Promtail tolerated only the
     # control-plane taints, so the Framework (llm-workload=true:NoSchedule)
     # never had a collector and nothing from llama-strix reached Loki.
