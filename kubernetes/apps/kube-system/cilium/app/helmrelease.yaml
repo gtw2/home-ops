@@ -15,7 +15,13 @@ spec:
       enabled: true
       bbr: true
     bpf:
-      datapathMode: netkit
+      # veth since 2026-12-01 (was netkit from 2025-07-11). gVisor's sandbox
+      # networking fails on netkit (gvisor/gvisor#18002), and netkit needed
+      # the reply rules in the network policies. Every feature below needs
+      # eBPF host routing, not netkit. Nodes were moved one by one with a
+      # CiliumNodeConfig and a reboot: an agent refuses to start in one mode
+      # next to endpoints of the other.
+      datapathMode: veth
       masquerade: true
       preallocateMaps: true
     bpfClockProbe: true
