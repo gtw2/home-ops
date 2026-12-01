@@ -119,12 +119,20 @@ machine:
     vm.nr_hugepages: "1024"                    # PostgreSQL
   features:
 {% if controlPlane %}
+    # A talos.dev ServiceAccount in any listed namespace may request any listed
+    # role; Talos does not pair them. os:admin is for the runners
+    # (actions-runner-system) and tuppr (system-upgrade); os:reader for
+    # talos-mcp in llm. Kubernetes RBAC on serviceaccounts.talos.dev is what
+    # keeps llm from asking for os:admin: no service account there can create
+    # one (checked 2026-12-01 with `kubectl auth can-i`), only Flux.
     kubernetesTalosAPIAccess:
       enabled: true
       allowedRoles:
         - os:admin
+        - os:reader
       allowedKubernetesNamespaces:
         - actions-runner-system
+        - llm
         - system-upgrade
 {% endif %}
     diskQuotaSupport: true
