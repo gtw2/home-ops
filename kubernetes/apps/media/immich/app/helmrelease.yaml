@@ -6,6 +6,13 @@ metadata:
   name: immich
 spec:
   interval: 1h
+  # Outlasts the server's 15m startup probe, which is the ceiling on the
+  # migrations Immich runs before it listens. Helm waits for the rollout
+  # (default 5m) and the Deployment has its own progress deadline (600s by
+  # default; raised below). Either firing first fails the upgrade, and the
+  # cluster-wide remediation then rolls back with recreate, starting the old
+  # image against the migrated schema.
+  timeout: 20m
   chartRef:
     kind: OCIRepository
     name: app-template
@@ -20,6 +27,17 @@ spec:
       retries: 3
   uninstall:
     keepHistory: false
+  # app-template exposes no progressDeadlineSeconds.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: immich-server
+            patch: |
+              - op: add
+                path: /spec/progressDeadlineSeconds
+                value: 1200
   values:
     controllers:
       server:
@@ -72,6 +90,43 @@ spec:
                   name: immich-secret
               - configMapRef:
                   name: immich-configmap
+            probes:
+              liveness: &serverProbe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/server/ping
+                    port: &port 2283
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *serverProbe
+              # Database migrations run before the API listens; an upgrade
+              # that rebuilds the vector index can take minutes. 90 x 10s.
+              # spec.timeout and progressDeadlineSeconds above must outlast it.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/server/ping
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 90
+            # p50 962Mi, p95 1037Mi, peak 1.2Gi over Prometheus' 14 days,
+            # which held no full re-index; thumbnailing and ffmpeg transcodes
+            # of large videos are what grow it. The request is the p95; the
+            # 4Gi limit (the most common across the repos on kubesearch) is
+            # headroom. Without a request, Kubernetes copies the limit and the
+            # scheduler reserves all 4Gi.
+            resources:
+              requests:
+                cpu: 50m
+                memory: 1Gi
+              limits:
+                memory: 4Gi
       machine-learning:
         strategy: Recreate
         annotations:
@@ -103,18 +158,42 @@ spec:
               # equivalent, so no jobs need re-running. Upstream makes v2 the
               # default in a later release, after which this can be dropped.
               MACHINE_LEARNING_MODEL_REVISION: v2
+            probes:
+              liveness: &mlProbe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: &mlPort 3003
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *mlProbe
+            # Idle at 289Mi over Prometheus' 14 days: models load on demand
+            # and unload after 5 minutes, and no bulk job (smart search or
+            # face re-index) ran in that window. A re-index holds CLIP and the
+            # face models at once; 4Gi is the most common limit on kubesearch.
+            # The request is that idle plus headroom; without one, Kubernetes
+            # copies the limit and the scheduler reserves all 4Gi.
+            resources:
+              requests:
+                cpu: 25m
+                memory: 512Mi
+              limits:
+                memory: 4Gi
 
     service:
       server:
         controller: server
         ports:
           http:
-            port: &port 2283
+            port: *port
       machine-learning:
         controller: machine-learning
         ports:
           http:
-            port: 3003
+            port: *mlPort
 
     route:
       external:
