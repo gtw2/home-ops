@@ -20,8 +20,13 @@ spec:
             # The matter.js rewrite that replaced python-matter-server (archived,
             # 8.1.2 final). Same WebSocket API and data dir: the first start
             # migrates chip.json and <fabric>.json into its own store and keeps
-            # <fabric>.json current, so the Python server can still be started
-            # on /data to roll back.
+            # <fabric>.json current on node add/remove, so the Python server can
+            # still be started on /data to roll back. Those writes are batched
+            # for up to 30s (LegacyDataWriter, v1.6.1) and flushed on a graceful
+            # stop, which a revert's Recreate rollout is; only a hard kill in
+            # that window loses the last change. Each write rotates the previous
+            # file to <fabric>.json.backup. The Python data from before the move
+            # is the pinned kopiur snapshot matter-server-pre-matterjs.
             image:
               repository: ghcr.io/matter-js/matterjs-server
               tag: 1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
