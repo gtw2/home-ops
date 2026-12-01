@@ -26,6 +26,10 @@ spec:
           app:
             image:
               repository: factoriotools/factorio
+              # Clients must run exactly this version and saves migrate forward
+              # only: move to a new minor (2.0 -> 2.1) only once every player
+              # has it, with the save backed up. Renovate holds those bumps on
+              # the Dependency Dashboard until approved (.renovaterc.json5).
               tag: stable-2.0.69
             env:
               TZ: ${TIMEZONE}

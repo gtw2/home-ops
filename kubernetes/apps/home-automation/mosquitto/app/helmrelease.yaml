@@ -23,7 +23,9 @@ spec:
           app:
             image:
               repository: public.ecr.aws/docker/library/eclipse-mosquitto
-              tag: 2.0.23
+              # 2.1 is published only as -alpine tags (the image was already
+              # Alpine), so Renovate could not cross from the plain 2.0 tags.
+              tag: 2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
             env:
               TZ: ${TIMEZONE}
             securityContext:
@@ -57,12 +59,17 @@ spec:
     configMaps:
       config:
         data:
+          # max_packet_size is left at 2.1's default of 2,000,000 bytes (2.0
+          # allowed the 256MB MQTT maximum; 2.1.3 enforces it both ways). The
+          # largest payload here on 2026-12-01 was zigbee2mqtt/bridge/definitions
+          # at 247,586 bytes (it grows with the number of device models), then
+          # bridge/devices at 68,792; HA discovery configs are under 2KB and
+          # Zigbee2MQTT is the only client. Raise it only if a publish nears 2MB.
           mosquitto.conf: |
             allow_anonymous true
             autosave_interval 60
             connection_messages false
             listener 1883
-            per_listener_settings false
             persistence true
             persistence_location /data
     persistence:
