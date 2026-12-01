@@ -6,11 +6,9 @@
 # a policy that code reaches the whole cluster and the LAN: the iDRAC, tank,
 # the gateway and the workstation. This lists what ocis needs and nothing else.
 #
-# Egress only. Inbound (Envoy, Prometheus) is untouched, which also keeps this
-# clear of the netkit reply problem described in
-# kritika-system/kritika/app/networkpolicy.yaml: it only bites a pod whose
-# ingress is enforced. ocis runs all its services in this one process and
-# they talk over localhost, which no policy sees.
+# Egress only. Inbound (Envoy, Prometheus) is untouched. ocis runs all its
+# services in this one process and they talk over localhost, which no policy
+# sees.
 #
 # Cilium checks egress after a Service address is translated, so each rule
 # names the pods behind a Service, not the Service.
