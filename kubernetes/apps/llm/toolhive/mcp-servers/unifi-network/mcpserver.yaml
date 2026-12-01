@@ -1,0 +1,88 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/toolhive.stacklok.dev/mcpserver_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServer
+metadata:
+  name: unifi-network
+spec:
+  image: ghcr.io/sirkirby/unifi-network-mcp:0.53.1@sha256:e5e9c6d44cc594fe3d15ffc9c6c5aed3b645dca82127f842b97b17a914f10c59
+  transport: streamable-http
+  mcpPort: 3000
+  proxyMode: streamable-http
+  proxyPort: 8080
+  env:
+    # The UDM, by the name unifi-dns uses; its certificate is self-signed.
+    - name: UNIFI_NETWORK_HOST
+      value: unifi.internal
+    - name: UNIFI_NETWORK_SITE
+      value: default
+    - name: UNIFI_NETWORK_VERIFY_SSL
+      value: "false"
+    # Serve streamable HTTP on all interfaces for the toolhive proxy. DNS
+    # rebinding protection checks the Host header against localhost and would
+    # refuse the proxy; only toolhive pods may reach this one
+    # (config/networkpolicy.yaml, mcp-pods).
+    - name: UNIFI_MCP_HTTP_ENABLED
+      value: "true"
+    # HTTP alone, whatever the process tree: without these the server serves
+    # stdio unless it detects that it is PID 1 (it exited at once in a test
+    # where it was not).
+    - name: UNIFI_MCP_HTTP_FORCE
+      value: "true"
+    - name: UNIFI_MCP_STDIO_ENABLED
+      value: "false"
+    - name: UNIFI_MCP_HTTP_TRANSPORT
+      value: streamable-http
+    - name: UNIFI_MCP_HOST
+      value: 0.0.0.0
+    - name: UNIFI_MCP_PORT
+      value: "3000"
+    - name: UNIFI_MCP_ENABLE_DNS_REBINDING_PROTECTION
+      value: "false"
+    # Read-only, twice over (both checked 2026-12-01 against this console,
+    # Network 11.0.104: unifi_list_devices and unifi_get_system_info answered;
+    # unifi_create_backup returned "Create is disabled by policy for system"). The API key alone reaches only read tools (device,
+    # client, network and WLAN inventory, firewall/NAT/DNS rule lists): the
+    # session-only paths, mutations among them, need a username and password
+    # this server is not given. The key itself can write (unifi-dns manages
+    # DNS records with it), and Integration API tools keep their own API-key
+    # paths, so the global policy gates refuse every create, update and delete
+    # at call time regardless.
+    - name: UNIFI_POLICY_CREATE
+      value: "false"
+    - name: UNIFI_POLICY_UPDATE
+      value: "false"
+    - name: UNIFI_POLICY_DELETE
+      value: "false"
+    - name: UNIFI_TOOL_PERMISSION_MODE
+      value: confirm
+    # Index and execute meta-tools instead of ~100 tools in the gateway's list.
+    - name: UNIFI_TOOL_REGISTRATION_MODE
+      value: meta_only
+    # toolhive runs the pod as uid 1000 with a read-only root filesystem.
+    - name: HOME
+      value: /tmp
+  secrets:
+    - name: toolhive-unifi-network
+      key: UNIFI_NETWORK_API_KEY
+      targetEnvName: UNIFI_NETWORK_API_KEY
+  # Starting values from joryirving/home-ops; not measured here yet.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  podTemplateSpec:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mcp
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+  groupRef:
+    name: mcp-tools
