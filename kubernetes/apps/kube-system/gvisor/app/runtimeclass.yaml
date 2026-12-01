@@ -1,0 +1,18 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/node.k8s.io/runtimeclass_v1.json
+#
+# Runs a pod under gVisor: its syscalls go to runsc's user-space kernel, not
+# the node's. As onedr0p/home-ops: the stock runsc handler, which the
+# siderolabs/gvisor extension registers in containerd.
+#
+# The extension is in the intel (talos-1..4) and nvidia (tower) schematics,
+# not amd-ai: a pod here that tolerated llm-workload and landed on the
+# Framework would fail to start with no runsc handler.
+#
+# runsc's sandbox networking needs the veth datapath; it got no traffic on
+# netkit (gvisor/gvisor#18002), which is why Cilium moved to veth first.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: gvisor
+handler: runsc

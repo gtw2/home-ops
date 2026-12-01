@@ -48,6 +48,9 @@ spec:
       namespace: llm
     - name: external-secrets-stores
       namespace: external-secrets
+    # Runner pods name RuntimeClass/gvisor.
+    - name: gvisor
+      namespace: kube-system
   path: ./kubernetes/apps/kritika-system/kritika/app
   prune: true
   sourceRef:

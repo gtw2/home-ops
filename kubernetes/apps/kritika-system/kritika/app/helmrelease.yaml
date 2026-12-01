@@ -226,6 +226,12 @@ spec:
           resources:
             requests: { cpu: 10m, memory: 512Mi }
             limits: { memory: 3Gi }
+          # gVisor (kube-system/gvisor): the run tool executes commands a PR's
+          # content can steer, so they run against runsc's kernel, not the
+          # node's. Smoke-tested 2026-12-01 with the runner image and
+          # securityContext: DNS and HTTPS work, its tools run, /tmp is
+          # writable.
+          runtimeClassName: gvisor
     networkPolicy:
       enabled: true
       type: cilium
