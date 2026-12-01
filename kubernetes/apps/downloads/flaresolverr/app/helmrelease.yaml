@@ -28,22 +28,35 @@ spec:
             image:
               repository: ghcr.io/flaresolverr/flaresolverr
               tag: v3.5.2
+            # /health is answered by the same 4 waitress threads (the default;
+            # v3.0.2 in the image) as the /v1 solves, and a solve holds its
+            # thread for up to the request's maxTimeout, 60s here. More than 4
+            # concurrent solves queue /health behind them. So readiness takes
+            # a busy pod out of the Service after 90s, and liveness restarts
+            # it only after 5 minutes of that, which takes over 20 solves
+            # queued at once. Over the 14 days in VictoriaLogs, 123 solves
+            # never overlapped (all flixpatrol.com, twice a day; p50 12s, max
+            # 64s), and the server listened 2s after start: no startup probe.
             probes:
-              liveness: &probes
+              readiness: &probe
                 enabled: true
                 custom: true
-                spec:
+                spec: &probeSpec
                   httpGet:
                     path: /health
-                    port: 8191
+                    port: &port 8191
                   periodSeconds: 30
                   timeoutSeconds: 5
                   failureThreshold: 3
-              readiness: *probes
-            # Chromium runs with --no-sandbox as uid 1000 and already holds no
-            # effective capabilities (checked 2026-11-30), so this pins the
-            # current state. The root filesystem stays writable: Chromium keeps
-            # its profile under /app/.config.
+              liveness:
+                <<: *probe
+                spec:
+                  <<: *probeSpec
+                  failureThreshold: 10
+            # Chromium runs with --no-sandbox as uid 1000 and holds no
+            # effective capabilities (checked 2026-11-30), so neither setting
+            # takes away anything it uses. The root filesystem stays writable:
+            # Chromium keeps its profile under /app/.config.
             securityContext:
               allowPrivilegeEscalation: false
               capabilities: { drop: ["ALL"] }
@@ -55,6 +68,11 @@ spec:
                 memory: 512Mi
               limits:
                 memory: 2Gi
+    # Also what the pods already run with: uid 1000, and RuntimeDefault
+    # seccomp, which Talos applies to every container
+    # (defaultRuntimeSeccompProfileEnabled in talos/machineconfig.yaml.j2;
+    # Seccomp: 2 in /proc/1/status, checked 2026-12-01). Set here so they
+    # stop depending on the image's USER and the node's default.
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -66,4 +84,4 @@ spec:
         type: ClusterIP
         ports:
           http:
-            port: 8191
+            port: *port
