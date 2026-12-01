@@ -6,10 +6,8 @@
 # parsers runs code in this pod. Without a policy that code reaches the whole
 # cluster and the LAN. This lists what the server needs and nothing else.
 #
-# Egress only. Inbound (Envoy, homepage, Prometheus) is untouched, which also
-# keeps this clear of the netkit reply problem described in
-# kritika-system/kritika/app/networkpolicy.yaml: it only bites a pod whose
-# ingress is enforced. Same shape as games/romm/app/networkpolicy.yaml.
+# Egress only. Inbound (Envoy, homepage, Prometheus) is untouched. Same shape
+# as games/romm/app/networkpolicy.yaml.
 #
 # Cilium checks egress after a Service address is translated, so each rule
 # names the pods behind a Service, not the Service.

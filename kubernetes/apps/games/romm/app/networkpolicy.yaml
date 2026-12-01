@@ -6,11 +6,8 @@
 # policy that code reaches the whole cluster and the LAN: the iDRAC, tank, the
 # gateway and the workstation. This lists what RomM needs and nothing else.
 #
-# Egress only. Inbound (Envoy, Prometheus) is untouched, which also keeps this
-# clear of the netkit reply problem described in
-# kritika-system/kritika/app/networkpolicy.yaml: it only bites a pod whose
-# ingress is enforced. Same shape as the game servers' policy in
-# games/network-policy, which leaves RomM out.
+# Egress only. Inbound (Envoy, Prometheus) is untouched. Same shape as the
+# game servers' policy in games/network-policy, which leaves RomM out.
 #
 # Cilium checks egress after a Service address is translated, so each rule
 # names the pods behind a Service, not the Service.

@@ -13,9 +13,7 @@
 #
 # Egress only. With no ingress section the pods stay open inbound exactly as
 # before, so the game ports, the towonel agents, Prometheus, warden and
-# discordgsm are untouched. That also keeps this clear of the netkit reply
-# problem described in kritika-system/kritika/app/networkpolicy.yaml, which
-# only bites a pod whose INGRESS is enforced.
+# discordgsm are untouched.
 #
 # Selected: every app-template pod in the namespace except romm and
 # filebrowser, which are web apps behind the gateways, not game servers, and
