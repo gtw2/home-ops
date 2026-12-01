@@ -1,0 +1,49 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/toolhive.stacklok.dev/mcpserver_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServer
+metadata:
+  name: talos
+spec:
+  # eleboucher/talos-mcp, as joryirving/home-ops: read-only talosctl as tools
+  # (version, health, memory, processes, mounts, netstat, dmesg, service
+  # logs, containers, disks, etcd status and members, COSI `get`). Talos
+  # enforces os:reader itself, so talos_read and talos_kubeconfig, which need
+  # os:admin (Read and Kubeconfig in machined's RBAC rules), fail with
+  # permission denied rather than handing out files or an admin kubeconfig.
+  image: registry.erwanleboucher.dev/eleboucher/talos-mcp:0.0.2@sha256:ad1b388e20cbe171763ba0ff85ed32856f2573c9c40f5081a83c96b3b57f0d35
+  transport: streamable-http
+  mcpPort: 8080
+  proxyMode: streamable-http
+  proxyPort: 8080
+  env:
+    - name: TALOS_MCP_TRANSPORT
+      value: http
+    - name: TALOS_MCP_HTTP_ADDR
+      value: ":8080"
+  # A static Go binary; starting values, not measured.
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  podTemplateSpec:
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mcp
+          volumeMounts:
+            # The client finds <dir>/config here without TALOSCONFIG.
+            - name: talosconfig
+              mountPath: /var/run/secrets/talos.dev
+              readOnly: true
+      volumes:
+        - name: talosconfig
+          secret:
+            secretName: talos-mcp-talosconfig
+            # toolhive runs the pod as uid and fsGroup 1000; the Secret's
+            # files are root-owned, so the group needs read.
+            defaultMode: 0440
+  groupRef:
+    name: mcp-tools
