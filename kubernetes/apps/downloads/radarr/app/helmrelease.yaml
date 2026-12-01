@@ -45,6 +45,15 @@ spec:
               RADARR__AUTH__REQUIRED: DisabledForLocalAddresses
               RADARR__LOG__DBENABLED: "False"
               RADARR__LOG__LEVEL: info
+              # Hostname validation (v5/7.x develop, Prowlarr 3.x): without a list it
+              # raises an "Allowed Hosts is not configured" health warning under
+              # DisabledForLocalAddresses, and "*" still warns. Every service DNS form
+              # plus the route; clients use .downloads (Seerr, Bazarr, Maintainerr,
+              # Agregarr, Homepage) or .svc.cluster.local (Prowlarr, Recyclarr).
+              # Localhost and the pod hostname are always allowed.
+              RADARR__SERVER__ALLOWEDHOSTS: >-
+                radarr, radarr.downloads, radarr.downloads.svc, radarr.downloads.svc.cluster,
+                radarr.downloads.svc.cluster.local, radarr.${SECRET_DOMAIN}
               RADARR__SERVER__PORT: &port 80
               RADARR__UPDATE__BRANCH: develop
               TZ: ${TIMEZONE}
@@ -57,6 +66,10 @@ spec:
                   httpGet:
                     path: /ping
                     port: *port
+                    # The kubelet sends the pod IP as Host, which ALLOWEDHOSTS
+                    # rejects with a 400 before /ping is routed; localhost is
+                    # always allowed.
+                    httpHeaders: &host [{ name: Host, value: localhost }]
                   initialDelaySeconds: 0
                   periodSeconds: 10
                   timeoutSeconds: 1
@@ -69,6 +82,7 @@ spec:
                   httpGet:
                     path: /ping
                     port: *port
+                    httpHeaders: *host
                   periodSeconds: 10
                   timeoutSeconds: 1
                   failureThreshold: 60
