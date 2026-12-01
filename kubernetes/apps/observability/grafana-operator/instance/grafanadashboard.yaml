@@ -334,3 +334,19 @@ spec:
       inputName: DS_PROMETHEUS
   # ZFS
   url: https://grafana.com/api/dashboards/7845/revisions/4/download
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: grafana-operator
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  # Rendered by the grafana-operator chart (dashboard.enabled). It picks its
+  # datasource through a $datasource variable, so no mapping is needed.
+  configMapRef:
+    name: grafana-operator-dashboard
+    key: grafana-operator.json

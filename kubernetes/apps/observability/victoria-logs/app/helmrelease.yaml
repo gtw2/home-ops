@@ -57,3 +57,22 @@ spec:
           memory: 4Gi
       serviceMonitor:
         enabled: true
+    # The chart's single-node dashboard as a GrafanaDashboard. spec is copied
+    # into the CR as is, so the DS_PROMETHEUS mapping the other dashboards use
+    # goes here; the vector dashboard is skipped (vector.enabled is unset).
+    dashboards:
+      enabled: true
+      grafanaOperator:
+        enabled: true
+        spec:
+          allowCrossNamespaceImport: true
+          instanceSelector:
+            matchLabels:
+              # Helm merges this map with the chart's `dashboards: grafana`,
+              # which this Grafana lacks; both would have to match, so the
+              # dashboard would never import. null drops the default.
+              dashboards: null
+              grafana.internal/instance: grafana
+          datasources:
+            - datasourceName: prometheus
+              inputName: DS_PROMETHEUS
