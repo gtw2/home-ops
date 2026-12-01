@@ -59,6 +59,12 @@ spec:
     configMaps:
       config:
         data:
+          # max_packet_size is left at 2.1's default of 2,000,000 bytes (2.0
+          # allowed the 256MB MQTT maximum; 2.1.3 enforces it both ways). The
+          # largest payload here on 2026-12-01 was zigbee2mqtt/bridge/definitions
+          # at 247,586 bytes (it grows with the number of device models), then
+          # bridge/devices at 68,792; HA discovery configs are under 2KB and
+          # Zigbee2MQTT is the only client. Raise it only if a publish nears 2MB.
           mosquitto.conf: |
             allow_anonymous true
             autosave_interval 60

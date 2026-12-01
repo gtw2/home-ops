@@ -125,25 +125,39 @@
       versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-[0-9a-f]+$',
     },
     {
-      description: 'Track mc-proxy on its java25- tags. Docker versioning cannot read a prefix, so it offered nothing past java25-2026.7.1',
+      description: 'Track mc-proxy on the javaNN- line it is pinned to. Docker versioning cannot read a prefix, so it offered nothing past java25-2026.7.1. The prefix is compatibility, not part of the version: itzg publishes java8 to java25 builds of every date, and matching javaNN loosely would rank them equal and could move the proxy to an older Java. Change the line by hand in the HelmRelease; this follows it',
       matchPackageNames: [
         'itzg/mc-proxy',
       ],
-      versioning: 'regex:^java25-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
+      versioning: 'regex:^(?<compatibility>java\\d+)-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
     },
     {
-      description: 'Track Factorio on its stable- tags (not -rootless or experimental). Docker versioning cannot read the prefix. Clients must run the exact server version, so merge a minor bump only when the players have it',
+      description: 'Track Factorio on its stable- tags (not -rootless or experimental). Docker versioning cannot read the prefix',
       matchPackageNames: [
         'factoriotools/factorio',
       ],
       versioning: 'regex:^stable-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
     },
     {
-      description: 'prompp tags are <Prometheus base>-<prompp release>. Docker versioning reads the prompp release as a suffix that changes on every release, so it never offered one. Keep the base as compatibility and version on the release',
+      description: 'Hold Factorio minor and major bumps (2.0 to 2.1) on the Dependency Dashboard until approved there. Clients must run the exact server version and saves migrate forward only, so one merged before the players have the new version locks them out. Under this versioning 2.0.x to 2.1.x is a minor, labelled like any routine bump, so the gate cannot be a major-only rule',
+      matchPackageNames: [
+        'factoriotools/factorio',
+      ],
+      matchUpdateTypes: [
+        'minor',
+        'major',
+      ],
+      dependencyDashboardApproval: true,
+      prBodyNotes: [
+        '> [!WARNING]\n> Factorio clients must run exactly this server version, and saves migrate forward only. Merge only once every player is on it; keep a backup of the save.',
+      ],
+    },
+    {
+      description: 'Version prompp on its own release, with the Prometheus base prefix optional. Up to 0.4.0 tags were <Prometheus base>-<release> (2.53.2-0.2.6), which docker versioning reads as a suffix that never matches; since 0.5.0 they are the bare release (0.8.20), whose base is 2.55.1. The base moves with the release, so a PR crossing one needs the usual review; none automerge. The -amd64, -arm64 and -rc tags do not match',
       matchPackageNames: [
         'docker.io/prompp/prompp',
       ],
-      versioning: 'regex:^(?<compatibility>\\d+\\.\\d+\\.\\d+)-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
+      versioning: 'regex:^(?:\\d+\\.\\d+\\.\\d+-)?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
     },
     {
       description: 'Hold the Fenrir images: they are a moving :main tag on an unreleased fork, and they have to move together with the CRD commit in kubernetes/apps/games/games-on-whales/ks.yaml, which Renovate does not track. Bump the three images and the commit together, by hand',
