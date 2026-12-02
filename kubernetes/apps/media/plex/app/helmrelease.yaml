@@ -94,7 +94,7 @@ spec:
             url: https://{{ .Release.Name }}.${SECRET_DOMAIN}/identity
           gethomepage.dev/href: https://plex.${SECRET_DOMAIN}
           gethomepage.dev/enabled: "true"
-          gethomepage.dev/icon: plex.png
+          gethomepage.dev/icon: sh-plex.png
           gethomepage.dev/name: Plex
           gethomepage.dev/group: Media
           gethomepage.dev/weight: "10"

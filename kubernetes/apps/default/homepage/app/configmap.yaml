@@ -27,7 +27,7 @@ data:
             - icon: kubernetes-dashboard.png
               href: https://kubesearch.dev
         - home-ops:
-            - icon: github.png
+            - icon: sh-github.png
               href: https://github.com/gtw2/home-ops
   docker.yaml: ""
   kubernetes.yaml: |
