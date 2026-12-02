@@ -1,0 +1,33 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+#
+# The exporter's own dashboards, published to grafana.com from the 2.0.0
+# release (both revisions are dated 2026-11-19, the release day). Bump them
+# with the image. Panels pick the datasource from a variable, so no input
+# mapping is needed.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: nvidia-gpu-metrics
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  # Single-GPU detail: utilisation by engine, NVENC sessions/FPS/latency,
+  # VRAM, power, clocks, throttle reasons and per-process use.
+  url: https://grafana.com/api/dashboards/14574/revisions/20/download
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: nvidia-gpu-overview
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  # Multi-GPU overview. With one card it is a summary page, and it covers a
+  # second GPU without changes.
+  url: https://grafana.com/api/dashboards/25547/revisions/8/download

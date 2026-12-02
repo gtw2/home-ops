@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/resource.k8s.io/resourceclaimtemplate_v1.json
+#
+# How the exporter reaches the 3090. An admin-access claim sees every NVIDIA
+# GPU on the node without being counted as using it, so it never competes
+# with wolf's games/wolf-gpu claim or a future LLM claim for the card. The
+# observability Namespace already carries resource.kubernetes.io/admin-access
+# for drm-exporter's AMD claim (../../kustomization.yaml).
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: nvidia-gpu-exporter
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          exactly:
+            deviceClassName: gpu.nvidia.com
+            allocationMode: All
+            adminAccess: true
