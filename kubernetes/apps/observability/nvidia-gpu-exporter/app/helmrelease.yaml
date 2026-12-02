@@ -64,10 +64,12 @@ spec:
     # kube-state-metrics' `containerd://` prefix, that ID matches
     # kube_pod_container_info and names the pod: which session holds the VRAM.
     #
-    # Accepted: /metrics lists the names and PIDs of the GPU's processes,
-    # unauthenticated, to any pod in the cluster. No policy limits ingress to
-    # this namespace, and node-exporter here serves far more of every node on
-    # the host network.
+    # Accepted: /metrics lists the names, PIDs and container IDs of the GPU's
+    # processes, unauthenticated, to any pod in the cluster. Joined with
+    # kube-state-metrics' kube_pod_container_info, just as open, the IDs say
+    # which pod holds the card. No policy limits ingress to this namespace,
+    # and node-exporter here serves far more of every node on the host
+    # network.
     computeApps:
       enabled: true
     hostPID: true
