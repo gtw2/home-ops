@@ -71,7 +71,8 @@ spec:
       # is then the only render node, renderD128. Turning the iGPU on adds a
       # second render node and can move the 3090 to renderD129. DRA injects
       # only the 3090's nodes into a pod, so a wrong value here means a node
-      # wolf cannot open. Confirm before enabling (README.md).
+      # wolf cannot open. Confirmed 2026-12-02 on the tower: the 3090, at
+      # 0000:01:00.0, is renderD128 and the only render node (README.md).
       WOLF_RENDER_NODE: /dev/dri/renderD128
   prune: true
   sourceRef:
