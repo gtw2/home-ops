@@ -25,6 +25,9 @@ spec:
   apps:
     - name: steam
     - name: testball
+    # Mounts this Profile's own Steam library, so it is listed here and
+    # nowhere else (apps.yaml).
+    - name: poe2
   pairings:
     # thin-sky, the workstation (Moonlight 6.2.0, user "Greg"), 2026-12-02.
     - name: ac75b432e26a02fd46cd1d8ad76a39f846787bf133e0ae968a28440288d4a90f
