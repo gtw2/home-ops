@@ -25,5 +25,6 @@ spec:
   apps:
     - name: steam
     - name: testball
-  # None yet: the first pairing happens after this is deployed.
-  pairings: []
+  pairings:
+    # thin-sky, the workstation (Moonlight 6.2.0, user "Greg"), 2026-12-02.
+    - name: ac75b432e26a02fd46cd1d8ad76a39f846787bf133e0ae968a28440288d4a90f
