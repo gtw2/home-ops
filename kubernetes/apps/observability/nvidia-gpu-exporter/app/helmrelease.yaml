@@ -58,18 +58,30 @@ spec:
     # compositor hold graphics contexts, the encoder and models compute ones,
     # hence both flags. The exporter can only name a process outside its own
     # container with the host PID namespace. It stays unprivileged, with no
-    # capabilities, as uid 65534.
+    # capabilities, as uid 65534. --collect.compute-apps-identity labels each
+    # process with the container_id in its /proc/<pid>/cgroup. The exporter
+    # parses Talos's cgroupfs layout, /kubepods/<qos>/pod<uid>/<id>. Without
+    # kube-state-metrics' `containerd://` prefix, that ID matches
+    # kube_pod_container_info and names the pod: which session holds the VRAM.
+    #
+    # Accepted: /metrics lists the names and PIDs of the GPU's processes,
+    # unauthenticated, to any pod in the cluster. No policy limits ingress to
+    # this namespace, and node-exporter here serves far more of every node on
+    # the host network.
     computeApps:
       enabled: true
     hostPID: true
     extraArgs:
       - --collect.graphics-apps
+      - --collect.compute-apps-identity
     serviceMonitor:
       enabled: true
-    # The chart's default alerts: failed or stale collection, driver-requested
-    # recovery, reset-class Xid errors, hardware thermal or power-brake
-    # throttling, and a degraded PCIe link under load. The ECC and row-remap
-    # rules never fire on a GeForce card, which has neither.
+    # The chart's default alerts: collection failing, stale or slow,
+    # driver-requested recovery, reset-class Xid errors and Xid 94, hardware
+    # thermal or power-brake throttling, under 5C of headroom to the thermal
+    # limit, and a degraded PCIe link generation under load. The ECC,
+    # row-remap and retired-pages rules never fire on this card: a GeForce has
+    # no ECC or row remapping, and page retirement is pre-Ampere.
     prometheusRule:
       enabled: true
       # Fires when VRAM is over 1GiB with no compute process for 30 minutes,
