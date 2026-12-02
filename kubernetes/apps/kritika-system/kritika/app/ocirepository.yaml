@@ -35,5 +35,10 @@ spec:
     # it sets none here. 0.0.129 moved approval's findings and risk from
     # confidence into the review.approve block: confidence.risk is now an
     # unknown key and fails startup, and an approve block turns approval on.
-    tag: 0.0.130
+    # 0.0.131 marks itself breaking for gotreesitter v0.59, and drops the
+    # tuning key chunk.parseStackDepth; no tuning is set here. It raises the
+    # embedding index format from 2 to 3, so the leader rebuilds every
+    # repository's index, a few at a time, and runners parse files on up to
+    # four workers, each capped at chunk.parseMemoryBudget (256Mi).
+    tag: 0.0.131
   url: oci://ghcr.io/home-operations/charts/kritika
