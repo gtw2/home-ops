@@ -253,7 +253,8 @@ a workaround is in place. Every piece carries the comment
    taken from wolf's `85-wolf.rules` make wolf's virtual devices readable by
    Steam's non-root user. The kernel creates them root-only (`0600`); the rules
    set `0666`.
-2. **The Steam App** (`app/apps.yaml`):
+2. **The Steam App**, and the Path of Exile 2 App copied from it
+   (`app/apps.yaml`):
    - `privileged: true`, the only way a pod can open devices that appear after
      it started;
    - the node's live `/dev/input`, mounted over the pod's own;
@@ -280,11 +281,65 @@ devices. Not DualSense emulation, whose `/dev/hidraw*` node lives outside
 `/dev/input` devices or udev events for session pods in Fenrir's release notes
 or its `pkg/dra/cdi.go`. Then:
 
-1. Revert the commit that added the workaround (`git log -S gamepad-workaround`
-   finds it), or remove every `gamepad-workaround` piece by hand, and merge.
+1. Remove every `gamepad-workaround` piece (`git grep -n gamepad-workaround`)
+   and merge. Reverting the commit that added the workaround
+   (`git log -S gamepad-workaround` finds it) covers Talos and the Steam App,
+   but the Path of Exile 2 App copied the App pieces later.
 2. Run `task talos:apply-node NODE=tower`. The udev rule is Talos config, which
    Flux does not apply.
 3. Relaunch Steam, and check that a pad still works with the unprivileged pod.
+
+## Path of Exile 2 and Exiled Exchange 2
+
+The `poe2` App, titled "Path of Exile 2", runs the game with
+[Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (EE2), the
+price-check overlay the workstation uses. Only the `greg` Profile lists it.
+Launching it starts Steam's Big Picture, which goes straight into the game
+(`steam://rungameid/2694490`), and EE2 starts next to it.
+
+**Why a second App.** The Steam App runs in Gamescope, which shows one window
+at a time, so an overlay can never draw over the game. This App runs the same
+image under Sway (`RUN_SWAY=1`). Sway still makes the game fullscreen. EE2's
+overlay is an override-redirect X11 window, and Sway 1.9 draws those above
+fullscreen windows (`render_unmanaged` in its fullscreen path).
+
+**The library.** It mounts the Steam App's PVC, `steam-data-greg-steam-0`,
+instead of getting its own, so the game, Steam's login and EE2's files are all
+in one place. Don't run both Apps at once: that would put two Steam clients
+on the same home directory.
+
+**EE2 itself** (`app/resources/`):
+- `exiled-exchange-2.sh` downloads the pinned AppImage on the first launch,
+  checks its sha256, and keeps it at
+  `~/.local/share/exiled-exchange-2-appimage/` on the library volume. EE2's
+  own updater takes over from there, as on the workstation. It runs EE2 on
+  X11 (`--ozone-platform=x11`), as the workstation's launcher does.
+- `90-exiled-exchange-2.conf` is mounted into `/etc/sway/config.d/`. The
+  image's Sway config includes that directory, and the file starts the
+  launcher.
+
+Settings are kept under `~/.config/exiled-exchange-2/` on the same volume.
+On the first run, pick the league in EE2's settings, or copy
+`apt-data/config.json` over from the workstation.
+
+**What to expect.** This has not been run yet. Sway's source says one thing
+will differ from the workstation: Sway only lets a window take keyboard focus
+by itself while its own app is focused. EE2 therefore can't pull focus from
+the game, so click into an EE2 panel before typing in it. Mouse use and the
+hotkeys are unaffected. The hotkeys are grabbed on Xwayland, so they work
+while the game has focus.
+
+**Testing it.**
+1. In Moonlight, launch "Path of Exile 2". Big Picture opens, then the game.
+2. Shift+Space toggles EE2's overlay over the game.
+3. Hover an item, hold Ctrl and press D: the price check shows while Ctrl is
+   held. Ctrl+Alt+D opens it locked, so it stays open to click in. (These
+   are the workstation's settings; a fresh EE2 config may differ.)
+4. If any of these does nothing, read EE2's output in the session pod's log,
+   `kubectl -n games logs greg-poe2-0`. Sway passes its children's output
+   through. On the first launch, EE2 shows up only after the download:
+   `exiled-exchange-2: downloading` with no `installed` line yet means it is
+   still running or has failed, and curl's error says which.
 
 ## Known issues
 

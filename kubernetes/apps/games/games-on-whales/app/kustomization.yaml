@@ -15,5 +15,9 @@ configMapGenerator:
   - name: games-on-whales-egl-vendor
     files:
       - 10_nvidia.json=./resources/10_nvidia.json
+  - name: games-on-whales-exiled-exchange-2
+    files:
+      - ./resources/90-exiled-exchange-2.conf
+      - ./resources/exiled-exchange-2.sh
 generatorOptions:
   disableNameSuffixHash: true
