@@ -192,13 +192,18 @@ One step at a time, each with a check before the next.
    ```sh
    flux -n games get ks | grep games-on-whales                                  # both Ready
    kubectl -n games get deploy -l app.kubernetes.io/name=games-on-whales      # 3/3 ready
-   kubectl get resourceslices -o wide | grep wolf.dra.io                       # MAX_LOBBIES slots
-   kubectl -n games logs deploy/games-on-whales-wolf-agent -c wolf | grep -E 'nvh26|nvh264|x26'
+   kubectl get resourceslices -o wide | grep wolf.dra.io                       # one slice for the node
+   kubectl get resourceslices -o json | jq '.items[] | select(.spec.driver=="wolf.dra.io") | .spec.devices[].capacity'   # slots: MAX_LOBBIES
+   kubectl -n games logs deploy/games-on-whales-wolf-agent -c wolf | grep 'Using .* encoder'
    ```
 
-   The last check should show the NVENC encoders (`nvh265enc`, `nvh264enc`).
-   If only `x264`/`x265` appear, wolf cannot see CUDA, and every stream would
-   be software-encoded.
+   wolf publishes one shared `lobby-pool` device whose `slots` capacity is
+   `MAX_LOBBIES`, not one device per lobby. The last check should say
+   `Using h264 encoder: nvcodec` and `Using h265 encoder: nvcodec`: NVENC.
+   If those say `x264`/`x265`, wolf cannot see CUDA, and every stream would
+   be software-encoded. AV1 is `aom`, in software, on the 3090: its NVENC
+   has no AV1, which is why clients are steered to HEVC. (Seen this way on
+   2026-12-02.)
 
 4. **Pair and stream.** See below. Launch Test Ball first, then Steam, then
    try a controller in Big Picture (see "Known issues").
@@ -210,12 +215,16 @@ One step at a time, each with a check before the next.
    the GameStream ports: TCP 47984, 47989 and 48010, and UDP 47999, 48100
    and 48200 (wolf's defaults). Only the workstation is allowed today, by
    MAC through UniFi's "Workstation to Infra"; other devices (Default, Wifi,
-   the IoT TVs, WireGuard) need a policy of their own first. Then pair. The
-   proxy logs a pairing URL:
-   `kubectl -n games logs deploy/games-on-whales-moonlight-proxy -f`. Open it
-   and enter the PIN. Treat the URL as a credential.
-2. `kubectl -n games get pairings` shows the new Pairing. Add its name under
-   `spec.pairings` in that person's Profile (`app/profile.yaml`) and commit.
+   the IoT TVs, WireGuard) need a policy of their own first.
+
+   Then pair. The proxy waits only **30 seconds** for the PIN, so follow its
+   log *before* clicking the host in Moonlight:
+   `kubectl -n games logs deploy/games-on-whales-moonlight-proxy -f --since=1s`.
+   Pairing prints a "PENDING PAIR REQUEST!" URL; open it straight from the
+   terminal and enter Moonlight's PIN. Treat the URL as a credential.
+2. `kubectl -n games get pairings` shows the new Pairing. Add it under
+   `spec.pairings` in that person's Profile (`app/profile.yaml`) as
+   `- name: <pairing>` (an object, like `apps`) and commit.
    Flux owns the Profile, so a `kubectl edit` does not stick.
 3. A new person gets a new Profile: copy `greg`, rename it, and list their
    Apps. Their Steam library is created on their first launch. Each library
