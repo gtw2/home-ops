@@ -1,0 +1,80 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+#
+# Metrics for the RTX 3090 on tower: utilisation (3D, NVENC, NVDEC), VRAM,
+# power, temperature, fans, clocks and throttle reasons, plus NVENC session
+# count, FPS and latency, which is what a Moonlight stream costs the card.
+# drm-exporter next door covers only Intel and AMD.
+#
+# nvidia_gpu_exporter rather than NVIDIA's dcgm-exporter: it reads NVML
+# in-process with a single static binary, and the Fenrir reference setup this
+# cluster follows (rothgar/homelab-flux) dropped DCGM for it, because DCGM
+# exposes far fewer series on consumer GPUs. dcgm-exporter's chart also cannot
+# yet attach a DRA claim (NVIDIA/dcgm-exporter#779).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: nvidia-gpu-exporter
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: nvidia-gpu-exporter
+  interval: 1h
+  values:
+    fullnameOverride: nvidia-gpu-exporter
+    image:
+      repository: ghcr.io/utkuozdemir/nvidia_gpu_exporter
+      tag: 2.0.0@sha256:bd7ca0426cbfd4a5e5b33625b873541c5da58c52569f9e141db8e76c7d3e9256
+    # GPU access through DRA (./resourceclaimtemplate.yaml), the only path a
+    # GPU takes to a pod here. The chart's README says to leave the runtime
+    # class empty under DRA. This cluster sets it anyway: on Talos the
+    # driver's CDI injection needs the `nvidia` handler
+    # (kube-system/nvidia-gpu-dra-driver/app/runtimeclass.yaml), and the class
+    # also brings the GPU node's nodeSelector and toleration with it.
+    runtimeClassName: nvidia
+    resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: nvidia-gpu-exporter
+    resources:
+      claims:
+        - name: gpu
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    # Restated from the runtime class for a reader, and so a pod of this
+    # DaemonSet is never created on a node without the GPU, where the default
+    # NVML backend exits at startup. The chart's default kubernetes.io/os
+    # selector merges in alongside.
+    nodeSelector:
+      node.kubernetes.io/gpu-vendor: nvidia
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+    # Per-process VRAM and engine use, so the dashboards show which of wolf,
+    # a game or a model holds the card once it is shared. Games and wolf's
+    # compositor hold graphics contexts, the encoder and models compute ones,
+    # hence both flags. The exporter can only name a process outside its own
+    # container with the host PID namespace. It stays unprivileged, with no
+    # capabilities, as uid 65534.
+    computeApps:
+      enabled: true
+    hostPID: true
+    extraArgs:
+      - --collect.graphics-apps
+    serviceMonitor:
+      enabled: true
+    # The chart's default alerts: failed or stale collection, driver-requested
+    # recovery, reset-class Xid errors, hardware thermal or power-brake
+    # throttling, and a degraded PCIe link under load. The ECC and row-remap
+    # rules never fire on a GeForce card, which has neither.
+    prometheusRule:
+      enabled: true
+      # Fires when VRAM is over 1GiB with no compute process for 30 minutes,
+      # to catch per-process collection missing host PIDs. On this card a game
+      # holds its VRAM through a graphics context, which the rule does not
+      # count, so any session over 30 minutes would trip it.
+      computeAppsInvisible:
+        enabled: false
