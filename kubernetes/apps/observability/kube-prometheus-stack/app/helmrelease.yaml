@@ -122,7 +122,9 @@ spec:
         # The chart copies image.tag into the CR's version unless this is set.
         # Since 0.5.0 prompp tags are its own release (0.8.20), which the
         # operator rejects, so pin the Prometheus base: 2.55.1 per the 0.5.0
-        # changelog. Update it when a prompp release moves the base.
+        # changelog. Update it when a prompp release moves the base. The
+        # prompp rule in .renovaterc.json5 records the same base and puts
+        # this reminder on every prompp bump PR: change both together.
         version: v2.55.1
         image:
           registry: docker.io
