@@ -205,7 +205,13 @@ One step at a time, each with a check before the next.
 
 ## Pairing a device, adding a person
 
-1. In Moonlight, add the GPU node's IP and pair. The proxy logs a pairing URL:
+1. In Moonlight, add the GPU node by IP, `10.10.40.26`: discovery (mDNS)
+   does not cross VLANs. The client must be allowed into the Infra zone on
+   the GameStream ports: TCP 47984, 47989 and 48010, and UDP 47999, 48100
+   and 48200 (wolf's defaults). Only the workstation is allowed today, by
+   MAC through UniFi's "Workstation to Infra"; other devices (Default, Wifi,
+   the IoT TVs, WireGuard) need a policy of their own first. Then pair. The
+   proxy logs a pairing URL:
    `kubectl -n games logs deploy/games-on-whales-moonlight-proxy -f`. Open it
    and enter the PIN. Treat the URL as a credential.
 2. `kubectl -n games get pairings` shows the new Pairing. Add its name under
