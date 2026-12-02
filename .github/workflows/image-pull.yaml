@@ -48,7 +48,13 @@ jobs:
       - name: Setup flate
         uses: home-operations/flate/action@4e07f351352d235a335e5a1f0a088eab7ec40997 # v0.8.0
         with:
-          version: "0.5.0"
+          # No `version`: the action installs the flate release matching its
+          # own pin (this SHA resolves to tag v0.8.0), so Renovate's action
+          # bumps move the CLI too. An explicit version is an input Renovate
+          # does not update. A 0.5.0 pin sat here from August while the
+          # action moved on, and that flate could not render
+          # games-on-whales-crds, whose ./crds comes from the external fenrir
+          # GitRepository.
           # Diff against the merge commit's own base, not the moving tip of main;
           # otherwise bumps merged since the PR's merge ref show up in reverse.
           base: HEAD^1
