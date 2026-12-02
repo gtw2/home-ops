@@ -337,7 +337,9 @@ while the game has focus.
    are the workstation's settings; a fresh EE2 config may differ.)
 4. If any of these does nothing, read EE2's output in the session pod's log,
    `kubectl -n games logs greg-poe2-0`. Sway passes its children's output
-   through.
+   through. On the first launch, EE2 shows up only after the download:
+   `exiled-exchange-2: downloading` with no `installed` line yet means it is
+   still running or has failed, and curl's error says which.
 
 ## Known issues
 
