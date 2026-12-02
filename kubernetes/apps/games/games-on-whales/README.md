@@ -316,18 +316,39 @@ on the same home directory.
   X11 (`--ozone-platform=x11`), as the workstation's launcher does.
 - `90-exiled-exchange-2.conf` is mounted into `/etc/sway/config.d/`. The
   image's Sway config includes that directory, and the file starts the
-  launcher.
+  launcher and the raiser below.
+- `exiled-exchange-2-raise.py` keeps EE2's overlay at the top of the X
+  stacking order (see "Clicks" below).
 
 Settings are kept under `~/.config/exiled-exchange-2/` on the same volume.
 On the first run, pick the league in EE2's settings, or copy
 `apt-data/config.json` over from the workstation.
 
-**What to expect.** This has not been run yet. Sway's source says one thing
-will differ from the workstation: Sway only lets a window take keyboard focus
-by itself while its own app is focused. EE2 therefore can't pull focus from
-the game, so click into an EE2 panel before typing in it. Mouse use and the
-hotkeys are unaffected. The hotkeys are grabbed on Xwayland, so they work
-while the game has focus.
+**Clicks.** At first the overlay showed but every click went to the game.
+Two things sent them there, and both had to go (found and fixed 2026-12-02;
+clicks and a price check then worked):
+- **Wine's pointer grab.** Wine clips the cursor to a fullscreen foreground
+  window on a single monitor, whatever PoE2's own "confine mouse" option says
+  (win32u `clip_fullscreen_window`). It does that with an active X pointer
+  grab, and X delivers every click to the grabbing client. The launcher sets
+  `GrabPointer=N` for `PathOfExileSteam.exe` in the Proton prefix's
+  `user.reg` when the entry is missing. It can only do that while Wine isn't
+  running, so on a library where PoE2 has never run, it takes effect from the
+  second session.
+- **X stacking.** Xwayland sends a click to the topmost X window under the
+  pointer. Sway restacks the game above everything each time it focuses it,
+  and EE2 never raises its overlay. The raiser puts the overlay back on top
+  after every restack. While EE2 is idle, its overlay takes no input, so the
+  game doesn't lose any clicks.
+
+The Sway snippet also turns pointer constraints off. Under Sway 1.9 a
+constraint stops the cursor moving over the open overlay. It was off when
+clicks first worked, and PoE2 never locks the cursor.
+
+**Typing.** Sway lets a window take keyboard focus by itself only while its
+own app is focused. EE2 therefore can't pull focus from the game, so click
+into an EE2 panel before typing in it. The hotkeys are grabbed on Xwayland,
+so they work while the game has focus.
 
 **Testing it.**
 1. In Moonlight, launch "Path of Exile 2". Big Picture opens, then the game.
@@ -335,7 +356,9 @@ while the game has focus.
 3. Hover an item, hold Ctrl and press D: the price check shows while Ctrl is
    held. Ctrl+Alt+D opens it locked, so it stays open to click in. (These
    are the workstation's settings; a fresh EE2 config may differ.)
-4. If any of these does nothing, read EE2's output in the session pod's log,
+4. Click in the overlay, close it, reopen it, and click again. The game is
+   restacked on every focus change, so the reopen is what tests the raiser.
+5. If any of these does nothing, read EE2's output in the session pod's log,
    `kubectl -n games logs greg-poe2-0`. Sway passes its children's output
    through. On the first launch, EE2 shows up only after the download:
    `exiled-exchange-2: downloading` with no `installed` line yet means it is

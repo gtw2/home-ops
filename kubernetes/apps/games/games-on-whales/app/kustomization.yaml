@@ -21,6 +21,7 @@ configMapGenerator:
     files:
       - ./resources/90-exiled-exchange-2.conf
       - ./resources/exiled-exchange-2.sh
+      - ./resources/exiled-exchange-2-raise.py
     options:
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled

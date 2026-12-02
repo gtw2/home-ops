@@ -27,6 +27,21 @@ if [ ! -s "$app" ]; then
   echo "exiled-exchange-2: installed ${version}" >&2
 fi
 
+# Wine clips the cursor to any fullscreen foreground window on a single
+# monitor, PoE2's "confine mouse" setting aside (win32u, clip_fullscreen_window),
+# with an X pointer grab that sends every click to the game, the open overlay
+# included. GrabPointer=N turns that off for PoE2's exe only. Wine rewrites
+# user.reg from memory when it exits, so the entry goes in only while no
+# wineserver runs, as at the start of a session. A library that has never
+# run PoE2 has no prefix yet: the entry then goes in at the next session.
+reg="$HOME/.steam/steam/steamapps/compatdata/2694490/pfx/user.reg"
+if [ -f "$reg" ] && ! pgrep -f 'bin/wineserver' >/dev/null &&
+  ! grep -qiF 'AppDefaults\\PathOfExileSteam.exe\\X11 Driver]' "$reg"; then
+  printf '\n[Software\\\\Wine\\\\AppDefaults\\\\PathOfExileSteam.exe\\\\X11 Driver] %s\n"GrabPointer"="N"\n' \
+    "$(date +%s)" >>"$reg"
+  echo "exiled-exchange-2: set GrabPointer=N for PoE2 in its Proton prefix" >&2
+fi
+
 # EE2's overlay (electron-overlay-window) and hotkeys are X11-only, and PoE2
 # under Proton is an Xwayland client of this Sway. As a Wayland client EE2
 # would have no X11 window to overlay, and Electron would register the hotkeys
