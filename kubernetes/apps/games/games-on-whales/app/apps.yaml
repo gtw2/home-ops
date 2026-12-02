@@ -261,6 +261,10 @@ spec:
               subPath: exiled-exchange-2.sh
               readOnly: true
             - name: exiled-exchange-2
+              mountPath: /opt/exiled-exchange-2/exiled-exchange-2-raise
+              subPath: exiled-exchange-2-raise.py
+              readOnly: true
+            - name: exiled-exchange-2
               mountPath: /etc/sway/config.d/90-exiled-exchange-2.conf
               subPath: 90-exiled-exchange-2.conf
               readOnly: true
