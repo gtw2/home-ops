@@ -221,6 +221,9 @@ spec:
       # runner's flate cache always starts cold, and a cold one-namespace
       # render of this tree peaked at ~1.7GiB (kritika, cilium; flate 0.6.5).
       # Pod-level since 0.0.76, so they bound the run tool's commands too.
+      # 0.0.131's parallel parsing doesn't add to that peak: a review parses
+      # its context before the agent runs anything, flate included, and
+      # index runs render nothing.
       podTemplate:
         spec:
           resources:
