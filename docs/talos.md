@@ -216,8 +216,8 @@ joins only after the workstation has moved to other hardware. Its values in
    ```
 
    The reply's `id` should be `c6975427…5f00`. If it is not, the reply is
-   right: put it in `cluster.yaml`. Computed 2026-12-01, when the APST
-   argument was added for the Lexar, and not registered yet. The earlier ids
+   right: put it in `cluster.yaml`. Registered on 2026-12-01, when the APST
+   argument was added for the Lexar. The earlier ids
    were `7dbdb3c3…2959` (registered 2026-11-30, adding gVisor) and
    `549191d6…23a2` (2026-11-28). The request is kept here as the record of
    what the id stands for.
