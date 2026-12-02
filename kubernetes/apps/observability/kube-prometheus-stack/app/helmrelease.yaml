@@ -119,6 +119,11 @@ spec:
             gethomepage.dev/widget.type: prometheus
             gethomepage.dev/widget.url: http://kube-prometheus-stack-prometheus.observability:9090
       prometheusSpec:
+        # The chart copies image.tag into the CR's version unless this is set.
+        # Since 0.5.0 prompp tags are its own release (0.8.20), which the
+        # operator rejects, so pin the Prometheus base: 2.55.1 per the 0.5.0
+        # changelog. Update it when a prompp release moves the base.
+        version: v2.55.1
         image:
           registry: docker.io
           repository: prompp/prompp
