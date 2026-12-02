@@ -89,7 +89,7 @@ spec:
   # session pod can only run there anyway, so Ceph's "survives a reschedule"
   # buys nothing, and a game library is the one thing here that is all
   # re-downloadable. openebs-hostpath does not enforce the size: it is each
-  # library's planned share of the node's 2TB local-hostpath disk, so four fit.
+  # library's planned share of the node's 4TB local-hostpath disk, so nine fit.
   volumeClaimTemplates:
     - metadata:
         name: steam-data

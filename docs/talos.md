@@ -186,19 +186,16 @@ WiFi D4, 128GB DDR4), dedicated to game streaming
 joins only after the workstation has moved to other hardware. Its values in
 `nodes/tower.yaml` were read off the hardware under Arch.
 
-1. **Back up, then wipe the 2TB 970 EVO Plus.** It holds an old LVM install,
-   and Talos provisions the `local-hostpath` volume only on free space: it
-   will not overwrite partitions. From Arch, once nothing on it is needed:
-
-   ```sh
-   sudo wipefs --all /dev/disk/by-id/nvme-Samsung_SSD_970_EVO_Plus_2TB_S59CNM0R851019M
-   ```
-
-   The 1TB is blank, and the installer partitions it. Take the 4TB Lexar
-   NM790 out: it is the workstation's OS disk. Talos would leave it alone,
-   but if it stays, this node also needs the Framework's
-   `nvme_core.default_ps_max_latency_us=0` (a new schematic): it is the
-   same drive model that dropped out there.
+1. **Disks.** All three stay in the tower:
+   - the 1TB 970 EVO Plus is the system disk. It is blank, and the installer
+     partitions it.
+   - the 4TB Lexar NM790 becomes the `local-hostpath` volume that holds the
+     Steam libraries. It is the old workstation's OS disk, and it is wiped in
+     step 5, once nothing on it is needed. It is the drive model that dropped
+     out on the Framework, so the schematic carries the same APST workaround,
+     `nvme_core.default_ps_max_latency_us=0`.
+   - the 2TB 970 EVO Plus (wiped 2026-11-28) matches nothing, so Talos leaves
+     it blank.
 2. **Register the schematic.** The `nvidia` id in `cluster.yaml` was computed
    from this definition, and the Image Factory serves installers only for ids
    it has been sent:
@@ -207,7 +204,8 @@ joins only after the workstation has moved to other hardware. Its values in
    jq -n '{customization: {
      extraKernelArgs: ["-init_on_alloc", "-init_on_free", "-selinux", "apparmor=0",
        "init_on_alloc=0", "init_on_free=0", "intel_iommu=on", "iommu=pt",
-       "mitigations=off", "security=none", "talos.auditd.disabled=1"],
+       "mitigations=off", "nvme_core.default_ps_max_latency_us=0",
+       "security=none", "talos.auditd.disabled=1"],
      systemExtensions: {officialExtensions: ["siderolabs/gvisor",
        "siderolabs/intel-ucode", "siderolabs/joydev", "siderolabs/nfsrahead",
        "siderolabs/nut-client",
@@ -217,10 +215,12 @@ joins only after the workstation has moved to other hardware. Its values in
      curl -sS -X POST --data-binary @- https://factory.talos.dev/schematics
    ```
 
-   The reply's `id` should be `7dbdb3c3…2959`. If it is not, the reply is
-   right: put it in `cluster.yaml`. Registered on 2026-11-30, when gVisor was
-   added; the id without it, `549191d6…23a2`, was registered 2026-11-28. The
-   request is kept here as the record of what the id stands for.
+   The reply's `id` should be `c6975427…5f00`. If it is not, the reply is
+   right: put it in `cluster.yaml`. Registered on 2026-12-01, when the APST
+   argument was added for the Lexar. The earlier ids
+   were `7dbdb3c3…2959` (registered 2026-11-30, adding gVisor) and
+   `549191d6…23a2` (2026-11-28). The request is kept here as the record of
+   what the id stands for.
 3. **BIOS.** Leave the iGPU off, as it is today. The 3090 is then the only
    render node, `renderD128`, which `games-on-whales/ks.yaml` assumes. Set
    **Advanced → APM Configuration → Restore AC Power Loss → Power On** so it
@@ -230,13 +230,24 @@ joins only after the workstation has moved to other hardware. Its values in
    needs Production as its native VLAN; p23 and p25 are native Servers. Plug
    it into the UPS, and check that ups-main can carry a gaming session of
    about 500W (the 3090 alone is allowed 370W).
-5. **Boot the installer in maintenance mode** from
+5. **Wipe the Lexar, then boot the installer.** Do it once the workstation
+   has moved and nothing on the Lexar is needed: Talos provisions
+   `local-hostpath` only on free space and will not overwrite partitions.
+   Wiping also leaves nothing on the Lexar to boot, so the firmware can't
+   start the old Omarchy instead of Talos after the install. It is the disk
+   the old system runs from, so wipe it from a live Linux USB:
+
+   ```sh
+   sudo wipefs --all /dev/disk/by-id/nvme-Lexar_SSD_NM790_4TB_NLW513W101389P2202
+   ```
+
+   Then boot the installer in maintenance mode from
    `https://factory.talos.dev/image/<id>/v1.14.7/metal-amd64.iso`. It takes
    an address from Production's DHCP range (.250-.254). Confirm the two
    values:
 
    ```sh
-   talosctl -n <maintenance-ip> get disks --insecure   # S59ANM0W416325X is the 1TB 970 EVO Plus
+   talosctl -n <maintenance-ip> get disks --insecure   # S59ANM0W416325X is the 1TB 970 EVO Plus; NLW513W101389P2202 the Lexar
    talosctl -n <maintenance-ip> get links --insecure   # 98:b7:85:8a:19:8a is the 82599
    ```
 
@@ -269,6 +280,8 @@ joins only after the workstation has moved to other hardware. Its values in
    talosctl -n 10.10.40.26 get extensions                            # the NVIDIA modules, the toolkit, uinput, uhid, joydev
    talosctl -n 10.10.40.26 read /proc/modules | grep -E '^(nvidia|uinput|uhid|joydev)'
    talosctl -n 10.10.40.26 ls -l /dev/dri/by-path                    # the 3090 -> renderD128
+   talosctl -n 10.10.40.26 get volumestatus | grep local-hostpath    # ready, about 4.0TB: the Lexar
+   talosctl -n 10.10.40.26 read /sys/module/nvme_core/parameters/default_ps_max_latency_us   # 0
    ```
 
    Then continue from "Enabling", step 2, in

@@ -46,12 +46,15 @@ schematics:
   # toolkit, and uinput, uhid and joydev for game controllers. The modules and
   # the toolkit are both the production branch: they have to match. Kernel
   # args are the Intel set without i915.enable_guc, since its iGPU is off in
-  # BIOS and i915 is left out.
+  # BIOS and i915 is left out, plus nvme_core.default_ps_max_latency_us=0:
+  # the Steam libraries sit on a Lexar NM790, the drive model that dropped
+  # out on the Framework (amd-ai, above).
   #
-  # Registered 2026-11-30 with the request in docs/talos.md ("Adding the GPU
-  # node"), adding gvisor before the node is installed; the factory returned
-  # this id. Without gvisor it was 549191d6...23a2 (2026-11-28).
-  nvidia: 7dbdb3c362c327524c0b1bbcd92dea3ff8e64b0eba49dc2c77e7fbf2b3752959
+  # Registered 2026-12-01 with the request in docs/talos.md ("Adding the GPU
+  # node"); the factory returned this id. Before the APST arg it was
+  # 7dbdb3c3...2959 (2026-11-30, adding gvisor), and 549191d6...23a2 before
+  # that (2026-11-28).
+  nvidia: c6975427ce967c0dabfe36c5877b3034e196e31caab41a6378673692acb15f00
 
 dnsDomain: cluster.local
 podSubnets: ["10.42.0.0/16"]
