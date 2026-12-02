@@ -95,7 +95,7 @@ spec:
           gethomepage.dev/group: Home
           gethomepage.dev/name: Home-Assistant
           gethomepage.dev/weight: "10"
-          gethomepage.dev/icon: home-assistant.png
+          gethomepage.dev/icon: sh-home-assistant.png
           gethomepage.dev/app: home-assistant
           gethomepage.dev/widget.type: homeassistant
           gethomepage.dev/widget.url: http://home-assistant.home-automation:8123

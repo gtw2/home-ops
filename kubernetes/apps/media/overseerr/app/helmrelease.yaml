@@ -78,7 +78,7 @@ spec:
           gethomepage.dev/group: Media
           gethomepage.dev/name: Overseerr
           gethomepage.dev/weight: "20"
-          gethomepage.dev/icon: overseerr.png
+          gethomepage.dev/icon: sh-overseerr.png
           gethomepage.dev/description: Media Request Management
           gethomepage.dev/widget.type: overseerr
           gethomepage.dev/widget.url: https://requests.${SECRET_DOMAIN}

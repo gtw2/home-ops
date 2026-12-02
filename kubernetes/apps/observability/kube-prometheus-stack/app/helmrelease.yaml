@@ -112,7 +112,7 @@ spec:
             # gatus.home-operations.com/endpoint: |-
             #   conditions: ["[STATUS] == 200"]
             gethomepage.dev/enabled: "true"
-            gethomepage.dev/icon: prometheus.png
+            gethomepage.dev/icon: sh-prometheus.png
             gethomepage.dev/name: Prometheus
             gethomepage.dev/group: Observability
             gethomepage.dev/app: prometheus
