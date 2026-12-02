@@ -213,7 +213,9 @@ One step at a time, each with a check before the next.
 1. In Moonlight, add the GPU node by IP, `10.10.40.26`: discovery (mDNS)
    does not cross VLANs. The client must be allowed into the Infra zone on
    the GameStream ports: TCP 47984, 47989 and 48010, and UDP 47999, 48100
-   and 48200 (wolf's defaults). Only the workstation is allowed today, by
+   and 48200 (wolf's defaults, and what the node listened on 2026-12-02).
+   wolf's own 48984 and 48989 serve only the proxy beside it, so they stay
+   closed. Only the workstation is allowed today, by
    MAC through UniFi's "Workstation to Infra"; other devices (Default, Wifi,
    the IoT TVs, WireGuard) need a policy of their own first.
 
@@ -230,6 +232,29 @@ One step at a time, each with a check before the next.
    Apps. Their Steam library is created on their first launch. Each library
    is sized at 400Gi on the 4TB disk (not enforced), so plan on up to nine
    people.
+
+### Remote players
+
+People outside the LAN come in through the UniFi gateway's WireGuard server,
+one client per device, on a tunnel that routes only the GPU node. A gateway
+policy must first let WireGuard clients reach `10.10.40.26` on the GameStream
+ports above; none does yet. The tunnel's `AllowedIPs` is the client's own
+setting and limits nothing: the gateway's policies decide what a WireGuard
+client can reach.
+
+1. In UniFi, add a WireGuard client for the device and download its config.
+2. Run `task games:wireguard-share CONF=<download> EMAIL=<their address>`.
+   It routes only `10.10.40.26/32`, drops the DNS line (a resolver at home
+   would be unreachable through that tunnel), saves the result to 1Password
+   as "WireGuard - <name>", and prints a share link only that address can
+   open. It then deletes the download, which holds their private key.
+   1Password cannot share files, so it is a note. `task --summary
+   games:wireguard-share` lists the options.
+3. On a laptop or desktop, they paste the note into the WireGuard app (Add
+   empty tunnel). A phone or tablet imports from a QR code instead: add
+   `QR=true` and let them scan your screen during the pairing call, from a
+   device other than the one they are calling on.
+4. Pair over the tunnel as above.
 
 ## Gamepads
 

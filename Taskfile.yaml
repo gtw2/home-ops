@@ -27,6 +27,7 @@ env:
 
 includes:
   bootstrap: .taskfiles/bootstrap
+  games: .taskfiles/games
   kubernetes: .taskfiles/kubernetes
   llm: .taskfiles/llm
   minecraft: .taskfiles/minecraft
