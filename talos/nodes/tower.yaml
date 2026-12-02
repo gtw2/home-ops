@@ -18,8 +18,12 @@ primaryNic: "98:b7:85:8a:19:8a"
 address: 10.10.40.26/24
 mtu: 9000
 
-# The 2TB Samsung 970 EVO Plus holds the Steam libraries: four at 400Gi, about
-# 1.72TB. Rook's devicePathFilter matches only the U.2 drives, so it leaves
-# this disk alone.
-localHostpathMatch: disk.model == "Samsung SSD 970 EVO Plus 2TB" && !system_disk
-localHostpathMinSize: 1.8TB
+# The 4TB Lexar NM790 (NLW513W101389P2202), the old workstation's OS disk,
+# holds the Steam libraries: nine at 400Gi, about 3.87TB, fit in its 4.0TB.
+# It is the Framework's drive model, so the nvidia schematic carries the same
+# APST workaround (talos/cluster.yaml). Wipe it before the install: Talos only
+# provisions this volume on free space (docs/talos.md). The 2TB 970 EVO Plus
+# is left out and stays blank. Rook's devicePathFilter matches only the U.2
+# drives, so it leaves both alone.
+localHostpathMatch: disk.model == "Lexar SSD NM790 4TB" && !system_disk
+localHostpathMinSize: 3.6TB

@@ -94,14 +94,15 @@ Talos profile.
   render node, `renderD128`, which `ks.yaml` assumes.
 - **Network:** the one 10G SFP+ port (Intel 82599), not the MS-01s' two 10G
   ports in LACP. The onboard 2.5G is not used.
-- **Disks:** the 1TB 970 EVO Plus is the system disk. The 2TB 970 EVO Plus
-  is the `local-hostpath` volume that holds the Steam libraries
-  (`disk.model == "Samsung SSD 970 EVO Plus 2TB"`). Rook's `devicePathFilter`
-  matches only the U.2 drives (`MZQL21T9HCJR`), so it leaves both alone. The
-  4TB Lexar NM790, today's OS disk, is meant to move to the new workstation.
-  If it stays in the tower, the node needs the Framework's NVMe power-state
+- **Disks:** the 1TB 970 EVO Plus is the system disk. The 4TB Lexar NM790,
+  the old workstation's OS disk, is the `local-hostpath` volume that holds
+  the Steam libraries (`disk.model == "Lexar SSD NM790 4TB"`), wiped just
+  before the install. It is the drive model that dropped out on the
+  Framework, so the `nvidia` schematic carries the same NVMe power-state
   workaround (`nvme_core.default_ps_max_latency_us=0`, see
-  `talos/cluster.yaml`): it is the same drive model that dropped out there.
+  `talos/cluster.yaml`). The 2TB 970 EVO Plus is unused. Rook's
+  `devicePathFilter` matches only the U.2 drives (`MZQL21T9HCJR`), so it
+  leaves all three alone.
 - **Extensions:** the Intel schematic's `intel-ucode`, `nfsrahead` and
   `nut-client` (`i915` is not needed with the iGPU off), plus
   `siderolabs/nvidia-open-gpu-kernel-modules-production` (the reference uses
@@ -212,7 +213,7 @@ One step at a time, each with a check before the next.
    Flux owns the Profile, so a `kubectl edit` does not stick.
 3. A new person gets a new Profile: copy `greg`, rename it, and list their
    Apps. Their Steam library is created on their first launch. Each library
-   is sized at 400Gi on the 2TB disk (not enforced), so plan on up to four
+   is sized at 400Gi on the 4TB disk (not enforced), so plan on up to nine
    people.
 
 ## Known issues
