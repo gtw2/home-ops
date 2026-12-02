@@ -117,6 +117,22 @@ machine:
     sunrpc.tcp_slot_table_entries: "128"       # 10Gb/s | NFS
     user.max_user_namespaces: "11255"          # User Namespaces
     vm.nr_hugepages: "1024"                    # PostgreSQL
+{% if profile == "nvidia" %}
+  # gamepad-workaround. The kernel creates wolf's virtual controllers root-only
+  # (0600), and Steam runs as a non-root user ("retro") in its session pod, so
+  # open them up. The real gate is the container device cgroup: only a
+  # privileged pod (wolf, and the Steam session while this workaround stands)
+  # can open them at all, on a node tainted to games. The matches are wolf's
+  # own 85-wolf.rules, which names every device it makes "Wolf ... (virtual)
+  # ..."; that file's seat and uaccess half is for desktop hosts, not Talos.
+  # Comes out with the rest of the workaround: games-on-whales README,
+  # "Gamepads".
+  udev:
+    rules:
+      - 'SUBSYSTEM=="input", ATTR{name}=="Wolf *virtual*", MODE="0666"'
+      - 'SUBSYSTEMS=="input", ATTRS{name}=="Wolf *virtual*", MODE="0666"'
+      - 'KERNEL=="hidraw*", ATTRS{uevent}=="*HID_NAME=Wolf *virtual*", MODE="0666"'
+{% endif %}
   features:
 {% if controlPlane %}
     # A talos.dev ServiceAccount in any listed namespace may request any listed

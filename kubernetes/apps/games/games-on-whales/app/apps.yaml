@@ -43,6 +43,12 @@ spec:
               value: all
             - name: GBM_BACKENDS_PATH
               value: /usr/lib/gbm
+            # gamepad-workaround. SDL, which Steam detects controllers with,
+            # waits for udev events by default, and the node's never reach this
+            # pod. Its fallback watches /dev/input with inotify instead, so a
+            # pad wolf adds mid-session still turns up. README.md, "Gamepads".
+            - name: SDL_JOYSTICK_DISABLE_UDEV
+              value: "1"
           securityContext:
             # Steam's pressure-vessel runtime sandboxes games with bwrap
             # namespaces. These are the capabilities upstream Wolf's own
@@ -52,6 +58,14 @@ spec:
             # disables by default.
             capabilities:
               add: [SYS_ADMIN, SYS_NICE, SYS_PTRACE, NET_RAW, MKNOD, NET_ADMIN]
+            # gamepad-workaround. wolf creates each Moonlight controller after
+            # this pod has started, and a pod is granted devices only when it
+            # starts. Privileged is the one way to let Steam open input devices
+            # that appear later. wolf's own Docker setup uses a `c 13:* rmw`
+            # device rule instead, which a pod spec cannot express. While this
+            # is set the capabilities above are implied; they stay so the
+            # revert is a single line. README.md, "Gamepads".
+            privileged: true
             seccompProfile:
               type: Unconfined
             appArmorProfile:
@@ -76,7 +90,16 @@ spec:
               mountPath: /usr/share/glvnd/egl_vendor.d/10_nvidia.json
               subPath: 10_nvidia.json
               readOnly: true
+            # gamepad-workaround. The node's live /dev/input, so a pad wolf
+            # creates mid-session appears here. README.md, "Gamepads".
+            - name: host-input
+              mountPath: /dev/input
       volumes:
+        # gamepad-workaround (see the mount above).
+        - name: host-input
+          hostPath:
+            path: /dev/input
+            type: Directory
         - name: dshm
           emptyDir:
             medium: Memory

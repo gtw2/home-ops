@@ -206,7 +206,7 @@ One step at a time, each with a check before the next.
    2026-12-02.)
 
 4. **Pair and stream.** See below. Launch Test Ball first, then Steam, then
-   try a controller in Big Picture (see "Known issues").
+   try a controller in Big Picture (see "Gamepads").
 
 ## Pairing a device, adding a person
 
@@ -231,18 +231,67 @@ One step at a time, each with a check before the next.
    is sized at 400Gi on the 4TB disk (not enforced), so plan on up to nine
    people.
 
+## Gamepads
+
+This Fenrir build hands a session pod only wolf's Wayland and PulseAudio
+sockets (`pkg/dra/cdi.go`). Keyboard and mouse reach Steam over Wayland. A
+Moonlight controller, though, is a virtual device wolf creates in its own pod,
+so without help Steam never sees it. Confirmed 2026-12-02:
+- wolf made "Wolf X-Box One (virtual) pad" (`event8`, `js0`), and the node's
+  udev marked it a joystick;
+- the Steam pod had no `/dev/input` at all.
+
+`devic.es/uinput` doesn't help: it lets Steam *create* devices, not see wolf's.
+
+Upstream wolf on Docker solves this itself. It runs `mknod` for each new pad
+inside the app container and sends that container a synthetic udev event
+("fake-udev"), all under a `c 13:* rmw` device rule. Until Fenrir does the same,
+a workaround is in place. Every piece carries the comment
+`gamepad-workaround`, so `git grep -n gamepad-workaround` lists them all:
+
+1. **Talos, `nvidia` profile** (`talos/machineconfig.yaml.j2`). udev rules
+   taken from wolf's `85-wolf.rules` make wolf's virtual devices readable by
+   Steam's non-root user. The kernel creates them root-only (`0600`); the rules
+   set `0666`.
+2. **The Steam App** (`app/apps.yaml`):
+   - `privileged: true`, the only way a pod can open devices that appear after
+     it started;
+   - the node's live `/dev/input`, mounted over the pod's own;
+   - `SDL_JOYSTICK_DISABLE_UDEV=1`, so SDL finds a new pad by watching
+     `/dev/input`, instead of waiting for udev events that never reach the pod.
+
+**The cost.** Every Steam session, everyone's, runs privileged on `tower`.
+The node is dedicated (tainted), wolf is already privileged there, and Steam
+itself still runs as the non-root `retro`. Even so, a compromised game could
+reach the host more easily than from an unprivileged pod.
+
+**What it covers.** Xbox-style pads, which wolf creates by default, as evdev
+devices. Not DualSense emulation, whose `/dev/hidraw*` node lives outside
+`/dev/input`.
+
+**Testing it.**
+1. Apply the Talos rule: `task talos:apply-node NODE=tower`.
+2. Let Flux roll out the App.
+3. Launch Steam, then connect or reconnect the controller in Moonlight, so
+   wolf creates the pad with both changes live.
+4. Check that it appears in Big Picture under Settings → Controller.
+
+**Reverting, once Fenrir hands pads to session pods itself.** Look for
+`/dev/input` devices or udev events for session pods in Fenrir's release notes
+or its `pkg/dra/cdi.go`. Then:
+
+1. Revert the commit that added the workaround (`git log -S gamepad-workaround`
+   finds it), or remove every `gamepad-workaround` piece by hand, and merge.
+2. Run `task talos:apply-node NODE=tower`. The udev rule is Talos config, which
+   Flux does not apply.
+3. Relaunch Steam, and check that a pad still works with the unprivileged pod.
+
 ## Known issues
 
 From upstream, the reference and the Fenrir source, not yet seen here:
 
-- **Gamepads may not reach Steam.** wolf creates each Moonlight controller
-  as a virtual device in its own pod, and this Fenrir build hands a session
-  pod only wolf's Wayland and PulseAudio sockets (`pkg/dra/cdi.go`), so Steam
-  may never see the pad. Keyboard and mouse are unaffected: they go over
-  Wayland. The reference has not tested gamepads either. If a pad does not
-  show up in Big Picture, the fix is getting wolf's `/dev/input` devices into
-  the session pod (a privileged Steam, or a Fenrir change). `devic.es/uinput`
-  does not do that: it lets Steam create devices, not see wolf's.
+- **Gamepads need a workaround** under this Fenrir build. See "Gamepads"
+  above for what it changes and how to revert it.
 
 - **One live session per Profile.** Resuming a Profile's stream from a second
   device crashes wolf, which then crash-loops. Quit on one device before
