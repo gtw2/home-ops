@@ -45,3 +45,45 @@ spec:
             summary: HPA is running at max replicas
           labels:
             severity: warning
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+#
+# Replacement for the upstream kube-prometheus-stack
+# `PrometheusNotificationQueueRunningFull`, which is turned off via
+# `defaultRules.disabled` in ./helmrelease.yaml.
+#
+# Prom++ 0.8.19 (deckhouse/prompp#572) gives each Alertmanager its own queue:
+# prometheus_notifications_queue_length gained an `alertmanager` label, and
+# prometheus_notifications_queue_capacity did not. The upstream rule compares
+# the two one-to-one, so the label sets never match and it returns no series:
+# a filling queue would never alert. Upstream Prometheus made the same change
+# and its mixin still ships the old rule (checked 2026-12-01).
+#
+# Every queue gets the full capacity (notifier/sendloop.go), so this compares
+# each queue with it through `ignoring (alertmanager) group_left`. On a build
+# without the label it matches exactly as the upstream rule did. Otherwise
+# byte-identical to the chart's rule. Re-check on chart and Prom++ bumps.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: prometheus-notification-queue-per-alertmanager
+spec:
+  groups:
+    - name: prometheus.per-alertmanager
+      rules:
+        - alert: PrometheusNotificationQueueRunningFull
+          expr: |-
+            # Without min_over_time, failed scrapes could create false negatives, see
+            # https://www.robustperception.io/alerting-on-gauges-in-prometheus-2-0 for details.
+            (
+              predict_linear(prometheus_notifications_queue_length{job="kube-prometheus-stack-prometheus",namespace="observability"}[5m], 60 * 30)
+            > ignoring (alertmanager) group_left
+              min_over_time(prometheus_notifications_queue_capacity{job="kube-prometheus-stack-prometheus",namespace="observability"}[5m])
+            )
+          for: 15m
+          annotations:
+            description: Alert notification queue of Prometheus {{$labels.namespace}}/{{$labels.pod}} is running full.
+            runbook_url: https://runbooks.prometheus-operator.dev/runbooks/prometheus/prometheusnotificationqueuerunningfull
+            summary: Prometheus alert notification queue predicted to run full in less than 30m.
+          labels:
+            severity: warning

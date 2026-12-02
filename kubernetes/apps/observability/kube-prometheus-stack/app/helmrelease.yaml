@@ -42,6 +42,10 @@ spec:
         # guard so scale-to-zero HPAs (kubernetes/components/zeroscaler) don't
         # alert permanently. Re-check that copy against upstream on chart bumps.
         KubeHpaMaxedOut: true
+        # Also replaced by ./prometheusrule.yaml: from Prom++ 0.8.19 the queue
+        # length is per Alertmanager, and the upstream rule no longer matches
+        # it against the capacity, so it can never fire.
+        PrometheusNotificationQueueRunningFull: true
     alertmanager:
       route:
         main:
