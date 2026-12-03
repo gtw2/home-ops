@@ -40,6 +40,18 @@ spec:
         - name: severity
           value: warning
           matchType: =
+    # A drive at its limit is also within 10 of it, so both smartctl alerts
+    # fire. They have different names, so the rule above cannot pair them;
+    # device + instance identify the drive.
+    - equal: ["device", "instance", "namespace"]
+      sourceMatch:
+        - name: alertname
+          value: SmartDeviceTemperatureAtLimit
+          matchType: =
+      targetMatch:
+        - name: alertname
+          value: SmartDeviceHighTemperature
+          matchType: =
   receivers:
     - name: "null"
     - name: heartbeat
