@@ -15,11 +15,15 @@ spec:
         # reached 67 as well, so a flat 65 flapped while they were nowhere
         # near throttling. Limit - 10 leaves every drive at least 13 above its
         # 3-day maximum (2026-12-02). keep_firing_for damps the flapping.
+        # A limit of 0 counts as none: smartctl's ATA path passes a drive's 0
+        # through, which would otherwise page critical at any temperature. Those
+        # drives fall back to the flat 65. Alertmanager mutes this warning while
+        # SmartDeviceTemperatureAtLimit fires for the same drive.
         - alert: SmartDeviceHighTemperature
           expr: |-
             smartctl_device_temperature{temperature_type="current"}
               > ignoring(temperature_type)
-            (smartctl_device_temperature{temperature_type="op_limit_max"} - 10)
+            ((smartctl_device_temperature{temperature_type="op_limit_max"} > 0) - 10)
           for: 5m
           keep_firing_for: 15m
           annotations:
@@ -32,7 +36,7 @@ spec:
           expr: |-
             smartctl_device_temperature{temperature_type="current"}
               >= ignoring(temperature_type)
-            smartctl_device_temperature{temperature_type="op_limit_max"}
+            (smartctl_device_temperature{temperature_type="op_limit_max"} > 0)
           for: 5m
           annotations:
             summary: >-
@@ -44,7 +48,7 @@ spec:
           expr: |-
             smartctl_device_temperature{temperature_type="current"} > 65
               unless ignoring(temperature_type)
-            smartctl_device_temperature{temperature_type="op_limit_max"}
+            (smartctl_device_temperature{temperature_type="op_limit_max"} > 0)
           for: 5m
           annotations:
             summary: >-
