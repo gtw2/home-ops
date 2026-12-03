@@ -9,6 +9,11 @@
 # it is deleted at the end unless KEEP=true.
 set -euo pipefail
 
+# .secrets.env, loaded by mise and the root Taskfile for the sentinel playbook,
+# sets these to point op at the cluster's 1Password Connect server. The note
+# belongs in your own account, and Connect refuses item list and share.
+unset OP_CONNECT_HOST OP_CONNECT_TOKEN
+
 conf=${CONF/#\~/$HOME}
 host=${GAMESTREAM_HOST:?}
 email=${EMAIL:?}
@@ -18,7 +23,8 @@ name=${NAME:-$(basename "$conf" .conf)}
 [[ -f $conf ]] || { echo "No such file: $conf" >&2; exit 1; }
 [[ $email == *@* ]] || { echo "EMAIL is not an address: $email" >&2; exit 1; }
 
-# tmpfs and private to this user, so the key never lands on disk.
+# Private to this user. XDG_RUNTIME_DIR is a tmpfs, so the key stays off disk;
+# the /tmp fallback may be on disk, and a killed run leaves the copy behind.
 umask 077
 tmp=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/wireguard-share.XXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
@@ -55,7 +61,21 @@ done
   cat "$tmp/tunnel.conf"
 } >"$tmp/note.txt"
 
-jq -n --arg title "WireGuard - $name" --rawfile note "$tmp/note.txt" '{
+title="WireGuard - $name"
+
+# One note per device. A second note under the same title would hold a
+# different private key, with nothing to say which one was shared. Look in
+# every vault, and leave the choice to the operator: a new download for the
+# same device replaces the old note, while another device needs another NAME.
+existing=$(op item list --tags wireguard --format json | jq -r --arg title "$title" '[.[] | select(.title == $title) | .id] | join(" ")')
+if [[ -n $existing ]]; then
+  echo "1Password already has \"$title\" (item $existing)." >&2
+  echo "If this download replaces that device's tunnel, archive the old note first: op item delete <id> --archive" >&2
+  echo "If it is another device, pass NAME=<name>." >&2
+  exit 1
+fi
+
+jq -n --arg title "$title" --rawfile note "$tmp/note.txt" '{
   title: $title,
   category: "SECURE_NOTE",
   tags: ["wireguard", "games-on-whales"],
@@ -74,7 +94,7 @@ endpoint=$(awk -F'=' 'tolower($1) ~ /^[[:space:]]*endpoint[[:space:]]*$/ { gsub(
 address=$(awk -F'=' 'tolower($1) ~ /^[[:space:]]*address[[:space:]]*$/ { gsub(/[[:space:]]/, "", $2); print $2 }' "$tmp/tunnel.conf")
 cat <<EOF
 Tunnel:   $name (address $address, endpoint $endpoint, routes only $host/32)
-1Password: "WireGuard - $name" (item $id)
+1Password: "$title" (item $id)
 Share link for $email, expires in $expires$([[ ${VIEW_ONCE:-false} == true ]] && echo ", one view"):
   $link
 EOF

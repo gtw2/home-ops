@@ -20,6 +20,9 @@ tasks:
         - with QR=true, prints a QR code for a phone or tablet to scan,
         - deletes the download, which holds the person's private key.
 
+      Needs op signed in to your own account (the desktop app's sign-in), and
+      qrencode for QR=true. It stops if a note of that name already exists.
+
       Args:
         CONF:      the downloaded config, one client per device.
         EMAIL:     who can open the share link. 1Password emails them a code.
@@ -41,7 +44,14 @@ tasks:
       NAME: '{{.NAME | default ""}}'
       KEEP: '{{.KEEP | default "false"}}'
       GAMESTREAM_HOST: '{{.GAMESTREAM_HOST}}'
+    # op is not pinned in .mise.toml: on Linux the desktop app's sign-in only
+    # trusts the packaged binary (setgid onepassword-cli). qrencode has no
+    # release binaries for mise to fetch.
     preconditions:
-      - which op jq qrencode
+      - sh: which op
+        msg: 'op, the 1Password CLI, is missing: install it from your package manager (https://developer.1password.com/docs/cli/get-started/)'
+      - which jq
+      - sh: 'test "{{.QR | default "false"}}" != true || which qrencode'
+        msg: 'QR=true needs qrencode: install it from your package manager'
       - test -f {{.SCRIPTS_DIR}}/wireguard-share.sh
     cmd: bash {{.SCRIPTS_DIR}}/wireguard-share.sh

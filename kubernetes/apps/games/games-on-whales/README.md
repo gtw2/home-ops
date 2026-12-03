@@ -214,8 +214,9 @@ One step at a time, each with a check before the next.
    does not cross VLANs. The client must be allowed into the Infra zone on
    the GameStream ports: TCP 47984, 47989 and 48010, and UDP 47999, 48100
    and 48200 (wolf's defaults, and what the node listened on 2026-12-02).
-   wolf's own 48984 and 48989 serve only the proxy beside it, so they stay
-   closed. Only the workstation is allowed today, by
+   Keep 48984 and 48989 closed: they are wolf's own GameStream ports, which
+   nothing uses under Fenrir (the proxy answers instead, and the agent
+   reaches wolf through its unix socket). Only the workstation is allowed today, by
    MAC through UniFi's "Workstation to Infra"; other devices (Default, Wifi,
    the IoT TVs, WireGuard) need a policy of their own first.
 
