@@ -1,0 +1,57 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: '3'
+
+# Tasks for game streaming (kubernetes/apps/games/games-on-whales).
+
+vars:
+  # The GPU node. wolf and the Moonlight proxy use its own IP (host network).
+  GAMESTREAM_HOST: 10.10.40.26
+
+tasks:
+
+  wireguard-share:
+    desc: Share a UniFi WireGuard client config for game streaming [CONF=<file>] [EMAIL=<address>] [QR=true] [VIEW_ONCE=true] [EXPIRES=7d] [VAULT=<vault>] [NAME=<name>] [KEEP=true]
+    summary: |
+      Takes a client config downloaded from UniFi's WireGuard server and:
+        - routes only the game-streaming host ({{.GAMESTREAM_HOST}}/32) and drops DNS,
+        - saves it to 1Password as a Secure Note, "WireGuard - <NAME>",
+        - prints a share link that only EMAIL can open,
+        - with QR=true, prints a QR code for a phone or tablet to scan,
+        - deletes the download, which holds the person's private key.
+
+      Needs op signed in to your own account (the desktop app's sign-in), and
+      qrencode for QR=true. It stops if a note of that name already exists.
+
+      Args:
+        CONF:      the downloaded config, one client per device.
+        EMAIL:     who can open the share link. 1Password emails them a code.
+        QR:        true to print a QR code, for phones and tablets (default false).
+        VIEW_ONCE: true to expire the link after one view (default false).
+        EXPIRES:   link lifetime, such as 1d or 2w (default 7d).
+        VAULT:     1Password vault (default: your Private or Personal vault).
+        NAME:      tunnel name (default: CONF's file name without .conf).
+        KEEP:      true to keep the downloaded file (default false).
+    requires:
+      vars: [CONF, EMAIL]
+    env:
+      CONF: '{{.CONF}}'
+      EMAIL: '{{.EMAIL}}'
+      QR: '{{.QR | default "false"}}'
+      VIEW_ONCE: '{{.VIEW_ONCE | default "false"}}'
+      EXPIRES: '{{.EXPIRES | default "7d"}}'
+      VAULT: '{{.VAULT | default ""}}'
+      NAME: '{{.NAME | default ""}}'
+      KEEP: '{{.KEEP | default "false"}}'
+      GAMESTREAM_HOST: '{{.GAMESTREAM_HOST}}'
+    # op is not pinned in .mise.toml: on Linux the desktop app's sign-in only
+    # trusts the packaged binary (setgid onepassword-cli). qrencode has no
+    # release binaries for mise to fetch.
+    preconditions:
+      - sh: which op
+        msg: 'op, the 1Password CLI, is missing: install it from your package manager (https://developer.1password.com/docs/cli/get-started/)'
+      - which jq
+      - sh: 'test "{{.QR | default "false"}}" != true || which qrencode'
+        msg: 'QR=true needs qrencode: install it from your package manager'
+      - test -f {{.SCRIPTS_DIR}}/wireguard-share.sh
+    cmd: bash {{.SCRIPTS_DIR}}/wireguard-share.sh
