@@ -8,15 +8,49 @@ spec:
   groups:
     - name: smartctl-exporter.rules
       rules:
+        # Thresholds follow each drive's own reported operating limit
+        # (op_limit_max: 80 to 90 across the cluster's models) instead of a flat
+        # 65. The Lexar NM790s (limit 90) sit at 63-67 under load: tower's
+        # warms from GPU heat while gaming with no disk I/O, and framework's
+        # reached 67 as well, so a flat 65 flapped while they were nowhere
+        # near throttling. Limit - 10 leaves every drive at least 13 above its
+        # 3-day maximum (2026-12-02). keep_firing_for damps the flapping.
         - alert: SmartDeviceHighTemperature
           expr: |-
-            smartctl_device_temperature{temperature_type="current"} > 65
+            smartctl_device_temperature{temperature_type="current"}
+              > ignoring(temperature_type)
+            (smartctl_device_temperature{temperature_type="op_limit_max"} - 10)
+          for: 5m
+          keep_firing_for: 15m
+          annotations:
+            summary: >-
+              Drive {{ $labels.device }} on {{ $labels.instance }} is at {{ $value }}°C, within 10°C of its operating limit
+          labels:
+            severity: warning
+
+        - alert: SmartDeviceTemperatureAtLimit
+          expr: |-
+            smartctl_device_temperature{temperature_type="current"}
+              >= ignoring(temperature_type)
+            smartctl_device_temperature{temperature_type="op_limit_max"}
           for: 5m
           annotations:
             summary: >-
-              Mounted drive {{ $labels.device }} on device {{ $labels.instance }} has a temperature higher than 65°C
+              Drive {{ $labels.device }} on {{ $labels.instance }} is at {{ $value }}°C, at or above its operating limit, and is likely throttling
           labels:
             severity: critical
+
+        - alert: SmartDeviceHighTemperatureNoLimit
+          expr: |-
+            smartctl_device_temperature{temperature_type="current"} > 65
+              unless ignoring(temperature_type)
+            smartctl_device_temperature{temperature_type="op_limit_max"}
+          for: 5m
+          annotations:
+            summary: >-
+              Drive {{ $labels.device }} on {{ $labels.instance }} reports no operating limit and is at {{ $value }}°C, above 65°C
+          labels:
+            severity: warning
 
         - alert: SmartDeviceTestFailed
           expr: |-
