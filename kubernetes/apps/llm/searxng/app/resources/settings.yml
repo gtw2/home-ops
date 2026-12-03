@@ -23,10 +23,8 @@ general:
 
 ui:
   default_theme: simple
-  infinite_scroll: true
   query_in_title: true
   results_on_new_tab: true
-  static_use_hash: true
   theme_args:
     simple_style: auto
 
@@ -36,13 +34,33 @@ categories_as_tabs:
   videos:
   map:
 
-enabled_plugins:
-  - Basic Calculator
-  - Hash plugin
-  - Open Access DOI rewrite
-  - Self Informations
-  - Tracker URL remover
-  - Unit converter plugin
+# This map replaces upstream's whole plugins map, and only the plugins listed
+# here load, so it lists them all. Upstream's defaults as of 2025.12.30, except
+# infinite_scroll, which moved there from ui: and is off upstream. hostnames
+# must stay active for the hostnames: block below to apply.
+plugins:
+  searx.plugins.calculator.SXNGPlugin:
+    active: true
+  searx.plugins.infinite_scroll.SXNGPlugin:
+    active: true
+  searx.plugins.hash_plugin.SXNGPlugin:
+    active: true
+  searx.plugins.self_info.SXNGPlugin:
+    active: true
+  searx.plugins.unit_converter.SXNGPlugin:
+    active: true
+  searx.plugins.ahmia_filter.SXNGPlugin:
+    active: true
+  searx.plugins.hostnames.SXNGPlugin:
+    active: true
+  searx.plugins.time_zone.SXNGPlugin:
+    active: true
+  searx.plugins.oa_doi_rewrite.SXNGPlugin:
+    active: false
+  searx.plugins.tor_check.SXNGPlugin:
+    active: false
+  searx.plugins.tracker_url_remover.SXNGPlugin:
+    active: true
 
 hostnames:
   high_priority:
