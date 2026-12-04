@@ -48,7 +48,7 @@ spec:
             nameOverride: *app
             image:
               repository: itzg/mc-proxy
-              tag: java25-2026.7.1@sha256:c270dad8cba13a2d17c27e4feeb1647ca0ddbc85d40d77b559955848c2d483dd
+              tag: java25-2026.11.3@sha256:700fe383447d77918aca51cb04d0fdcf90846e68e68cc3448c3444577b525504
             tty: true
             env:
               TZ: ${TIMEZONE}
