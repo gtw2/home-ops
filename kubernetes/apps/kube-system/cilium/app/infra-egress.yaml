@@ -24,6 +24,7 @@
 # Who needs what was read from Cilium's conntrack on every node and from the
 # manifests (2026-11-27):
 #   idrac-fan-controller   iDRAC, IPMI 623/udp and ping
+#   ipmi-exporter          iDRAC, IPMI 623/udp (added 2026-12-04, read-only account)
 #   nut-exporter           tank, upsd 3493 and ping
 #   blackbox-exporter-lan  ping to all three, tank NFS 2049 (lan probes)
 #   homepage               nas web UI (its TrueNAS widget)
@@ -46,7 +47,7 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: NotIn
-        values: ["idrac-fan-controller"]
+        values: ["idrac-fan-controller", "ipmi-exporter"]
       - key: app.kubernetes.io/instance
         operator: NotIn
         values: ["blackbox-exporter-lan"]

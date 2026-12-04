@@ -1,0 +1,31 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+#
+# Scrape health only, for now. Rules on the sensors themselves (a fan failed,
+# redundancy lost, temperatures) wait until real readings show which sensors
+# this iDRAC reports and what their normal states are: it already shows PS
+# Redundancy as "No Reading" with both supplies present.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ipmi-exporter-rules
+spec:
+  groups:
+    - name: ipmi-exporter.rules
+      rules:
+        # iDRAC answers ping but its sensors cannot be read: wrong or locked-out
+        # credentials, too low a privilege, or pods-deny-idrac not exempting
+        # this pod. Gated on the ping probe so that iDRAC dropping off the
+        # network raises only idrac-fan-controller's IdracUnreachable.
+        - alert: IpmiSensorsUnreadable
+          expr: |-
+            ipmi_up{collector="ipmi"} == 0
+            and on() (max(probe_success{job="idrac_probe"}) == 1)
+          for: 15m
+          annotations:
+            summary: >-
+              ipmi-exporter has not read iDRAC's sensors for 15 minutes while
+              iDRAC answers ping. Check its credentials, privilege and the
+              pods-deny-idrac egress exemption.
+          labels:
+            severity: warning
