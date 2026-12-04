@@ -103,12 +103,12 @@ spec:
     memory: 16Gi
   extraArgs:
     # Qwen3-Embedding is trained with last-token pooling. Since llmkube 0.11.0
-    # (#2549) the operator leaves embedding pooling to the GGUF's pooling_type
-    # and adds --pooling last only when the GGUF records none, so this flag
-    # pins the pooling rather than restating a default; a --pooling here still
-    # wins. It also makes a future model swap think about it. Verify
-    # behaviourally, not from the flag: wrong pooling degrades every embedding
-    # silently instead of failing.
+    # (defilantech/LLMKube#2549) the operator takes embedding pooling from the
+    # GGUF's pooling_type and adds --pooling last only when the GGUF records
+    # none, so this flag pins the pooling rather than restating a default; a
+    # --pooling here still wins. It also makes a future model swap think about
+    # it. Verify behaviourally, not from the flag: wrong pooling degrades every
+    # embedding silently instead of failing.
     - --pooling
     - last
     - --alias
