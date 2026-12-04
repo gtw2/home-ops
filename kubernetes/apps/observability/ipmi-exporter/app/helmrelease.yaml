@@ -1,0 +1,93 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ipmi-exporter
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    controllers:
+      ipmi-exporter:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: quay.io/prometheuscommunity/ipmi-exporter
+              tag: v1.10.1@sha256:0662cadaf268b6718f0f66429047cb23566ab3e4c175f25eaf588416a7b035e8
+            args:
+              - --config.file=/config/ipmi.yml
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    # The exporter's own process metrics: does not touch the BMC.
+                    path: /metrics
+                    port: &port 9290
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *probes
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+              limits:
+                memory: 64Mi
+    defaultPodOptions:
+      securityContext:
+        # The image's USER nobody.
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    serviceMonitor:
+      app:
+        endpoints:
+          # Remote mode: each scrape names the BMC and the config module to use.
+          - port: http
+            path: /ipmi
+            params:
+              target: ["idrac.internal"]
+              module: ["idrac"]
+            interval: 1m
+            # Up to 5 collectors x the module's 8s session timeout.
+            scrapeTimeout: 45s
+            relabelings:
+              - targetLabel: instance
+                replacement: idrac.internal
+                action: replace
+    persistence:
+      config:
+        type: secret
+        name: ipmi-exporter-secret
+        globalMounts:
+          - path: /config
+            readOnly: true
+      # FreeIPMI keeps its SDR cache in the user's home, and nobody's home (/)
+      # is read-only here, so it falls back to /tmp/.freeipmi-nobody.
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
