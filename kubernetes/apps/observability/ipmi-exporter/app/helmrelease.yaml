@@ -34,7 +34,8 @@ spec:
                 custom: true
                 spec:
                   httpGet:
-                    # The exporter's own process metrics: does not touch the BMC.
+                    # The exporter's own process metrics. The config's empty
+                    # "default" module keeps this from running any IPMI command.
                     path: /metrics
                     port: &port 9290
                   initialDelaySeconds: 0
