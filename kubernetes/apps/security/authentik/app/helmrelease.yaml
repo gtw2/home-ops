@@ -10,7 +10,7 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    tag: 2026.8.7
+    tag: 2026.11.0
   url: oci://ghcr.io/goauthentik/helm-charts/authentik
 ---
 # yaml-language-server: $schema=https://kube-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
@@ -43,19 +43,28 @@ spec:
     # The chart turns each key here into an AUTHENTIK_<KEY> env var.
     #
     # Vendor calls home stay off, like error reporting (the chart's default).
-    # Both read from the 2026.8.7 source:
+    # Both read from the 2026.11.0 source:
     # - startup analytics: every server start POSTs a "pageview" carrying
     #   the full version and environment to https://goauthentik.io/api/event
     #   (lifecycle/gunicorn.conf.py).
     # - update check: a periodic GET of
-    #   https://version.goauthentik.io/version.json (authentik/admin/tasks.py),
+    #   https://version.goauthentik.io/versions/authentik/latest.json
+    #   (authentik/admin/tasks.py),
     #   so the admin UI no longer says when a release is out; Renovate does.
     #
     # No redis: 2026.8 has no Redis settings left (authentik/lib/default.yml)
     # and never connected to the redis.host that used to be set here.
+    #
+    # Base URL: from 2026.11 a set-up instance refuses to start while the
+    # System > Settings value is empty (authentik/core/setup/signals.py). This
+    # env var only fills it in when it is empty (authentik/admin/apps.py), so
+    # the live value (set before 2026.11) wins; it covers a restore onto a
+    # database without one.
     authentik:
       disable_startup_analytics: true
       disable_update_check: true
+      web:
+        base_url: https://sso.${SECRET_DOMAIN}
     # Configuration as code: see blueprints/README.md.
     blueprints:
       configMaps:
