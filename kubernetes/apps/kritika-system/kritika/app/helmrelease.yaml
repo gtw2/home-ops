@@ -164,8 +164,8 @@ spec:
         # No effort here: kritika sends review.effort to the fallback as well,
         # and xhigh took Flash-Next from 15s to 166s on the same prompt
         # (2026-12-05), so reviews during a stream would run into
-        # agent.timeout. Qwen4's xhigh is the LiteLLM model's default instead
-        # (reasoning_effort in llm/litellm/app/qwen4-35b-a3b.yaml).
+        # agent.timeout. Qwen4 runs at its template's default, high: xhigh
+        # lost reviews to runaway tool calls (llm/litellm/app/qwen4-35b-a3b.yaml).
         # Holds approval from high and critical changes. The default, low,
         # would hold it from routine updates: the rubric rates a minor of
         # anything shared, and any 0.x minor, at least medium. A repository's
