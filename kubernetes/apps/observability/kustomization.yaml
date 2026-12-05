@@ -10,6 +10,7 @@ resources:
   - ./gatus/ks.yaml
   - ./grafana-operator/ks.yaml
   - ./idrac-fan-controller/ks.yaml
+  - ./ipmi-exporter/ks.yaml
   # - ./kromgo/ks.yaml
   - ./kube-prometheus-stack/ks.yaml
   - ./mcp-grafana/ks.yaml
