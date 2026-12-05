@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./gpu-guard.yaml
+  - ./mutatingadmissionpolicy.yaml
+  - ./networkpolicy.yaml
+configMapGenerator:
+  # A shell script: Flux's postBuild would read its ${GPU_GUARD_GRACE:-60}
+  # and friends as its own variables, fail on them in strict mode, and stop
+  # the whole apply. The name keeps its hash, so a change to the script rolls
+  # the guard rather than editing a file a running shell is reading.
+  - name: gpu-guard
+    files:
+      - ./resources/gpu-guard.sh
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled

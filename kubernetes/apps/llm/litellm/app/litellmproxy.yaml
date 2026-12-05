@@ -83,8 +83,17 @@ spec:
     cooldown_time: 30
     enable_pre_call_checks: true
     # No fallbacks: the model a request names is the model that answers it.
-    # A backend that comes and goes also wants no retries; see "The 3090" in
-    # llm/README.md.
+    #
+    # And no retries for the 3090's model, so the failure is fast. It has one
+    # deployment, and LiteLLM never cools down a group's only deployment, so
+    # with the global num_retries every request retries the missing backend
+    # first: 5.6-8.1s against 0.8s without, when it was on the workstation
+    # (measured 2026-10-08; "The 3090" in llm/README.md). DefaultRetries
+    # covers every error type: a refused connection while gpu-guard holds it
+    # suspended, and one cut mid-request when it suspends it.
+    model_group_retry_policy:
+      qwen4-35b-a3b:
+        DefaultRetries: 0
   litellmSettings:
     success_callback:
       - prometheus
