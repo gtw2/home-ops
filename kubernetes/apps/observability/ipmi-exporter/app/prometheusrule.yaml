@@ -64,6 +64,27 @@ spec:
           labels:
             severity: warning
 
+        # The exporter not reporting at all: pod gone or crashlooping, Secret
+        # missing, ServiceMonitor broken, or the app pruned. ipmi_up comes
+        # only from a scrape the exporter answers, so then it has no series
+        # and neither rule above, nor any in idrac-sensors.rules, can fire.
+        # The same check as NutExporterAbsent and IdracFanControllerAbsent.
+        # No ping gate: an unreachable iDRAC still leaves ipmi_up at 0, since
+        # five collectors at the module's 8s timeout fit the 45s scrapeTimeout.
+        # Scaling the exporter to 0, as IpmiCollectorsAllFailing advises, fires
+        # this too: tank's sensors are unwatched until it is back.
+        - alert: IpmiExporterAbsent
+          expr: |-
+            absent(ipmi_up{instance="idrac.internal"})
+          for: 15m
+          annotations:
+            summary: >-
+              ipmi-exporter has reported nothing for idrac.internal for 15
+              minutes, so none of tank's sensor alerts can fire. Check the
+              pod, its ExternalSecret and its ServiceMonitor.
+          labels:
+            severity: critical
+
     - name: idrac-sensors.rules
       rules:
         # A fan under the iDRAC's threshold, or Fan Redundancy (id 62) out of
