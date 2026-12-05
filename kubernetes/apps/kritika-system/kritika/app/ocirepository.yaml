@@ -22,23 +22,26 @@ spec:
     # mise.lock: flate now comes from the tools key of .kritika.yaml.
     # 0.0.107 removed mise from the runner: that tools key takes only
     # aqua:<owner>/<repo> packages pinned to a release's tag, and any other
-    # key fails the file. 0.0.116 removed database.runner, and the old key is
-    # silently ignored: runners hold no database credential and report
-    # through the gateway. 0.0.119 removed limits.concurrency, and the old
-    # key fails startup: model calls at once and the request timeout (5m
-    # unless set, as before) are per provider, providers.<name>.concurrency
-    # and .timeout. 0.0.125 made a root provider's concurrency one pool for
-    # the whole instance and raised its unset default from 2 to 8 (an
-    # account's own provider keeps 2), and dropped the hourly follow-up
-    # limit, with no key to restore it: every mention of the bot runs.
-    # 0.0.126 sends runner egress through HTTPS_PROXY when the pod sets one;
-    # it sets none here. 0.0.129 moved approval's findings and risk from
-    # confidence into the review.approve block: confidence.risk is now an
-    # unknown key and fails startup, and an approve block turns approval on.
-    # 0.0.131 marks itself breaking for gotreesitter v0.59, and drops the
-    # tuning key chunk.parseStackDepth; no tuning is set here. It raises the
-    # embedding index format from 2 to 3, so the leader rebuilds every
-    # repository's index, a few at a time, and runners parse files on up to
-    # four workers, each capped at chunk.parseMemoryBudget (256Mi).
+    # key fails the file. 0.0.110 brought trigger.settle back, unset here.
+    # 0.0.116 removed database.runner, and the old key is silently ignored:
+    # runners hold no database credential and report through the gateway.
+    # 0.0.119 removed limits.concurrency, and the old key fails startup:
+    # model calls at once and the request timeout (5m unless set, as before)
+    # are per provider, providers.<name>.concurrency and .timeout. 0.0.125
+    # made a root provider's concurrency one pool for the whole instance and
+    # raised its unset default from 2 to 8 (an account's own provider keeps
+    # 2), and dropped the hourly follow-up limit, with no key to restore it:
+    # every mention of the bot runs. 0.0.126 sends runner egress through
+    # HTTPS_PROXY when the pod sets one; it sets none here. 0.0.128 added
+    # config.tuning, which made the scorer's 2m budget a key
+    # (tuning.worker.confidenceTimeout). 0.0.129 moved approval's findings
+    # and risk from confidence into the review.approve block:
+    # confidence.risk is now an unknown key and fails startup, and an
+    # approve block turns approval on. 0.0.131 marks itself breaking for
+    # gotreesitter v0.59, and drops the tuning key chunk.parseStackDepth; no
+    # chunk tuning is set here. It raises the embedding index format from 2
+    # to 3, so the leader rebuilds every repository's index, a few at a
+    # time, and runners parse files on up to four workers, each capped at
+    # chunk.parseMemoryBudget (256Mi).
     tag: 0.0.131
   url: oci://ghcr.io/home-operations/charts/kritika

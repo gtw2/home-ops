@@ -85,6 +85,16 @@ spec:
           # Stated so the sizing does not follow an upstream default: since
           # 0.0.125 a root provider that sets none gets 8.
           concurrency: 2
+          # How long one request can take before kritika gives up and sends it
+          # again. At the 5m default, 57 calls hit that over the 14 days to
+          # 2026-12-04, each sent again while the first was still running.
+          # LiteLLM's latency for this key over those days
+          # (litellm_request_total_latency_metric): 6818 of 6903 calls within
+          # 5m, 85 longer, 2 past 10m. 15m covers them, under LiteLLM's own
+          # request_timeout (1200s, llm/litellm/app/litellmproxy.yaml). With no
+          # fallback, a step's budget is twice this plus 2m: 32m of
+          # agent.timeout's 90m.
+          timeout: 15m
         embedder:
           type: openai
           baseUrl: http://toolhive-embed.llm.svc.cluster.local:8080/v1
@@ -126,12 +136,13 @@ spec:
       # above. No gate: nothing requires the status, as main has no branch
       # protection or ruleset and automerge PRs are not reviewed.
       #
-      # The scorer's budget is fixed in code: 2m, the wait for a slot
-      # (providers.litellm.concurrency, shared with reviews) included, and
-      # 4096 output tokens, thinking included. Probed 2026-10-29 with
-      # kritika's prompt through LiteLLM, gufo otherwise idle, on four real
-      # PRs: 10-47s and at most 1425 tokens, the 47s on #1925, the longest
-      # description of #1853-#2004 (23k prompt tokens).
+      # The scorer's budget: tuning.worker.confidenceTimeout below, the wait
+      # for a slot (providers.litellm.concurrency, shared with reviews)
+      # included, and 4096 output tokens, thinking included, which is fixed
+      # in code. Probed 2026-10-29 with kritika's prompt through LiteLLM,
+      # gufo otherwise idle, on four real PRs: 10-47s and at most 1425
+      # tokens, the 47s on #1925, the longest description of #1853-#2004
+      # (23k prompt tokens).
       confidence:
         # No effort, so gufo's --reasoning-effort low. none ran 2-5x faster
         # but rated the Node 24 -> 26 major (#1980) high risk, not medium;
@@ -141,6 +152,15 @@ spec:
         # the scorer's own lowers the score and shows in its reason without
         # holding the approval.
         threshold: 4
+      tuning:
+        worker:
+          # The scorer's budget, 2m unless set (a tuning key since 0.0.128).
+          # Over the 14 days to 2026-12-04, 5 of 215 completed reviews went
+          # unscored at 2m, 4 cut off mid-call and 1 still waiting for a slot,
+          # and an unscored review is not approved. Scoring took 32s at the
+          # median and 75s at p90 (kritika_review_stage_duration_seconds,
+          # stage confidence). At most jobTimeout.publishHeadroom (5m).
+          confidenceTimeout: 4m
       agent:
         # The run tool offers the runner image's curl, find, gh, grep and jq
         # plus the aqua packages in the tools key of .kritika.yaml: flate,
@@ -200,9 +220,14 @@ spec:
           # No Sigstore host: since 0.0.107 the runner verifies flate's and
           # yq's cosign bundles offline against the trusted root it carries.
       trigger:
-        # 0.0.70 removed the settle delay: a review now starts as soon as the
-        # slot is free, so Konflate's image check and blast radius (posted a
-        # minute or so after a push) may not be there yet when it reads them.
+        # No settle (trigger.settle, removed in 0.0.70 and back since
+        # 0.0.110). A review starts as soon as a slot is free, so Konflate's
+        # image check and blast radius (posted a minute or so after a push)
+        # may not be there yet when it reads them. settle would not fix that
+        # for Renovate: it holds the review a push starts, never the one that
+        # opening a PR starts. Nor would it save much: over the 14 days to
+        # 2026-12-04, 3 of 68 pushes came within 2m of the PR's opening or
+        # previous push, and 7 within 10m.
         exclude:
           # Renovate merges these itself (.renovate/autoMerge.json5), so a
           # review would only hold the local model's single slot.
