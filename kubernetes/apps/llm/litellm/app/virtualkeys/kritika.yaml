@@ -8,10 +8,13 @@ spec:
   keyAlias: kritika
   secretName: litellm-key-kritika
   secretKey: api-key
-  # Scoped: kritika is an automated consumer that only ever asks for the review
-  # model. Embeddings go straight to toolhive-embed, as memini's do.
+  # Scoped: kritika is an automated consumer that asks only for review models.
+  # Embeddings go straight to toolhive-embed, as memini's do. qwen4-35b-a3b is
+  # the 3090, off the card while anyone streams: a call to it then fails at
+  # once, with no fallback (../qwen4-35b-a3b.yaml).
   models:
     - qwen3.8-flash-next
+    - qwen4-35b-a3b
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/pushsecret_v1alpha1.json
 apiVersion: external-secrets.io/v1alpha1
