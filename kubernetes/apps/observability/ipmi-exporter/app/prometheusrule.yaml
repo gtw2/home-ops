@@ -1,10 +1,15 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
 #
-# Scrape health only, for now. Rules on the sensors themselves (a fan failed,
-# redundancy lost, temperatures) wait until real readings show which sensors
-# this iDRAC reports and what their normal states are: it already shows PS
-# Redundancy as "No Reading" with both supplies present.
+# tank's R730xd as its iDRAC reports it. The sensor states (ipmi_*_state: 0
+# nominal, 1 warning, 2 critical) apply the iDRAC's own thresholds, so most
+# rules read a state rather than set a number. The exceptions are early
+# warnings for idrac-fan-controller, which holds the fans at 25% and ramps them
+# only while it can read the CPU temperatures.
+#
+# Sensor ids, normal states and baselines are from the first readings on
+# 2026-12-05 and from the fan controller's log (VictoriaLogs, 80,584 readings
+# over the 14 days to 2026-12-05).
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -13,19 +18,197 @@ spec:
   groups:
     - name: ipmi-exporter.rules
       rules:
-        # iDRAC answers ping but its sensors cannot be read: wrong or locked-out
-        # credentials, too low a privilege, or pods-deny-idrac not exempting
-        # this pod. Gated on the ping probe so that iDRAC dropping off the
-        # network raises only idrac-fan-controller's IdracUnreachable.
+        # Every collector failing while iDRAC answers ping. On 2026-12-05 the
+        # iDRAC refused the read-only user ("username invalid"), and the failed
+        # logins held its IPMI sessions: 39s after the exporter started,
+        # idrac-fan-controller began getting "insufficient resources for
+        # session" on about half its cycles. A failed read is 0°C to it, which
+        # sets the fans to 25% even after it has handed them back to Dell for
+        # an overheating CPU. That lasted 12 minutes and nothing alerted. The
+        # controller exports no metrics and there is no log alerting here, so
+        # this is the nearest signal. A network fault would also fire it; the
+        # summary covers both.
+        - alert: IpmiCollectorsAllFailing
+          expr: |-
+            max(ipmi_up{instance="idrac.internal"}) == 0
+            and on() (max(probe_success{job="idrac_probe"}) == 1)
+          for: 5m
+          annotations:
+            summary: >-
+              ipmi-exporter has failed every collector for 5 minutes while
+              iDRAC answers ping. If its log says "username invalid" or "BMC
+              busy", its failed logins are taking iDRAC's IPMI sessions from
+              idrac-fan-controller: look for "insufficient resources for
+              session" and 0°C readings in the controller's log, and scale
+              ipmi-exporter to 0 until the idrac-readonly user is fixed. A
+              timeout instead points at pods-deny-idrac.
+          labels:
+            severity: critical
+
+        # Only the sensor collector failing, the others reading: too low a
+        # privilege for the sensor commands, or the SDR cache unwritable.
+        # Every collector failing is IpmiCollectorsAllFailing above. Gated on
+        # the ping probe so that iDRAC dropping off the network raises only
+        # idrac-fan-controller's IdracUnreachable.
         - alert: IpmiSensorsUnreadable
           expr: |-
             ipmi_up{collector="ipmi"} == 0
             and on() (max(probe_success{job="idrac_probe"}) == 1)
+            unless on() (max(ipmi_up{instance="idrac.internal"}) == 0)
           for: 15m
           annotations:
             summary: >-
               ipmi-exporter has not read iDRAC's sensors for 15 minutes while
-              iDRAC answers ping. Check its credentials, privilege and the
-              pods-deny-idrac egress exemption.
+              its other collectors work. Check the idrac-readonly user's IPMI
+              privilege and the exporter's log.
+          labels:
+            severity: warning
+
+    - name: idrac-sensors.rules
+      rules:
+        # A fan under the iDRAC's threshold, or Fan Redundancy (id 62) out of
+        # nominal. Normal is Fan1-Fan6 at 5,520-5,640 RPM (25%). The controller
+        # reads only temperatures, so it does not react to a fan failing: the
+        # other five stay at 25% until a CPU passes 45°C.
+        - alert: IdracFanFault
+          expr: |-
+            ipmi_fan_speed_state{instance="idrac.internal"} > 0
+            or ipmi_sensor_state{instance="idrac.internal", type="Fan"} > 0
+          for: 5m
+          annotations:
+            summary: >-
+              tank's {{ $labels.name }} is outside the iDRAC's normal range
+              (state {{ $value }}) and idrac-fan-controller does not compensate
+              for a lost fan. Check iDRAC's System Event Log and the fan.
+          labels:
+            severity: critical
+
+        # A supply's Status sensor (ids 96, 97: failure, predictive failure,
+        # input lost), its power-good sensor (PS1/PS2 PG Fail, ids 68, 69), or
+        # its input voltage or current outside the iDRAC's thresholds. Normal
+        # is both supplies on 120 V drawing 0.6-0.8 A. PS Redundancy reads "No
+        # Reading" and the exporter does not export it at all, so these
+        # per-supply sensors are what show one supply carrying the load alone.
+        # The voltage check below 90 V does not rely on the iDRAC having a
+        # threshold set for it.
+        - alert: IdracPowerSupplyFault
+          expr: |-
+            ipmi_sensor_state{instance="idrac.internal", type="Power Supply"} > 0
+            or ipmi_sensor_state{instance="idrac.internal", name=~"PS[12] PG Fail"} > 0
+            or ipmi_voltage_state{instance="idrac.internal"} > 0
+            or ipmi_current_state{instance="idrac.internal"} > 0
+            or ipmi_voltage_volts{instance="idrac.internal"} < 90
+          for: 5m
+          annotations:
+            summary: >-
+              tank's power supply sensor {{ $labels.name }} (id {{ $labels.id
+              }}) is out of nominal, at {{ $value }}: tank may be on one supply,
+              with no redundancy. Check both supplies' cords and iDRAC's System
+              Event Log.
+          labels:
+            severity: critical
+
+        # The iDRAC's own thresholds: 1 past its warning, 2 past its critical.
+        # Same name, so the critical inhibits the warning (alertmanagerconfig).
+        - alert: IdracTemperatureAbnormal
+          expr: |-
+            ipmi_temperature_state{instance="idrac.internal"} == 1
+          for: 5m
+          annotations:
+            summary: >-
+              tank's {{ $labels.name }} (id {{ $labels.id }}) is past the
+              iDRAC's warning threshold.
+          labels:
+            severity: warning
+        - alert: IdracTemperatureAbnormal
+          expr: |-
+            ipmi_temperature_state{instance="idrac.internal"} == 2
+          for: 2m
+          annotations:
+            summary: >-
+              tank's {{ $labels.name }} (id {{ $labels.id }}) is past the
+              iDRAC's critical threshold. Check the fans and the room, and
+              whether idrac-fan-controller has handed the fans back to Dell.
+          labels:
+            severity: critical
+
+        # The CPUs (Temp, ids 26 and 27). idrac-fan-controller holds the fans at
+        # 25% up to 45°C, ramps them in a line to 70% at 65°C, and above 65°C
+        # hands them back to Dell's profile. Over the 14 days the hotter CPU
+        # peaked at 52°C (p99 48°C). Ten minutes above 60°C is beyond anything
+        # seen, with the fans already near 59%: either a load they aren't
+        # keeping up with, or a controller that is not reading the
+        # temperatures.
+        - alert: IdracCpuHot
+          expr: |-
+            ipmi_temperature_celsius{instance="idrac.internal", name="Temp"} > 60
+          for: 10m
+          annotations:
+            summary: >-
+              A tank CPU (id {{ $labels.id }}) has been above 60°C for 10
+              minutes ({{ $value }}°C). The hottest in the two weeks to
+              2026-12-05 was 52°C. Check idrac-fan-controller's log for the fan
+              speed it is setting and for 0°C readings.
+          labels:
+            severity: warning
+
+        # The room: Inlet Temp (id 20) at 23°C median, 32°C at most over the 14
+        # days. Those were late-autumn days; revisit after a summer.
+        - alert: IdracInletHot
+          expr: |-
+            ipmi_temperature_celsius{instance="idrac.internal", name="Inlet Temp"} > 35
+          for: 15m
+          annotations:
+            summary: >-
+              tank's inlet air has been above 35°C for 15 minutes ({{ $value
+              }}°C), hotter than any reading in the two weeks to 2026-12-05.
+          labels:
+            severity: warning
+
+        # Every other discrete sensor: the drive slot, memory, processor
+        # status, intrusion, the power-good rails, cables, PCIe critical
+        # interrupts, the CMOS battery and the OS watchdog. Fans and supplies
+        # have their own rules above. Excluded by id: three Entity Presence
+        # sensors that read critical from the first scrape, probably because
+        # what they report is absent (BP3 and BP4 Presence, ids 89 and 90, and
+        # Presence, id 59). vFlash and Power Optimized have no state (NaN),
+        # which > 0 never matches.
+        - alert: IdracSensorAbnormal
+          expr: |-
+            ipmi_sensor_state{instance="idrac.internal", type!~"Fan|Power Supply", name!~"PS[12] PG Fail", id!~"59|89|90"} > 0
+          for: 5m
+          annotations:
+            summary: >-
+              tank's {{ $labels.type }} sensor {{ $labels.name }} (id {{
+              $labels.id }}) is at state {{ $value }} (1 warning, 2 critical).
+              Check iDRAC's System Event Log.
+          labels:
+            severity: warning
+
+        # The iDRAC logs hardware events to its System Event Log: ECC errors, a
+        # supply losing input, a fan, a sensor crossing a threshold. It held 63
+        # entries on 2026-12-05. Fires for an hour after each new one.
+        - alert: IdracSelNewEvents
+          expr: |-
+            max(ipmi_sel_logs_count{instance="idrac.internal"})
+            - max(ipmi_sel_logs_count{instance="idrac.internal"} offset 1h) > 0
+          annotations:
+            summary: >-
+              tank's iDRAC logged {{ $value }} new System Event Log entries in
+              the last hour. Read them in iDRAC (Maintenance, System Event Log).
+          labels:
+            severity: warning
+
+        # 1,024 entries of 16 bytes: 63 used and 15,376 bytes free on
+        # 2026-12-05. A full log can stop recording new events until it is
+        # cleared. 1,638 bytes is 10%.
+        - alert: IdracSelAlmostFull
+          expr: |-
+            ipmi_sel_free_space_bytes{instance="idrac.internal"} < 1638
+          for: 15m
+          annotations:
+            summary: >-
+              tank's System Event Log has {{ $value }} bytes free. Read it,
+              then clear it in iDRAC so that new hardware events are kept.
           labels:
             severity: warning
