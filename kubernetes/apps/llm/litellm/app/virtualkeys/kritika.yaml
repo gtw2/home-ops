@@ -10,8 +10,10 @@ spec:
   secretKey: api-key
   # Scoped: kritika is an automated consumer that asks only for review models.
   # Embeddings go straight to toolhive-embed, as memini's do. qwen4-35b-a3b is
-  # the 3090, off the card while anyone streams: a call to it then fails at
-  # once, with no fallback (../qwen4-35b-a3b.yaml).
+  # the 3090 and kritika's review model, off the card while anyone streams: a
+  # call to it then fails at once, with no fallback here (../qwen4-35b-a3b.yaml).
+  # kritika falls back to qwen3.8-flash-next itself, step by step
+  # (review.fallback in kritika-system/kritika/app/helmrelease.yaml).
   models:
     - qwen3.8-flash-next
     - qwen4-35b-a3b
