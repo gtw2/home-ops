@@ -15,7 +15,37 @@ spec:
             # The Framework's Strix Halo iGPU is a single device and the node is
             # dedicated to one inference workload at a time, so All is just "the
             # GPU in this node". The reference implementation also sets
-            # adminAccess for shared access; that needs the DRAAdminAccess
-            # feature gate plus a resource.k8s.io/admin-access namespace label,
-            # neither of which this cluster has.
+            # adminAccess for shared access. Nothing else here shares the
+            # Framework's GPU, so this claim does without it.
             allocationMode: All
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/resource.k8s.io/resourceclaimtemplate_v1.json
+#
+# The tower's RTX 3090, for llama-3090 (llm/litellm/app/qwen4-35b-a3b.yaml).
+# wolf's games/wolf-gpu claim holds the card for as long as wolf-agent runs,
+# which is always, so an ordinary claim here would stay Pending. An
+# admin-access claim is allocated a device another claim holds, and the
+# scheduler does not count it as using it. The llm Namespace opts in to that
+# (../../kustomization.yaml); nvidia-gpu-exporter reaches the card the same
+# way.
+#
+# So nothing in the scheduler keeps the model and a game apart: games/gpu-guard
+# does, by suspending the model while anyone streams. The driver means admin
+# access for monitoring and management. At v0.5.1 it gives the container the
+# same device as any full-GPU claim, and refuses one that carries a device
+# config, such as time-slicing.
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: tower-gpu
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          exactly:
+            deviceClassName: gpu.nvidia.com
+            # The tower has one NVIDIA GPU.
+            allocationMode: ExactCount
+            count: 1
+            adminAccess: true

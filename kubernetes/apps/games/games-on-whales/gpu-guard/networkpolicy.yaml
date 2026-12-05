@@ -1,0 +1,17 @@
+---
+# yaml-language-server: $schema=https://kube-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+#
+# gpu-guard needs the API server and nothing else. kubectl uses the
+# in-cluster API address directly, so there is no DNS rule; the API server is
+# on the node IPs, which only the entity selects.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: gpu-guard-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: gpu-guard
+  egress:
+    - toEntities:
+        - kube-apiserver

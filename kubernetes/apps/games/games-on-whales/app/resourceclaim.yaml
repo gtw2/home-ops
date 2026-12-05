@@ -9,8 +9,10 @@
 # the device already taken.
 #
 # Shared, not isolated: nothing limits how much VRAM or compute any one of
-# them uses. Sharing the card with workloads outside this namespace needs the
-# driver's consumable capacity instead; see README.md.
+# them uses. Workloads outside this namespace reach the card through
+# admin-access claims, which the scheduler does not count against this one:
+# the GPU exporter, and llm's model ("Sharing the card with a model" in
+# README.md).
 apiVersion: resource.k8s.io/v1
 kind: ResourceClaim
 metadata:

@@ -1,0 +1,57 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/mutatingadmissionpolicy_v1.json
+#
+# Every session pod starts behind a scheduling gate, so a game cannot start
+# on a card the model still holds. gpu-guard removes the gate once the
+# model's pod is gone, or when GATE_TIMEOUT runs out (resources/gpu-guard.sh
+# has the timing).
+#
+# A session pod is the StatefulSet pod Fenrir creates for a Lobby: label
+# app=direwolf-worker (pkg/controllers/lobby.go at the pinned commit).
+#
+# The gate makes every launch depend on gpu-guard: while it is down, a
+# session pod stays gated and Moonlight's launch fails. "Sharing the card
+# with a model" in ../README.md has the command that releases one by hand.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: games-on-whales-await-vram
+spec:
+  # A policy that cannot run lets the pod through ungated: the game then
+  # starts as it did before this policy existed, which beats no game.
+  failurePolicy: Ignore
+  reinvocationPolicy: Never
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: games
+    objectSelector:
+      matchLabels:
+        app: direwolf-worker
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  mutations:
+    # schedulingGates is a list-map keyed by name (x-kubernetes-list-type: map
+    # in the API's schema), so this adds the gate beside any the pod already
+    # has rather than replacing them.
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            spec: Object.spec{
+              schedulingGates: [
+                Object.spec.schedulingGates{name: "games-on-whales.io/await-vram"}
+              ]
+            }
+          }
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/mutatingadmissionpolicybinding_v1.json
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: games-on-whales-await-vram
+spec:
+  policyName: games-on-whales-await-vram

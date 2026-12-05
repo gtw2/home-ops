@@ -24,3 +24,21 @@ spec:
   resources:
     requests:
       storage: 500Gi
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/persistentvolumeclaim_v1.json
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llmkube-tower-cache
+spec:
+  # The same, on the tower's NVMe, for llama-3090 (qwen4-35b-a3b.yaml). That
+  # model comes back after every stream, so each resume reads ~30GiB locally
+  # rather than from CephFS. It binds when llama-3090 first schedules, which
+  # its nodeSelector pins to the tower. A cache: no Kopiur backup, and 100Gi is
+  # a reservation, not an allocation.
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: openebs-hostpath
+  resources:
+    requests:
+      storage: 100Gi

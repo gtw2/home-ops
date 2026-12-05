@@ -1,0 +1,109 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/serviceaccount_v1.json
+#
+# Suspends llm/llama-3090 while any Lobby exists, and holds each session pod
+# until the model has left the card: the script's header says how
+# (resources/gpu-guard.sh). What it may do in llm is granted there
+# (llm/litellm/app/gpu-guard-rbac.yaml). Fenrir's draft
+# games-on-whales/fenrir#68 would do the job with a NoExecute taint on the
+# node; "Sharing the card with a model" in ../README.md says why this is not
+# that.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gpu-guard
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/role_v1.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gpu-guard
+rules:
+  - apiGroups: ["direwolf.games-on-whales.github.io"]
+    resources: ["lobbies"]
+    verbs: ["list"]
+  # To take its gate off a session pod. Pod names change with every Lobby, so
+  # resourceNames cannot narrow this, and patch on a pod could also change
+  # its image or labels; the guard sends only the gate's removal.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "patch"]
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/rolebinding_v1.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gpu-guard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gpu-guard
+subjects:
+  - kind: ServiceAccount
+    name: gpu-guard
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/deployment_v1.json
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gpu-guard
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gpu-guard
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gpu-guard
+    spec:
+      serviceAccountName: gpu-guard
+      # Any node: it only talks to the API server.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gpu-guard
+          image: docker.io/alpine/kubectl:1.37.3@sha256:266a17d072fcee990846c7058d5c4857c73c3f6aec1f33a12036aea2b597e0df
+          command: ["/bin/sh", "/scripts/gpu-guard.sh"]
+          env:
+            # Lobbies and session pods.
+            - name: GPU_GUARD_GAME_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: GPU_GUARD_MODEL_NAMESPACE
+              value: llm
+            - name: GPU_GUARD_INFERENCE_SERVICE
+              value: llama-3090
+            # kubectl writes its discovery cache under $HOME.
+            - name: HOME
+              value: /tmp
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: gpu-guard
+        - name: tmp
+          emptyDir: {}

@@ -40,7 +40,14 @@ resources:
   # - ./qwen3.8-flash-next.yaml
   - ./qwen3.8-flash-next-gufo.yaml
   # - ./qwen3.6-35b-a3b.yaml
-  # LiteLLMModel: the backends that are not the Framework's model
+  # The tower's RTX 3090, beside whichever model the Framework runs: its own
+  # Service, llama-3090, and off the card while anyone streams
+  # (games/games-on-whales/README.md, "Sharing the card with a model").
+  - ./qwen4-35b-a3b.yaml
+  # games/gpu-guard's access to it. Keep this while the guard runs, even with
+  # the model commented out (the file's header says why).
+  - ./gpu-guard-rbac.yaml
+  # LiteLLMModel only: backends whose server is defined elsewhere
   - ./models
   # Grafana dashboards: one ConfigMap and one CR per dashboard, so they can be
   # added or dropped independently.
