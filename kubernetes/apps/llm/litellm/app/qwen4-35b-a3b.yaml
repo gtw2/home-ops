@@ -77,17 +77,29 @@ spec:
     - key: nvidia.com/gpu
       operator: Exists
       effect: NoSchedule
-  # VRAM, estimated from the architecture, not measured. Measure it on the
-  # first start (nvidia-smi in the wolf container) and replace these numbers.
-  # - weights 19.10GiB, the first file above;
-  # - KV ~1.7GiB at this context: only 10 of the 40 layers are attention
-  #   (2 KV heads x 256, q8_0) plus their indexer keys; the other 30 are
-  #   Gated DeltaNet, whose state is fixed per slot (~0.1GiB for two);
-  # - compute buffers ~1.5GiB, CUDA context ~0.5GiB, wolf idle 40MiB
-  #   (measured 2026-12-04, no Lobby).
-  # ~22.9GiB of 24GiB. UD-Q4_K_XL (23.02GiB of weights) would need about
-  # moeCPULayers: 10 to fit, with those experts on DDR4.
-  contextSize: 131072
+  # VRAM in MiB. The 131072 column was measured with nvidia-smi on
+  # 2026-12-05. The 262144 column is projected by `llama fit-params
+  # --fit-print on`, run in the pod, which was off only by the CUDA runtime
+  # at 131072:
+  #
+  #                           131072   262144
+  #   weights                  18655    18655
+  #   KV + DeltaNet state       1831     3531   +850 per 65536 tokens
+  #   compute buffers            542      941   +217 per 65536 tokens
+  #   CUDA runtime               518      518
+  #   llama-server             21546    23645
+  #   wolf and driver, idle       47       47
+  #   free of 24576             2983     ~884
+  #
+  # All of it is allocated at load, so a pod that starts has its memory; a
+  # 78k-token request added nothing. Streams need none of what is left:
+  # gpu-guard holds session pods until this one is gone. 327680 does not
+  # fit. q4_0 KV would fit 262144 with ~2.5GiB free, at some cost to
+  # long-context accuracy. n_ctx_train is 1048576, so the card is the limit.
+  # UD-Q4_K_XL (23.02GiB of weights) would need roughly moeCPULayers: 6 at
+  # this context, with those experts on DDR4 (scaled from the column above,
+  # not measured).
+  contextSize: 262144
   parallelSlots: 2
   flashAttention: true
   jinja: true
@@ -188,9 +200,11 @@ spec:
     apiKey: sk-llmkube-noauth
   info:
     mode: chat
-    # contextSize 131072 less maxOutputTokens. That context is shared by two
+    # contextSize 262144 less maxOutputTokens. That context is shared by two
     # slots (--kv-unified), so this is the most one request can have, not a
-    # guarantee.
-    maxInputTokens: 98304
+    # guarantee. LiteLLM counts ~6% under Qwen4's tokenizer (126622 against
+    # 135319 for llm-eval's long-context prompt, 2026-12-05), so a prompt at
+    # this limit is ~245k real tokens: it still fits, with less room to answer.
+    maxInputTokens: 229376
     maxOutputTokens: 32768
     supportsFunctionCalling: true
