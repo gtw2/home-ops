@@ -49,7 +49,8 @@ spec:
     claimName: llmkube-tower-cache
   runtime: llamacpp
   # llmkube's own llama.cpp (b11854) predates Qwen4, which arrived in b12969
-  # (ggml-org/llama.cpp#33626). This is the first nightly with it.
+  # (ggml-org/llama.cpp#33626); b12973 was the first nightly with it.
+  # Renovate moves the build, on the server-cuda- line only (.renovaterc.json5).
   #
   # The cuda image, CUDA 12.8.1, not cuda13: that one is built on 13.5, newer
   # than the 13.2 the tower's 595.112.07 driver supports, and a GeForce card

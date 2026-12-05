@@ -132,6 +132,18 @@
       versioning: 'regex:^(?<compatibility>java\\d+)-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
     },
     {
+      description: 'Track the 3090 model server (llm/litellm/app/qwen4-35b-a3b.yaml) on its server-cuda-bNNNNN tags. Docker versioning cannot read the prefix, so it sat on server-cuda-b12973 with no PR while Qwen4 fixes landed in later builds. server-cuda- is the CUDA 12 line the tower driver supports; server-cuda13- is newer than that driver (llm/README.md, "The 3090"), and it and every other variant do not match. Only this pin: the floating :server tags keep their digest updates. Each build is a major under this versioning, so the branch topic is fixed: one PR that moves to the newest build, not a new PR per build. Images are published about once a day, not per release',
+      matchPackageNames: [
+        'ghcr.io/ggml-org/llama.cpp',
+      ],
+      matchCurrentValue: '/^server-cuda-b\\d+$/',
+      versioning: 'regex:^server-cuda-b(?<major>\\d+)$',
+      branchTopic: '{{{depNameSanitized}}}-server-cuda',
+      prBodyNotes: [
+        '> [!IMPORTANT]\n> The model has ~670MiB of VRAM to spare at 262144 context (`qwen4-35b-a3b.yaml`). After merging, check that `llm/llama-3090` comes back Ready: a build that needs more fails at load rather than falling back to the CPU. Not while anyone streams: the model is suspended then, and the check waits for the next resume.',
+      ],
+    },
+    {
       description: 'Track Factorio on its stable- tags (not -rootless or experimental). Docker versioning cannot read the prefix',
       matchPackageNames: [
         'factoriotools/factorio',
