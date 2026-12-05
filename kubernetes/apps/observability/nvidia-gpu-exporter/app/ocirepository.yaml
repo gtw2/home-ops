@@ -11,5 +11,5 @@ spec:
     operation: copy
   ref:
     # Chart major = app major + 1: chart 3.x ships exporter 2.x.
-    tag: 3.0.0
+    tag: 3.1.0
   url: oci://ghcr.io/utkuozdemir/charts/nvidia-gpu-exporter
