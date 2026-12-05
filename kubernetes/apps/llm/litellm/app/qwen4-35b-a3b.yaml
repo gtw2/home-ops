@@ -210,6 +210,19 @@ spec:
     # llama.cpp serves without auth inside the cluster; litellm still insists
     # on a non-empty key.
     apiKey: sk-llmkube-noauth
+    additional:
+      # The reasoning effort for a request that sets none, which is how
+      # kritika calls it: review.effort stays unset there, because kritika
+      # sends that to its Flash-Next fallback too (gufo, at low unless told:
+      # 15s against 166s at xhigh on the same prompt, 2026-12-05). A request
+      # that sets its own effort keeps it.
+      #
+      # Qwen4's chat template takes xhigh, high, low or off, defaults to high,
+      # and raises on anything else (medium too), which fails the request.
+      # xhigh about doubled its reasoning on a rule-checking prompt: 3,388
+      # tokens against 1,875 at high. Set after kritika's first reviews on
+      # this model rested findings on claims it had not checked (#2500, #2531).
+      reasoning_effort: xhigh
   info:
     mode: chat
     # contextSize 262144 less maxOutputTokens. That context is shared by two
