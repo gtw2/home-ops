@@ -81,3 +81,34 @@ spec:
     namespace: flux-system
   wait: false
   timeout: 5m
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+#
+# Takes the 3090's model (llm/litellm/app/qwen4-35b-a3b.yaml) off the card
+# while anyone streams, and holds each session pod until it has left
+# ("Sharing the card with a model" in README.md). Its own Kustomization, so
+# the gate can be turned off without touching the stream. Turn the model off
+# first: without the guard it stays on the card during a game.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app games-on-whales-gpu-guard
+  namespace: &namespace games
+spec:
+  targetNamespace: *namespace
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    # The Lobby CRD the guard lists.
+    - name: games-on-whales
+      namespace: *namespace
+  interval: 1h
+  path: ./kubernetes/apps/games/games-on-whales/gpu-guard
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  wait: false
+  timeout: 5m

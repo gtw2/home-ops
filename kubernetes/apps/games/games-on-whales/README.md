@@ -41,6 +41,7 @@ All on the GPU node, on the host network.
 | `wolf-agent` / `wolf` | The compositor and NVENC encoder, one per node, shared by every session. |
 | `wolf-agent` / `agent` | A DRA driver, `wolf.dra.io`. It publishes lobby slots, and gives each session pod its lobby's Wayland and PulseAudio sockets through CDI. |
 | `image-prepull` | Keeps the Steam image on the node so a launch beats the proxy's 25s deadline. |
+| `gpu-guard` | Not Fenrir: takes the 3090's model off the card while anyone streams, and holds each session pod at a scheduling gate until it has. See "Sharing the card with a model". |
 
 Images and CRDs are pinned to [axolotlite/fenrir](https://github.com/axolotlite/fenrir)
 `3f75c1aa`: upstream's unreleased DRA rework
@@ -413,28 +414,158 @@ From upstream, the reference and the Fenrir source, not yet seen here:
 - **DLSS under Proton is not set up.** The Talos NVIDIA extension leaves out
   the `nvngx.dll` bridge. The reference links a workaround.
 
-## Sharing the card with other workloads
+## Sharing the card with a model
 
-Today the card is shared only inside this namespace: everything that names
-`wolf-gpu` time-slices on it, with no limit on memory. A ResourceClaim is
-namespaced, so an LLM in `llm` cannot join it.
+While nobody is streaming, the 3090 serves Qwen4-35B-A3B, which clients
+call as `qwen4-35b-a3b` through LiteLLM. When someone launches an App in
+Moonlight, the model leaves the card before the game starts. When the last
+session is quit, it comes back.
 
-The way to share across namespaces is the driver's consumable capacity
-(`featureGates.ConsumableShares: true` and `consumableShares: memory` on the
-NVIDIA chart; alpha in the driver, and the Kubernetes side is on by default
-from 1.36). Each claim then reserves
-an amount of the 24GB, and the scheduler packs claims onto the one GPU while
-they fit. It is accounting, not enforcement. Turning it on also means
-`wolf-gpu` must request an explicit `capacity.requests.memory`. A claim
-without one takes all of the memory and leaves no room for anything else.
+The model lives with the others, in `llm/litellm/app/qwen4-35b-a3b.yaml`
+(Service `llm/llama-3090`). Its claim template, `tower-gpu`, is beside the
+Framework's in `llm/llmkube/app/resourceclaim.yaml`. What moves it off the
+card is here in `gpu-guard/`, reconciled by its own Kustomization,
+`games-on-whales-gpu-guard` in `ks.yaml`. The guard's access to `llm` is
+`llm/litellm/app/gpu-guard-rbac.yaml`.
 
-"AI only when nobody is gaming" needs something to evict the model when a
-session starts, as the workstation's gpu-guard did for `qwen3.6-35b-a3b`.
-Upstream's draft [#68](https://github.com/games-on-whales/fenrir/pull/68)
-adds this: it taints the node `NoExecute` while a session is live. Serving a
-model from the 3090 in the cluster is a follow-up. The workstation setup is
-retired when the tower becomes this node, and `llm/README.md` ("The 3090")
-keeps what it taught.
+**How it gets the card.** wolf-agent runs all the time, and `wolf-gpu`
+allocates the whole 3090 to it for as long as it does (wolf alone used
+40MiB of VRAM, 2026-12-04). An ordinary claim from `llm` would stay Pending,
+even with the card idle. `tower-gpu` is an admin-access claim: it is
+allocated a device another claim holds, and the scheduler does not count it
+as using it. `llm` opts in with the `resource.kubernetes.io/admin-access`
+label (`llm/kustomization.yaml`), as `observability` does for the GPU
+exporter. So nothing in the scheduler keeps the model and a game apart. The
+guard does.
+
+**How it leaves.** `gpu-guard` (`gpu-guard/gpu-guard.yaml`, script in
+`gpu-guard/resources/gpu-guard.sh`) checks every 2s:
+- **A Lobby exists:** it sets `spec.suspend: true` on `llm/llama-3090`.
+  llmkube scales the model's Deployment to zero, and the pod's exit frees the
+  VRAM. A Lobby is created at launch and outlives a client that disconnects
+  without quitting, so it tracks the game, not the stream.
+- **A session pod is gated:** every session pod is created behind the
+  scheduling gate `games-on-whales.io/await-vram`
+  (`gpu-guard/mutatingadmissionpolicy.yaml`), so it cannot start on a card the
+  model still holds. The guard removes the gate once the model has no pod
+  left, normally a few seconds after the launch: the Lobby, which starts the
+  suspend, exists before its pod does. If a model pod is still listed after
+  40s, the guard removes the gate anyway. The kubelet kills the process
+  within 30s of llmkube deleting the pod, so what is left by then is a stuck
+  object. The timeout stays above those 30s, so a slow exit costs a launch
+  rather than starting a game beside the model. The exception is llmkube
+  being down: then nothing deletes the pod, and the game starts beside the
+  model.
+- **No Lobby for 60s:** it sets `suspend: false`. The grace keeps a quick
+  relaunch from starting a 19GiB load into VRAM the next game needs.
+- **It resumes only what it suspended.** An annotation,
+  `games-on-whales.io/suspended-by-gpu-guard`, marks that. To keep the model
+  off by hand, patch `suspend: true` yourself; the guard leaves it alone:
+  `kubectl -n llm patch inferenceservices.inference.llmkube.dev llama-3090 --type=merge -p '{"spec":{"suspend":true}}'`.
+  `suspend: false` gives it back to the guard.
+
+A launch has 25s (moonlight-proxy's wait for the Session's stream URL), and
+session pods have been Ready 1-7s after they were created (Prometheus, the 30
+days to 2026-12-04). A launch that runs out of time waiting on the model
+shows an error in Moonlight. The Lobby stays, and the next launch picks it
+up.
+
+`spec.suspend` must never be set in the manifest, or Flux would own it and
+put the model back on every reconcile.
+
+The model runs at `llmkube-batch` priority (100, `preemptionPolicy: Never`),
+so it can never preempt a session pod. A request in flight when a session
+starts fails, and LiteLLM does not retry it
+(`model_group_retry_policy` in `llm/litellm/app/litellmproxy.yaml`).
+
+**When the guard is down,** session pods stay gated and every launch fails.
+`kubectl -n games get pods -l app=direwolf-worker` shows them as
+`SchedulingGated`. Release one by hand (the pod is `<profile>-<app>-0`):
+
+```sh
+kubectl -n games patch pod <profile>-<app>-0 --type=strategic \
+  -p '{"spec":{"schedulingGates":[{"$patch":"delete","name":"games-on-whales.io/await-vram"}]}}'
+```
+
+The policy fails open: when the API server cannot run it, the pod is created
+without the gate.
+
+**Turning it off.** Comment out `./qwen4-35b-a3b.yaml` in
+`llm/litellm/app/kustomization.yaml`. The guard then finds no
+InferenceService and releases each gate as soon as the model's pod is gone.
+To remove the guard as well, comment out `games-on-whales-gpu-guard` in
+`ks.yaml`, and then `./gpu-guard-rbac.yaml`. Keep that order. A guard
+without its access to `llm` holds every launch at the gate, and a model
+without its guard stays on the card through a game.
+
+**Why not Fenrir.** Fenrir creates one claim per Lobby, for a `wolf.dra.io`
+slot (wolf's Wayland and PulseAudio sockets), and none for the GPU. The
+pinned build evicts nothing. Upstream's draft
+[games-on-whales/fenrir#68](https://github.com/games-on-whales/fenrir/pull/68)
+would have the operator taint the node `NoExecute` while a session runs.
+Its author has not run it on a cluster yet, and it isn't in these images.
+That taint also evicts every pod on the node that doesn't tolerate it. On
+the tower (2026-12-04) only Cilium and spegel tolerate `NoExecute`. It would
+evict the NVIDIA DRA kubelet plugin, generic-device-plugin (uinput for
+controllers), the GPU exporter, node-exporter, smartctl-exporter and the log
+collector, as well as wolf-agent, moonlight-proxy and the pre-pull, which
+#68 expects you to give a toleration. Suspending one InferenceService
+touches nothing else. If #68 ships in a build this app runs, the guard can
+go, once everything that must stay on the node tolerates its taint.
+
+The guard follows shrinedogg's
+[gpu-arbiter-operator](https://github.com/shrinedogg/gpu-arbiter-operator):
+scale the model to zero while a session pod exists, and gate session pods
+until it has gone. That repository has no license, so nothing here is copied
+from it. It also scales a Deployment directly, which llmkube would undo.
+
+**Consumable capacity, the alternative.** The driver can let several claims
+share the card (`featureGates.ConsumableShares: true` and
+`consumableShares` on the NVIDIA chart). It is alpha in the driver (v0.5.1);
+the Kubernetes side, `DRAConsumableCapacity`, is on (beta) in 1.37. Each
+claim then reserves part of the 24GB, and the scheduler packs claims onto
+the card while they fit. It is accounting, not enforcement, so the guard
+would still be needed, and it would recreate `wolf-gpu` with an explicit
+`capacity.requests.memory`, restarting wolf. The admin-access claim gets
+the same result with neither.
+
+### Testing it
+
+Not yet run. The VRAM figures in `llm/litellm/app/qwen4-35b-a3b.yaml` are
+estimates from the architecture, and llama.cpp's Qwen4 support was a day old
+when this was written.
+
+1. After the merge, the first start downloads ~30GiB into
+   `llmkube-tower-cache` on the tower's NVMe. If `llmkube` reconciles before
+   `cluster-apps` has labelled `llm`, `tower-gpu` is refused once and goes in
+   on the next try.
+
+   ```sh
+   flux -n llm get ks llmkube litellm
+   flux -n games get ks games-on-whales-gpu-guard
+   kubectl -n llm get inferenceservices.inference.llmkube.dev llama-3090 -w
+   kubectl -n games logs deploy/gpu-guard -f
+   ```
+
+2. Once it is Ready, check that it is on the GPU, then measure what it uses
+   and replace the estimates in `llm/litellm/app/qwen4-35b-a3b.yaml`:
+
+   ```sh
+   kubectl -n games exec deploy/games-on-whales-wolf-agent -c wolf -- \
+     nvidia-smi --query-gpu=memory.used,memory.total --format=csv
+   kubectl -n llm logs -l inference.llmkube.dev/service=llama-3090 | grep -i -E 'CUDA0|offloaded|KV'
+   ```
+
+3. Ask `qwen4-35b-a3b` something in Open WebUI.
+4. Launch Test Ball in Moonlight. The guard logs `suspending`, then
+   `<pod> waits for llama-3090 to leave the card`, then
+   `ungating <pod> after Ns`. Check that the stream starts, and note N: it is
+   what the gate adds to every launch. `nvidia-smi` should show the VRAM
+   back near 40MiB before the game loads.
+5. Quit Test Ball. 60s later the guard logs `resuming`, and the model is
+   Ready again from the local cache.
+6. Optional: start a long request, then launch. It should fail at once, not
+   after a retry.
 
 ## Upgrading
 

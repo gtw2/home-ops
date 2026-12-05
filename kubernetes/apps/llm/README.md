@@ -85,9 +85,11 @@ using the GPU. The card has moved into the cluster for game streaming
 `litellm/app/qwen3.6-35b-a3b.yaml` is the same model on the Framework, one of
 its options, not active.
 
-Serving a model from the 3090 again is a follow-up, and it will come and go
-the same way: up only while nobody is gaming. What the workstation setup
-taught:
+It serves again from the tower: `qwen4-35b-a3b`
+(`litellm/app/qwen4-35b-a3b.yaml`, Service `llama-3090`), up only while
+nobody is streaming. `games/gpu-guard` suspends it while any Lobby exists;
+see "Sharing the card with a model" in `games/games-on-whales/README.md`.
+What the workstation setup taught, and that setup follows:
 
 - **No retries for it.** LiteLLM never cools down a model group's only
   deployment, so with the global `num_retries` every request retried the dead
@@ -112,13 +114,18 @@ real name, lowercase (`qwen3.8-flash-next`), and the server's `--alias` or
 `--served-model-name` matches it. Nothing is registered automatically:
 `litellm-operator`'s `llmkube.autoRegister` is off, because it can only publish
 the InferenceService name, and a Service name cannot hold the dots in a model
-name. A backend that is not the Framework's model keeps its `LiteLLMModel` in
-`litellm/app/models/` instead. Then add the name to the `models` of every
-scoped key in `litellm/app/virtualkeys/` that should reach it.
+name. A backend whose server is defined elsewhere (memini's reranker) keeps
+its `LiteLLMModel` in `litellm/app/models/` instead. Then add the name to the
+`models` of every scoped key in `litellm/app/virtualkeys/` that should reach
+it.
 
-GPU access: reference `framework-gpu` as the model's
-`resourceClaimTemplateName`. There is one GPU in this cluster, so there is one
-template.
+GPU access: reference a template from `llmkube/app/resourceclaim.yaml` as
+the model's `resourceClaimTemplateName`: `framework-gpu` for the Framework,
+`tower-gpu` for the tower's 3090. `tower-gpu` is an admin-access claim,
+because wolf's claim holds the 3090 all the time. The scheduler does not
+count it, so it keeps nothing off the card: a model on it stays clear of
+games only while `games/gpu-guard` suspends it, and the guard watches one
+InferenceService.
 
 ## Tools (MCP)
 

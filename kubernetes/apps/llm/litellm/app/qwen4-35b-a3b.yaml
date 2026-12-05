@@ -1,0 +1,196 @@
+---
+# Qwen4-35B-A3B on the tower's RTX 3090, served while nobody is streaming.
+# games/gpu-guard suspends it while any Lobby exists and resumes it when the
+# last one is gone ("Sharing the card with a model" in
+# games/games-on-whales/README.md), with the Role in ./gpu-guard-rbac.yaml.
+apiVersion: inference.llmkube.dev/v1alpha1
+kind: Model
+metadata:
+  name: llama-3090
+spec:
+  # Pinned to a commit: the repo is a day old, and unsloth re-uploads early
+  # quants (Flash-Next was re-split on 2026-11-04). Move the pin deliberately.
+  source: hf://unsloth/Qwen4-35B-A3B-GGUF@85a51187d937d87d799be9a10fa30732ee31432c
+  files:
+    # The weights, 19.10GiB: what has to fit in VRAM.
+    - UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+    # The per-layer n-gram table (engram), 10.72GiB at IQ4_NL. It stays in
+    # system RAM: see tensorOverrides on the InferenceService.
+    - UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf
+  format: gguf
+  quantization: UD-IQ4_XS
+  hardware:
+    accelerator: cuda
+    gpu:
+      enabled: true
+      vendor: nvidia
+      layers: 99
+      resourceClaims:
+        - name: gpu
+          # An admin-access claim: wolf's claim holds the card all the time
+          # (llmkube/app/resourceclaim.yaml).
+          resourceClaimTemplateName: tower-gpu
+---
+apiVersion: inference.llmkube.dev/v1alpha1
+kind: InferenceService
+metadata:
+  name: llama-3090
+  labels:
+    krr/ignore: "true"
+spec:
+  modelRef: llama-3090
+  # spec.suspend is gpu-guard's and must stay out of this file. Flux owns
+  # every field it applies: with suspend here, each reconcile would put the
+  # model back on the card in the middle of a stream.
+  #
+  # Weights on the tower's own disk (./pvc.yaml) rather than the operator's
+  # shared CephFS cache, which every resume would read across the network.
+  modelCache:
+    claimName: llmkube-tower-cache
+  runtime: llamacpp
+  # llmkube's own llama.cpp (b11854) predates Qwen4, which arrived in b12969
+  # (ggml-org/llama.cpp#33626). This is the first nightly with it.
+  #
+  # The cuda image, CUDA 12.8.1, not cuda13: that one is built on 13.5, newer
+  # than the 13.2 the tower's 595.112.07 driver supports, and a GeForce card
+  # cannot use the forward-compat libraries (llm/README.md, "The 3090").
+  image: ghcr.io/ggml-org/llama.cpp:server-cuda-b12973@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085
+  # The same as wolf and the session pods
+  # (games/games-on-whales/app/helmrelease.yaml).
+  runtimeClassName: nvidia
+  rolloutPolicy:
+    # The idle check asks the current pod's /slots and counts a refused
+    # connection as busy, so a pod that is down blocks its own replacement
+    # (see qwen3.6-35b-a3b.yaml). Suspend does not go through it either way.
+    waitForIdle: false
+  replicas: 1
+  # llmkube-batch: 100, preemptionPolicy Never. A higher class could preempt a
+  # session pod (priority 0) on the tower whenever the two compete for CPU or
+  # memory, and evict the game it is guarded against.
+  priority: batch
+  nodeSelector:
+    node.kubernetes.io/gpu-vendor: nvidia
+  # llmkube adds this one itself for vendor nvidia; stated so the tower's
+  # taint (games/games-on-whales/README.md, "Node requirements") is visible
+  # here.
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  # VRAM, estimated from the architecture, not measured. Measure it on the
+  # first start (nvidia-smi in the wolf container) and replace these numbers.
+  # - weights 19.10GiB, the first file above;
+  # - KV ~1.7GiB at this context: only 10 of the 40 layers are attention
+  #   (2 KV heads x 256, q8_0) plus their indexer keys; the other 30 are
+  #   Gated DeltaNet, whose state is fixed per slot (~0.1GiB for two);
+  # - compute buffers ~1.5GiB, CUDA context ~0.5GiB, wolf idle 40MiB
+  #   (measured 2026-12-04, no Lobby).
+  # ~22.9GiB of 24GiB. UD-Q4_K_XL (23.02GiB of weights) would need about
+  # moeCPULayers: 10 to fit, with those experts on DDR4.
+  contextSize: 131072
+  parallelSlots: 2
+  flashAttention: true
+  jinja: true
+  cacheTypeK: q8_0
+  cacheTypeV: q8_0
+  # The n-gram table is a lookup, not a matmul: a few rows per token. On the
+  # CPU it costs 10.72GiB of system RAM instead of VRAM, as unsloth's
+  # engram/README.md recommends.
+  tensorOverrides:
+    - per_layer_token_embd=CPU
+  # llmkube maps memory to both request and limit. The n-gram table read into
+  # RAM (--load-mode none below), --cache-ram, and ~2GiB of host buffers.
+  resources:
+    cpu: "1"
+    memory: 20Gi
+  endpoint:
+    port: 8080
+    type: ClusterIP
+  extraArgs:
+    # The name the LiteLLMModel below sends; llama-server ignores it.
+    - --alias
+    - qwen4-35b-a3b
+    # Fail the start on a lost GPU instead of serving from the CPU, which
+    # still passes /health (llm/README.md, "The 3090").
+    - --device
+    - CUDA0
+    - --cont-batching
+    - --kv-unified
+    - --cache-prompt
+    - --cache-ram
+    - "4096"
+    # The model card's thinking-mode sampling.
+    - --temp
+    - "1.0"
+    - --top-p
+    - "0.95"
+    - --top-k
+    - "20"
+    - --min-p
+    - "0"
+    - --presence-penalty
+    - "0"
+    - --repeat-penalty
+    - "1"
+    # i7-12700K: 8 P-cores, 16 threads. Almost everything runs on the GPU.
+    - --threads
+    - "8"
+    - --threads-batch
+    - "16"
+    # Read the files into memory rather than mapping them, so the n-gram
+    # table is resident and inside the memory limit, not page cache the
+    # kernel can drop and re-read from disk mid-request.
+    - --load-mode
+    - none
+  probeOverrides:
+    # Covers the first download, ~30GiB from Hugging Face. A resume reads
+    # from the local cache.
+    startup:
+      httpGet:
+        path: /health
+        port: 8080
+      periodSeconds: 10
+      failureThreshold: 360
+    liveness:
+      httpGet:
+        path: /health
+        port: 8080
+      initialDelaySeconds: 30
+      periodSeconds: 30
+      failureThreshold: 6
+    readiness:
+      httpGet:
+        path: /health
+        port: 8080
+      initialDelaySeconds: 20
+      periodSeconds: 10
+      failureThreshold: 6
+---
+# What clients call this model. No sampling overrides here: the server's own
+# --temp/--top-p apply.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: qwen4-35b-a3b-3090
+spec:
+  # There is no fallback: while a stream runs, the Service has no pods, and
+  # the request fails at once rather than being answered by a different model
+  # under this name. LiteLLM does not retry it either
+  # (model_group_retry_policy in ./litellmproxy.yaml).
+  modelName: qwen4-35b-a3b
+  proxyRef: litellm
+  params:
+    # --alias above.
+    model: openai/qwen4-35b-a3b
+    apiBase: http://llama-3090.llm.svc.cluster.local:8080/v1
+    # llama.cpp serves without auth inside the cluster; litellm still insists
+    # on a non-empty key.
+    apiKey: sk-llmkube-noauth
+  info:
+    mode: chat
+    # contextSize 131072 less maxOutputTokens. That context is shared by two
+    # slots (--kv-unified), so this is the most one request can have, not a
+    # guarantee.
+    maxInputTokens: 98304
+    maxOutputTokens: 32768
+    supportsFunctionCalling: true

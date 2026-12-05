@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/role_v1.json
+#
+# What games/gpu-guard may do here: suspend and resume llama-3090
+# (./qwen4-35b-a3b.yaml), and see whether its pod is still on the card.
+#
+# Apart from the model, so it stays for as long as the guard runs. A guard
+# that cannot read llm cannot tell whether the card is free, and holds every
+# session pod at its gate. One that finds no InferenceService releases them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gpu-guard
+rules:
+  # patch, not update: the guard sends spec.suspend and its own annotation,
+  # and nothing it did not read.
+  - apiGroups: ["inference.llmkube.dev"]
+    resources: ["inferenceservices"]
+    resourceNames: ["llama-3090"]
+    verbs: ["get", "patch"]
+  # Listed by label, so resourceNames cannot narrow it.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/rolebinding_v1.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gpu-guard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gpu-guard
+subjects:
+  - kind: ServiceAccount
+    name: gpu-guard
+    namespace: games
