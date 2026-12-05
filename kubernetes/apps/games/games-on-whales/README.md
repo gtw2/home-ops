@@ -450,8 +450,12 @@ guard does.
   model still holds. The guard removes the gate once the model has no pod
   left, normally a few seconds after the launch: the Lobby, which starts the
   suspend, exists before its pod does. If a model pod is still listed after
-  40s, the guard removes the gate anyway. The kubelet kills the process 30s
-  after the suspend, so what is left by then is a stuck object.
+  40s, the guard removes the gate anyway. The kubelet kills the process
+  within 30s of llmkube deleting the pod, so what is left by then is a stuck
+  object. The timeout stays above those 30s, so a slow exit costs a launch
+  rather than starting a game beside the model. The exception is llmkube
+  being down: then nothing deletes the pod, and the game starts beside the
+  model.
 - **No Lobby for 60s:** it sets `suspend: false`. The grace keeps a quick
   relaunch from starting a 19GiB load into VRAM the next game needs.
 - **It resumes only what it suspended.** An annotation,

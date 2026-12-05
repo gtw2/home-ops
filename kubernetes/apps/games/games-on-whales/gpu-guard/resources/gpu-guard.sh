@@ -28,11 +28,14 @@ INTERVAL=${GPU_GUARD_INTERVAL:-2}
 GRACE=${GPU_GUARD_GRACE:-60}
 # The longest a session pod waits for the model to leave. Normally a few
 # seconds: the Lobby, which starts the suspend, exists before its pod does,
-# and llama-server exits on SIGTERM. The kubelet kills it 30s after the
-# suspend at the latest (the pod's default grace; llmkube does not expose
-# it), so a model pod still listed at 40s is a stuck object rather than a
-# process on the card. A launch has 25s; one that waits past them fails in
-# Moonlight, and the next launch picks up the same Lobby.
+# and llama-server exits on SIGTERM. Once llmkube has deleted the model's
+# pod, the kubelet kills the process within 30s (the pod's default grace;
+# llmkube does not expose it), so a model pod still listed at 40s is a stuck
+# object rather than a process on the card. Keep it above those 30s: any
+# lower, and a slow exit would start a game beside the model, which is what
+# the gate is for. A launch has 25s, so one held to the timeout fails in
+# Moonlight, and the next launch picks up the same Lobby. If llmkube is down,
+# nothing deletes the pod, and the game does start beside the model at 40s.
 GATE_TIMEOUT=${GPU_GUARD_GATE_TIMEOUT:-40}
 MARK=games-on-whales.io/suspended-by-gpu-guard
 GATE=games-on-whales.io/await-vram
@@ -90,6 +93,8 @@ while :; do
         continue
     fi
     failures=0
+    # Unmarked, state is "true " or "false ": $(...) strips trailing
+    # newlines, not spaces, so marked is then empty.
     suspended=${state%% *}
     marked=${state#* }
 
