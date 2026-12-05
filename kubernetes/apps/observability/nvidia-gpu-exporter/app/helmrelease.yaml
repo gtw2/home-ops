@@ -24,7 +24,7 @@ spec:
     fullnameOverride: nvidia-gpu-exporter
     image:
       repository: ghcr.io/utkuozdemir/nvidia_gpu_exporter
-      tag: 2.0.0@sha256:bd7ca0426cbfd4a5e5b33625b873541c5da58c52569f9e141db8e76c7d3e9256
+      tag: 2.1.0@sha256:3d5e7a9fbd43165f86a317845debeb686fdd3a0fa3950d37bc0a75e352269d6f
     # GPU access through DRA (./resourceclaimtemplate.yaml), the only path a
     # GPU takes to a pod here. The chart's README says to leave the runtime
     # class empty under DRA. This cluster sets it anyway: on Talos the
