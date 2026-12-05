@@ -114,7 +114,7 @@ spec:
   tensorOverrides:
     - per_layer_token_embd=CPU
   # llmkube maps memory to both request and limit. The n-gram table read into
-  # RAM (--load-mode none below), --cache-ram, and ~2GiB of host buffers.
+  # RAM (--lazy-mode off below), --cache-ram, and ~2GiB of host buffers.
   resources:
     cpu: "1"
     memory: 20Gi
@@ -152,11 +152,19 @@ spec:
     - "8"
     - --threads-batch
     - "16"
-    # Read the files into memory rather than mapping them, so the n-gram
-    # table is resident and inside the memory limit, not page cache the
-    # kernel can drop and re-read from disk mid-request.
+    # Read the files into memory rather than mapping them.
     - --load-mode
     - none
+    # Keep the n-gram table resident. The default, auto, reads any tensor
+    # over 4GiB from disk on demand through its own mmap, whatever
+    # --load-mode says: with it, 46MB of the 10.72GiB table was resident
+    # after a resume (smaps, 2026-12-05), and each first lookup went to NVMe
+    # as page cache the kernel can drop. Read in whole, it is anonymous memory
+    # inside the limit below, and the tower has no swap, so it cannot be
+    # paged out. mlock would also need IPC_LOCK (the container drops every
+    # capability; RLIMIT_MEMLOCK is 8MiB) and only matters with swap.
+    - --lazy-mode
+    - "off"
   probeOverrides:
     # Covers the first download, ~30GiB from Hugging Face. A resume reads
     # from the local cache.
