@@ -15,12 +15,13 @@ name: Claude Renovate Triage
 # Billed to the Claude subscription (CLAUDE_CODE_OAUTH_TOKEN, from
 # `claude setup-token`), so Claude runs only when the first job finds work.
 #
-# Three jobs, so that Claude never holds a token that can write. main has no
-# branch protection: a token that can push could push there, and Flux would
-# roll it out within minutes. Claude reads release notes and PR text that
-# anyone can write. It gets a read-only GITHUB_TOKEN and no file-editing tools,
-# its answer leaves its job as data (structured output, then an artifact), and
-# the last job, whose token can only comment, posts it to the threads the first
+# Three jobs, so that Claude never holds a token that can write. Claude reads
+# release notes and PR text that anyone can write. The Main Protection ruleset
+# keeps a GITHUB_TOKEN from pushing to main, but one that can write contents
+# could still push to any pull request's branch, where a merge would roll it
+# out. Claude gets a read-only GITHUB_TOKEN and no file-editing tools, its
+# answer leaves its job as data (structured output, then an artifact), and the
+# last job, whose token can only comment, posts it to the threads the first
 # job found and nowhere else.
 
 on:
