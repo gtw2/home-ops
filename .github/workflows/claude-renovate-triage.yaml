@@ -513,7 +513,9 @@ jobs:
               continue
             fi
             # The threads still open with nobody's answer, each with the
-            # severity on kritika's badge (<img alt="P1" ...>), "" if none.
+            # severity on kritika's badge: <img alt="P1" ...>, or **[P1]**
+            # when its dashboard has no public URL (Severity.Badge in
+            # internal/review/render.go). "" if neither, which counts as severe.
             open=$(jq -n --arg query "$threads_query" --argjson ids "$found" \
                 '{query: $query, variables: {ids: $ids}}' \
               | gh api graphql --input - \
@@ -521,7 +523,9 @@ jobs:
                          | select((.isResolved or .isOutdated) | not)
                          | select(.comments.nodes | all(.author.login == "dc-clanker"))
                          | { key: .id,
-                             value: (((.finding.nodes[0].body // "") | capture("<img alt=\"P(?<p>[0-9])\"").p) // "") } ]
+                             value: (((.finding.nodes[0].body // "")
+                                     | capture("<img alt=\"P(?<img>[0-9])\"|\\*\\*\\[P(?<text>[0-9])\\]\\*\\*")
+                                     | (.img // "") + (.text // "")) // "") } ]
                        | from_entries')
             replies=$(jq -c --argjson open "$open" '
                 .replies | unique_by(.thread)[]
