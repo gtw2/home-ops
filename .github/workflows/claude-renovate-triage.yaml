@@ -23,6 +23,16 @@ name: Claude Renovate Triage
 # answer leaves its job as data (structured output, then an artifact), and the
 # last job, whose token can only comment, posts it to the threads the first
 # job found and nowhere else.
+#
+# Bounded, so that no pull request can use up the subscription's limits.
+# Nothing here pushes, so nothing here starts a kritika review, and a thread
+# gets one reply at most. Claude runs once for each head at most: the first
+# job marks the head with a "Claude Triage" status before Claude starts, so a
+# run that fails waits for the next push rather than running again every two
+# hours. Each run stops at 100 turns or $5 of usage, and the first job starts
+# at most 8 in any 24 hours, 3 of them for one pull request. A dispatch for
+# one pull request is a deliberate retry and skips these checks.
+# `gh workflow disable claude-renovate-triage.yaml` stops the whole thing.
 
 on:
   schedule:
@@ -47,9 +57,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      # The runs and jobs of this workflow, for the limits below.
+      actions: read
       contents: read
       pull-requests: read
-      statuses: read
+      # The "Claude Triage" mark on each head it hands to Claude.
+      statuses: write
     outputs:
       prs: ${{ steps.find.outputs.prs }}
     steps:
@@ -62,11 +75,24 @@ jobs:
       # anyone has answered, a person or this workflow, it is left alone, so
       # each thread gets one reply at most and kritika's answer to it goes to a
       # person. At most three pull requests a run, most recently updated first.
+      #
+      # A head that already carries a "Claude Triage" status is skipped: this
+      # job sets it before Claude starts and the last job sets the outcome, so
+      # a failed run is tried again only on a new head. The 24-hour limits
+      # count this workflow's Triage jobs that ran, failed ones included. In
+      # the 30 days to 2026-12-05, kritika opened new threads on Renovate pull
+      # requests at most 10 heads in any 24 hours, and on 3 heads of one pull
+      # request at most over the whole month. So a normal pull request never
+      # meets its limit; on a day as busy as the busiest, the last two wait
+      # until the oldest run is 24 hours old.
       - name: Find unanswered findings
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
           ONLY_PR: ${{ inputs.pr }}
+          DAY_LIMIT: "8"
+          PR_LIMIT: "3"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           if [[ -n $ONLY_PR && ! $ONLY_PR =~ ^[0-9]+$ ]]; then
@@ -83,7 +109,14 @@ jobs:
                     number isDraft isCrossRepository headRefName headRefOid body
                     author { login }
                     commits(last: 1) {
-                      nodes { commit { status { context(name: "Kritika / Review") { state } } } }
+                      nodes {
+                        commit {
+                          status {
+                            kritika: context(name: "Kritika / Review") { state }
+                            triage: context(name: "Claude Triage") { state }
+                          }
+                        }
+                      }
                     }
                     reviewThreads(first: 100) {
                       nodes {
@@ -104,7 +137,8 @@ jobs:
                   | select(.author.login == "banjo-bot" and (.headRefName | startswith("renovate/")))
                   | select((.body // "") | contains("**Automerge**: Enabled.") | not)
                   | { number, sha: .headRefOid,
-                      status: .commits.nodes[0].commit.status.context.state,
+                      status: .commits.nodes[0].commit.status.kritika.state,
+                      triaged: .commits.nodes[0].commit.status.triage.state,
                       threads: [ .reviewThreads.nodes[]
                                  | select((.isResolved or .isOutdated) | not)
                                  | select(.comments.nodes | length > 0 and all(.author.login == "dc-clanker"))
@@ -119,10 +153,54 @@ jobs:
                  | "::warning::#\(.number) has unanswered kritika findings but no \"Kritika / Review\" status on its head. If every run says this, kritika renamed its status and this filter needs the new name."' <<<"$candidates"
           jq -r '.[] | select(.status | IN("PENDING", "EXPECTED"))
                  | "#\(.number): kritika is still reviewing its head; left for the next run."' <<<"$candidates"
-          prs=$(jq -c '[ .[] | select(.status | IN("SUCCESS", "FAILURE", "ERROR")) | { number, sha, threads } ] | .[:3]' <<<"$candidates")
+          ready=$(jq -c '[ .[] | select(.status | IN("SUCCESS", "FAILURE", "ERROR")) ]' <<<"$candidates")
+          if [[ -n $ONLY_PR ]]; then
+            echo "Dispatched for #$ONLY_PR: the once-a-head and 24-hour limits do not apply."
+            prs=$(jq -c '[ .[] | { number, sha, threads } ]' <<<"$ready")
+          else
+            # One pull request number for each Triage job that ran in the
+            # last 24 hours, from this workflow's other runs.
+            workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" -q .workflow_id)
+            since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+            recent=$(gh api --paginate \
+                  "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?created=>=$since&per_page=100" \
+                  -q ".workflow_runs[] | select(.id != $GITHUB_RUN_ID) | .id" \
+                | while read -r run; do
+                    gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                      -q '.jobs[] | select(.name | test("^Triage #[0-9]+$")) | select(.conclusion != "skipped") | .name[8:]'
+                  done \
+                | jq -sc 'map(tonumber)')
+            jq -r '.[] | select(.triaged != null)
+                   | "#\(.number): Claude has triaged this head already; left for the next push."' <<<"$ready"
+            jq -r --argjson recent "$recent" --argjson limit "$PR_LIMIT" '
+                .[] | select(.triaged == null) | .number as $n
+                | select([$recent[] | select(. == $n)] | length >= $limit)
+                | "::warning::#\(.number): Claude has run on it \($limit) times in 24 hours, the most for one pull request; left until the oldest of those is 24 hours old."' <<<"$ready"
+            eligible=$(jq -c --argjson recent "$recent" --argjson limit "$PR_LIMIT" '
+                [ .[] | select(.triaged == null) | .number as $n
+                      | select([$recent[] | select(. == $n)] | length < $limit)
+                      | { number, sha, threads } ]' <<<"$ready")
+            used=$(jq length <<<"$recent")
+            room=$(( DAY_LIMIT > used ? DAY_LIMIT - used : 0 ))
+            prs=$(jq -c --argjson room "$room" '.[:([3, $room] | min)]' <<<"$eligible")
+            waiting=$(( $(jq length <<<"$eligible") - $(jq length <<<"$prs") ))
+            echo "Claude has run $used times in the last 24 hours (limit $DAY_LIMIT)."
+            if (( waiting > 0 && room <= 3 )); then
+              echo "::warning::$waiting pull request(s) wait for the 24-hour limit."
+            elif (( waiting > 0 )); then
+              echo "$waiting pull request(s) left for the next run."
+            fi
+          fi
+          # Marked before Claude starts, so that a run that fails or stops at
+          # a limit is not repeated on the same head. Publish sets the outcome.
+          for sha in $(jq -r '.[].sha' <<<"$prs"); do
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" -f context="Claude Triage" \
+              -f state=pending -f description="Claude is triaging kritika's findings on this head" \
+              -f target_url="$RUN_URL" > /dev/null
+          done
           echo "prs=$prs" >> "$GITHUB_OUTPUT"
           jq -r '.[] | "#\(.number): \(.threads | length) finding(s) to answer"' <<<"$prs"
-          [[ $prs != "[]" ]] || echo "Nothing to answer."
+          [[ $prs != "[]" ]] || echo "Nothing for Claude this run."
 
   triage:
     name: Triage #${{ matrix.pr.number }}
@@ -286,9 +364,19 @@ jobs:
           # covers commands only, not Claude's own file tools, which run in
           # its process: Read on /proc is denied so that they cannot read its
           # environment (deny rules win over the Read allowed in the list).
+          #
+          # --max-turns and --max-budget-usd end a run that goes long; it then
+          # has no verdicts, and its head is not tried again. The budget is the
+          # cost Claude Code computes at API prices, not a charge on the
+          # subscription, but it is the nearest measure it has of the limits
+          # used. Claude Renovate Review's 54 successful runs (Sonnet 5, a
+          # whole review each) took at most 85 turns and $1.47, 23 turns and
+          # $0.31 at the median.
           claude_args: |
             --model claude-opus-5-5
             --permission-mode dontAsk
+            --max-turns 100
+            --max-budget-usd 5
             --allowedTools "Read,Glob,Grep,WebFetch,WebSearch,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh release list:*),Bash(gh release view:*),Bash(gh api:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*)"
             --disallowedTools "Read(//proc/**)"
             --json-schema '{"type":"object","properties":{"replies":{"type":"array","items":{"type":"object","properties":{"thread":{"type":"string"},"verdict":{"type":"string","enum":["confirmed","wrong","outdated","needs-human"]},"body":{"type":"string"}},"required":["thread","verdict","body"],"additionalProperties":false}}},"required":["replies"],"additionalProperties":false}'
@@ -320,6 +408,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       pull-requests: write
+      # The outcome on each head's "Claude Triage" status.
+      statuses: write
     steps:
       - name: Download the replies
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -331,7 +421,8 @@ jobs:
       # posted only to a thread the first job found for that pull request
       # that is still unresolved with nobody's answer in it, and only while
       # the head is the one Claude read. An @dc-clanker in a reply would be a
-      # command to kritika, so the @ is dropped.
+      # command to kritika, so the @ is dropped. Each head's "Claude Triage"
+      # status then says what came of it.
       - name: Post the replies
         env:
           GH_TOKEN: ${{ github.token }}
@@ -358,6 +449,10 @@ jobs:
               }
             }'
           footer="<sub>Claude Code triage, without access to the cluster. [Workflow run]($RUN_URL)</sub>"
+          mark() {
+            gh api "repos/$GH_REPO/statuses/$1" -f context="Claude Triage" -f state="$2" \
+              -f description="$3" -f target_url="$RUN_URL" > /dev/null
+          }
           {
             echo "| Pull request | Verdict | Reply |"
             echo "| --- | --- | --- |"
@@ -368,10 +463,12 @@ jobs:
             file="triage/triage-$pr/replies.json"
             if [[ ! -s $file ]]; then
               echo "| #$pr | | none: see its triage job |" >> "$GITHUB_STEP_SUMMARY"
+              mark "$sha" error "No verdicts: the Triage job failed or stopped at a limit"
               continue
             fi
             if [[ $(gh pr view "$pr" --json headRefOid -q .headRefOid) != "$sha" ]]; then
               echo "| #$pr | | not posted: the head moved during triage |" >> "$GITHUB_STEP_SUMMARY"
+              mark "$sha" error "Not posted: the head moved during triage"
               continue
             fi
             open=$(jq -n --arg query "$threads_query" --argjson ids "$found" \
@@ -381,19 +478,33 @@ jobs:
                          | select((.isResolved or .isOutdated) | not)
                          | select(.comments.nodes | all(.author.login == "dc-clanker"))
                          | .id ]')
-            jq -c --argjson open "$open" '
+            replies=$(jq -c --argjson open "$open" '
                 .replies | unique_by(.thread)[]
                 | select(.thread as $t | $open | index($t))
                 | select(.verdict | IN("confirmed", "wrong", "outdated", "needs-human"))
-                | select((.body | length) > 0 and (.body | length) <= 20000)' "$file" \
-            | while read -r reply; do
-                thread=$(jq -r .thread <<<"$reply")
-                verdict=$(jq -r .verdict <<<"$reply")
-                body=$(jq -r --arg footer "$footer" \
-                  '(.body | gsub("@dc-clanker"; "dc-clanker"; "i")) + "\n\n" + $footer' <<<"$reply")
-                url=$(jq -n --arg query "$reply_mutation" --arg thread "$thread" --arg body "$body" \
+                | select((.body | length) > 0 and (.body | length) <= 20000)' "$file")
+            posted=0
+            while read -r reply; do
+              [[ -n $reply ]] || continue
+              thread=$(jq -r .thread <<<"$reply")
+              verdict=$(jq -r .verdict <<<"$reply")
+              body=$(jq -r --arg footer "$footer" \
+                '(.body | gsub("@dc-clanker"; "dc-clanker"; "i")) + "\n\n" + $footer' <<<"$reply")
+              if url=$(jq -n --arg query "$reply_mutation" --arg thread "$thread" --arg body "$body" \
                     '{query: $query, variables: {thread: $thread, body: $body}}' \
-                  | gh api graphql --input - -q .data.addPullRequestReviewThreadReply.comment.url)
-                echo "| #$pr | $verdict | $url |" >> "$GITHUB_STEP_SUMMARY"
-              done
+                  | gh api graphql --input - -q .data.addPullRequestReviewThreadReply.comment.url); then
+                posted=$(( posted + 1 ))
+              else
+                url="failed to post"
+              fi
+              echo "| #$pr | $verdict | $url |" >> "$GITHUB_STEP_SUMMARY"
+            done <<<"$replies"
+            total=$(jq length <<<"$open")
+            if (( total == 0 )); then
+              mark "$sha" success "Nothing left to answer"
+            elif (( posted == total )); then
+              mark "$sha" success "Replied to $posted finding(s)"
+            else
+              mark "$sha" failure "Replied to $posted of $total findings: see the run"
+            fi
           done
