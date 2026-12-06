@@ -21,8 +21,11 @@ name: Claude Renovate Triage
 # could still push to any pull request's branch, where a merge would roll it
 # out. Claude gets a read-only GITHUB_TOKEN and no file-editing tools, its
 # answer leaves its job as data (structured output, then an artifact), and the
-# last job, whose token can only comment, posts it to the threads the first
-# job found and nowhere else.
+# last job, which runs no model, posts it to the threads the first job found
+# and nowhere else. A reply that dismisses a minor finding is posted as gtw2,
+# with a token limited to this repository's pull requests, because kritika
+# ignores replies from bots; everything else as github-actions[bot] (see that
+# job).
 #
 # Bounded, so that no pull request can use up the subscription's limits.
 # Nothing here pushes, so nothing here starts a kritika review, and a thread
@@ -435,6 +438,31 @@ jobs:
       - name: Post the replies
         env:
           GH_TOKEN: ${{ github.token }}
+          # kritika weighs no reply from a bot. It drops a Bot account's
+          # comment before its follow-up (internal/ingest/service.go) and
+          # skips it when the next review reads the thread
+          # (internal/worker/answers.go), so a reply counts only from a User
+          # with write access. REPLY_TOKEN is gtw2's fine-grained token: this
+          # repository only, Pull requests read and write, nothing else. It
+          # stays out of the triage job.
+          #
+          # Only a dismissal needs it: a reply that shows a finding wrong ends
+          # it, while confirming one or asking a person ends nothing. So the
+          # token posts only "wrong" and "outdated" on findings kritika rated
+          # P2 or lower, and each of those dismisses the finding as if gtw2
+          # had answered, with nobody reading it first. Claude reads text
+          # anyone can write, so a prompt-injected verdict could do the same.
+          # P0 and P1 findings (33 of the 146 threads on Renovate pull
+          # requests in the 30 days to 2026-12-06), any without a severity
+          # badge, and "confirmed" and "needs-human" go out as
+          # github-actions[bot] for gtw2 to answer, and the head's status
+          # counts them. The severity is read from kritika's comment, not
+          # from Claude.
+          #
+          # Unset, every reply goes out as github-actions[bot], with a
+          # warning. Expired, the replies it would post fail, and the head
+          # says "Replied to N of M".
+          REPLY_TOKEN: ${{ secrets.CLAUDE_TRIAGE_REPLY_TOKEN }}
           GH_REPO: ${{ github.repository }}
           PRS: ${{ needs.find.outputs.prs }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -447,6 +475,7 @@ jobs:
                 ... on PullRequestReviewThread {
                   id isResolved isOutdated
                   comments(first: 20) { nodes { author { login } } }
+                  finding: comments(first: 1) { nodes { body } }
                 }
               }
             }'
@@ -457,60 +486,81 @@ jobs:
                 comment { url }
               }
             }'
-          footer="<sub>Claude Code triage, without access to the cluster. [Workflow run]($RUN_URL)</sub>"
+          footer="<sub>Written by the Claude Code triage workflow, without access to the cluster. [Workflow run]($RUN_URL)</sub>"
+          if [[ -z $REPLY_TOKEN ]]; then
+            echo "::warning::CLAUDE_TRIAGE_REPLY_TOKEN is not set, so every reply goes out as github-actions[bot], and kritika ignores them."
+          fi
           mark() {
             gh api "repos/$GH_REPO/statuses/$1" -f context="Claude Triage" -f state="$2" \
               -f description="$3" -f target_url="$RUN_URL" > /dev/null
           }
           {
-            echo "| Pull request | Verdict | Reply |"
-            echo "| --- | --- | --- |"
+            echo "| Pull request | Severity | Verdict | Posted as | Reply |"
+            echo "| --- | --- | --- | --- | --- |"
           } >> "$GITHUB_STEP_SUMMARY"
           for pr in $(jq -r '.[].number' <<<"$PRS"); do
             sha=$(jq -r --argjson n "$pr" '.[] | select(.number == $n) | .sha' <<<"$PRS")
             found=$(jq -c --argjson n "$pr" '.[] | select(.number == $n) | .threads' <<<"$PRS")
             file="triage/replies-$pr.json"
             if [[ ! -s $file ]]; then
-              echo "| #$pr | | none: see its triage job |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| #$pr | | | | none: see its triage job |" >> "$GITHUB_STEP_SUMMARY"
               mark "$sha" error "No verdicts: the Triage job failed or stopped at a limit"
               continue
             fi
             if [[ $(gh pr view "$pr" --json headRefOid -q .headRefOid) != "$sha" ]]; then
-              echo "| #$pr | | not posted: the head moved during triage |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| #$pr | | | | not posted: the head moved during triage |" >> "$GITHUB_STEP_SUMMARY"
               mark "$sha" error "Not posted: the head moved during triage"
               continue
             fi
+            # The threads still open with nobody's answer, each with the
+            # severity on kritika's badge: <img alt="P1" ...>, or **[P1]**
+            # when its dashboard has no public URL (Severity.Badge in
+            # internal/review/render.go). "" if neither, which counts as severe.
             open=$(jq -n --arg query "$threads_query" --argjson ids "$found" \
                 '{query: $query, variables: {ids: $ids}}' \
               | gh api graphql --input - \
               | jq -c '[ .data.nodes[]
                          | select((.isResolved or .isOutdated) | not)
                          | select(.comments.nodes | all(.author.login == "dc-clanker"))
-                         | .id ]')
+                         | { key: .id,
+                             value: (((.finding.nodes[0].body // "")
+                                     | capture("<img alt=\"P(?<img>[0-9])\"|\\*\\*\\[P(?<text>[0-9])\\]\\*\\*")
+                                     | (.img // "") + (.text // "")) // "") } ]
+                       | from_entries')
             replies=$(jq -c --argjson open "$open" '
                 .replies | unique_by(.thread)[]
-                | select(.thread as $t | $open | index($t))
+                | select(.thread as $t | $open | has($t))
                 | select(.verdict | IN("confirmed", "wrong", "outdated", "needs-human"))
                 | select((.body | length) > 0 and (.body | length) <= 20000)' "$file")
             posted=0
+            yours=0
             while read -r reply; do
               [[ -n $reply ]] || continue
               thread=$(jq -r .thread <<<"$reply")
               verdict=$(jq -r .verdict <<<"$reply")
+              severity=$(jq -r --arg t "$thread" '.[$t]' <<<"$open")
               body=$(jq -r --arg footer "$footer" \
                 '(.body | gsub("@dc-clanker"; "dc-clanker"; "i")) + "\n\n" + $footer' <<<"$reply")
+              if [[ -n $REPLY_TOKEN && $verdict =~ ^(wrong|outdated)$ && $severity =~ ^[2-9]$ ]]; then
+                token=$REPLY_TOKEN as="reply token"
+              else
+                token=$GH_TOKEN as="github-actions[bot]"
+              fi
               if url=$(jq -n --arg query "$reply_mutation" --arg thread "$thread" --arg body "$body" \
                     '{query: $query, variables: {thread: $thread, body: $body}}' \
-                  | gh api graphql --input - -q .data.addPullRequestReviewThreadReply.comment.url); then
+                  | GH_TOKEN=$token gh api graphql --input - -q .data.addPullRequestReviewThreadReply.comment.url); then
                 posted=$(( posted + 1 ))
+                [[ $as == "reply token" ]] || yours=$(( yours + 1 ))
               else
                 url="failed to post"
               fi
-              echo "| #$pr | $verdict | $url |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| #$pr | ${severity:+P$severity} | $verdict | $as | $url |" >> "$GITHUB_STEP_SUMMARY"
             done <<<"$replies"
             total=$(jq length <<<"$open")
             if (( total == 0 )); then
               mark "$sha" success "Nothing left to answer"
+            elif (( posted == total && yours > 0 )); then
+              mark "$sha" success "Replied to $posted finding(s); $yours need your answer"
             elif (( posted == total )); then
               mark "$sha" success "Replied to $posted finding(s)"
             else
