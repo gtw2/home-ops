@@ -26,6 +26,12 @@ jobs:
       # labeler README, "Recommended Permissions"); creating one would need
       # issues write, but every label in .github/labeler.yaml is kept in
       # .github/labels.yaml by label-sync.
+      #
+      # So a new label goes into .github/labels.yaml in the same pull request
+      # as its rule here. label-sync creates it when that reaches main; until
+      # then the Labeler check fails on that one pull request. A wider token
+      # would not help: label-sync deletes every label missing from
+      # labels.yaml each night (delete-other-labels).
       - name: Generate Token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
