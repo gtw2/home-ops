@@ -78,9 +78,9 @@ spec:
     - key: nvidia.com/gpu
       operator: Exists
       effect: NoSchedule
-  # VRAM in MiB, measured with nvidia-smi on 2026-12-05. The first three rows
-  # are llama.cpp's own projection (`llama fit-params --fit-print on`, run in
-  # the pod); the fourth is what that projection leaves out.
+  # VRAM in MiB, measured with nvidia-smi on 2026-12-05 on b12973. The first
+  # three rows are llama.cpp's own projection (`llama fit-params --fit-print
+  # on`, run in the pod); the fourth is what that projection leaves out.
   #
   #                                131072   262144
   #   weights                       18655    18655
