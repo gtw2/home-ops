@@ -159,7 +159,8 @@ jobs:
             prs=$(jq -c '[ .[] | { number, sha, threads } ]' <<<"$ready")
           else
             # One pull request number for each Triage job that ran in the
-            # last 24 hours, from this workflow's other runs.
+            # last 24 hours, from this workflow's other runs. Jobs before
+            # the name below was quoted are "Triage (<number>, ...".
             workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" -q .workflow_id)
             since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
             recent=$(gh api --paginate \
@@ -167,7 +168,7 @@ jobs:
                   -q ".workflow_runs[] | select(.id != $GITHUB_RUN_ID) | .id" \
                 | while read -r run; do
                     gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
-                      -q '.jobs[] | select(.name | test("^Triage #[0-9]+$")) | select(.conclusion != "skipped") | .name[8:]'
+                      -q '.jobs[] | select(.conclusion != "skipped") | .name | capture("^Triage [#(](?<n>[0-9]+)").n'
                   done \
                 | jq -sc 'map(tonumber)')
             jq -r '.[] | select(.triaged != null)
@@ -203,7 +204,9 @@ jobs:
           [[ $prs != "[]" ]] || echo "Nothing for Claude this run."
 
   triage:
-    name: Triage #${{ matrix.pr.number }}
+    # Quoted: unquoted, " #" starts a YAML comment, and the job is named
+    # "Triage (<number>, <sha>, <threads>)" from the matrix instead.
+    name: "Triage #${{ matrix.pr.number }}"
     needs: find
     if: ${{ needs.find.outputs.prs != '[]' }}
     runs-on: ubuntu-latest
@@ -385,18 +388,19 @@ jobs:
         if: ${{ steps.claude.outputs.structured_output != '' }}
         env:
           OUTPUT: ${{ steps.claude.outputs.structured_output }}
+          PR: ${{ matrix.pr.number }}
         run: |
           set -euo pipefail
           mkdir -p _triage/out
-          jq . <<<"$OUTPUT" > _triage/out/replies.json
-          jq -r '.replies[] | "\(.verdict): \(.thread)"' _triage/out/replies.json
+          jq . <<<"$OUTPUT" > "_triage/out/replies-$PR.json"
+          jq -r '.replies[] | "\(.verdict): \(.thread)"' "_triage/out/replies-$PR.json"
 
       - name: Upload the replies
         if: ${{ steps.claude.outputs.structured_output != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: triage-${{ matrix.pr.number }}
-          path: _triage/out/replies.json
+          path: _triage/out/replies-${{ matrix.pr.number }}.json
           retention-days: 7
           if-no-files-found: error
 
@@ -416,6 +420,11 @@ jobs:
         with:
           pattern: triage-*
           path: triage
+          # download-artifact puts a lone match straight into path and each of
+          # several into its own directory, so a run with one pull request
+          # found nothing where publish looked. Merged, every file is
+          # triage/replies-<number>.json either way.
+          merge-multiple: true
 
       # The artifact is Claude's output and is checked as such. A reply is
       # posted only to a thread the first job found for that pull request
@@ -460,7 +469,7 @@ jobs:
           for pr in $(jq -r '.[].number' <<<"$PRS"); do
             sha=$(jq -r --argjson n "$pr" '.[] | select(.number == $n) | .sha' <<<"$PRS")
             found=$(jq -c --argjson n "$pr" '.[] | select(.number == $n) | .threads' <<<"$PRS")
-            file="triage/triage-$pr/replies.json"
+            file="triage/replies-$pr.json"
             if [[ ! -s $file ]]; then
               echo "| #$pr | | none: see its triage job |" >> "$GITHUB_STEP_SUMMARY"
               mark "$sha" error "No verdicts: the Triage job failed or stopped at a limit"
