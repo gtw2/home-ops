@@ -95,7 +95,7 @@ jobs:
                 }
               }
             }'
-          prs=$(gh api graphql -f query="$query" \
+          candidates=$(gh api graphql -f query="$query" \
               -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" \
             | jq -c --arg only "$ONLY_PR" '
                 [ .data.repository.pullRequests.nodes[]
@@ -103,14 +103,23 @@ jobs:
                   | select((.isDraft or .isCrossRepository) | not)
                   | select(.author.login == "banjo-bot" and (.headRefName | startswith("renovate/")))
                   | select((.body // "") | contains("**Automerge**: Enabled.") | not)
-                  | select((.commits.nodes[0].commit.status.context.state // "") | IN("SUCCESS", "FAILURE", "ERROR"))
                   | { number, sha: .headRefOid,
+                      status: .commits.nodes[0].commit.status.context.state,
                       threads: [ .reviewThreads.nodes[]
                                  | select((.isResolved or .isOutdated) | not)
                                  | select(.comments.nodes | length > 0 and all(.author.login == "dc-clanker"))
                                  | .id ] }
-                  | select(.threads | length > 0) ]
-                | .[:3]')
+                  | select(.threads | length > 0) ]')
+          # "Kritika / Review" is the name kritika's docs give its status
+          # (reviews.md, "Commit status"). Findings on a head with no status
+          # under that name most likely mean it was renamed, which would skip
+          # every pull request without an error, so say so. A status still
+          # pending is a review in progress; the next run takes it.
+          jq -r '.[] | select(.status == null)
+                 | "::warning::#\(.number) has unanswered kritika findings but no \"Kritika / Review\" status on its head. If every run says this, kritika renamed its status and this filter needs the new name."' <<<"$candidates"
+          jq -r '.[] | select(.status | IN("PENDING", "EXPECTED"))
+                 | "#\(.number): kritika is still reviewing its head; left for the next run."' <<<"$candidates"
+          prs=$(jq -c '[ .[] | select(.status | IN("SUCCESS", "FAILURE", "ERROR")) | { number, sha, threads } ] | .[:3]' <<<"$candidates")
           echo "prs=$prs" >> "$GITHUB_OUTPUT"
           jq -r '.[] | "#\(.number): \(.threads | length) finding(s) to answer"' <<<"$prs"
           [[ $prs != "[]" ]] || echo "Nothing to answer."
@@ -188,6 +197,12 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
 
+      # Agent mode stops unless the run's actor is a User account or listed in
+      # allowed_bots, which stays unset. A dispatch is attributed to whoever
+      # runs it, and a scheduled run to whoever last changed its cron line:
+      # all 100 scheduled runs of Label Sync and Renovate from 2026-11-10 to
+      # 2026-12-05 were attributed to gtw2, including those after banjo-bot's
+      # commits to both files.
       - name: Run Claude
         id: claude
         uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
