@@ -21,8 +21,10 @@ name: Claude Renovate Triage
 # could still push to any pull request's branch, where a merge would roll it
 # out. Claude gets a read-only GITHUB_TOKEN and no file-editing tools, its
 # answer leaves its job as data (structured output, then an artifact), and the
-# last job, whose token can only comment, posts it to the threads the first
-# job found and nowhere else.
+# last job, which runs no model, posts it to the threads the first job found
+# and nowhere else. It posts as gtw2, with a token limited to this
+# repository's pull requests, because kritika ignores replies from bots (see
+# that job).
 #
 # Bounded, so that no pull request can use up the subscription's limits.
 # Nothing here pushes, so nothing here starts a kritika review, and a thread
@@ -435,6 +437,18 @@ jobs:
       - name: Post the replies
         env:
           GH_TOKEN: ${{ github.token }}
+          # kritika weighs no reply from a bot. It drops a Bot account's
+          # comment before its follow-up (internal/ingest/service.go) and
+          # skips it when the next review reads the thread
+          # (internal/worker/answers.go), so a reply counts only from a User
+          # with write access. This is gtw2's fine-grained token: this
+          # repository only, Pull requests read and write, nothing else.
+          # kritika then takes Claude's verdict as gtw2's, and a reply that
+          # shows a finding wrong dismisses it. The token stays out of the
+          # triage job, and the checks here decide what it posts. Unset, the
+          # replies go out as github-actions[bot] with a warning. Expired,
+          # every reply fails and the head says "Replied to 0 of N".
+          REPLY_TOKEN: ${{ secrets.CLAUDE_TRIAGE_REPLY_TOKEN }}
           GH_REPO: ${{ github.repository }}
           PRS: ${{ needs.find.outputs.prs }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -457,7 +471,11 @@ jobs:
                 comment { url }
               }
             }'
-          footer="<sub>Claude Code triage, without access to the cluster. [Workflow run]($RUN_URL)</sub>"
+          footer="<sub>Written by the Claude Code triage workflow, without access to the cluster. [Workflow run]($RUN_URL)</sub>"
+          if [[ -z $REPLY_TOKEN ]]; then
+            echo "::warning::CLAUDE_TRIAGE_REPLY_TOKEN is not set, so the replies go out as github-actions[bot], and kritika ignores them."
+            REPLY_TOKEN=$GH_TOKEN
+          fi
           mark() {
             gh api "repos/$GH_REPO/statuses/$1" -f context="Claude Triage" -f state="$2" \
               -f description="$3" -f target_url="$RUN_URL" > /dev/null
@@ -501,7 +519,7 @@ jobs:
                 '(.body | gsub("@dc-clanker"; "dc-clanker"; "i")) + "\n\n" + $footer' <<<"$reply")
               if url=$(jq -n --arg query "$reply_mutation" --arg thread "$thread" --arg body "$body" \
                     '{query: $query, variables: {thread: $thread, body: $body}}' \
-                  | gh api graphql --input - -q .data.addPullRequestReviewThreadReply.comment.url); then
+                  | GH_TOKEN=$REPLY_TOKEN gh api graphql --input - -q .data.addPullRequestReviewThreadReply.comment.url); then
                 posted=$(( posted + 1 ))
               else
                 url="failed to post"
