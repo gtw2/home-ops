@@ -31,15 +31,19 @@ name: Claude Renovate Triage
 # Nothing here pushes, so nothing here starts a kritika review, and a thread
 # gets one reply at most. Claude runs once for each head at most: the first
 # job marks the head with a "Claude Triage" status before Claude starts, so a
-# run that fails waits for the next push rather than running again every two
-# hours. Each run stops at 100 turns or $5 of usage, and the first job starts
-# at most 8 in any 24 hours, 3 of them for one pull request. A dispatch for
-# one pull request is a deliberate retry and skips these checks.
-# `gh workflow disable claude-renovate-triage.yaml` stops the whole thing.
+# run that fails waits for the next push rather than running again on every
+# later run. Each run stops at 100 turns or $5 of usage, and the first job
+# starts at most 8 in any 24 hours, 3 of them for one pull request. A person's
+# dispatch for one pull request is a deliberate retry and skips these checks.
+# `gh workflow disable claude-renovate-triage.yaml` stops the whole thing;
+# disabling only Claude Renovate Triage Relay leaves the schedule.
 
 on:
+  # Claude Renovate Triage Relay dispatches a run, with no pull request
+  # number, each time kritika finishes reviewing a Renovate branch.
   schedule:
-    # Every two hours, off the hour.
+    # The backstop, every two hours, off the hour. GitHub drops most of
+    # these slots here.
     - cron: "17 */2 * * *"
   workflow_dispatch:
     inputs:
@@ -93,6 +97,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ONLY_PR: ${{ inputs.pr }}
+          ACTOR: ${{ github.actor }}
           DAY_LIMIT: "8"
           PR_LIMIT: "3"
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -100,6 +105,13 @@ jobs:
           set -euo pipefail
           if [[ -n $ONLY_PR && ! $ONLY_PR =~ ^[0-9]+$ ]]; then
             echo "::error::pr must be a pull request number"
+            exit 1
+          fi
+          # The triage job lets github-actions[bot] start Claude, for the
+          # relay's dispatches. Those name no pull request, so the limits
+          # below hold for every run a bot starts.
+          if [[ -n $ONLY_PR && $ACTOR == *"[bot]" ]]; then
+            echo "::error::$ACTOR dispatched this run for #$ONLY_PR. A dispatch for one pull request skips the limits, so only a person may make one."
             exit 1
           fi
           # shellcheck disable=SC2016 # GraphQL variables, not shell ones
@@ -282,11 +294,16 @@ jobs:
           fi
 
       # Agent mode stops unless the run's actor is a User account or listed in
-      # allowed_bots, which stays unset. A dispatch is attributed to whoever
-      # runs it, and a scheduled run to whoever last changed its cron line:
-      # all 100 scheduled runs of Label Sync and Renovate from 2026-11-10 to
-      # 2026-12-05 were attributed to gtw2, including those after banjo-bot's
-      # commits to both files.
+      # allowed_bots. A dispatch is attributed to whoever runs it, and a
+      # scheduled run to whoever last changed its cron line: all 100 scheduled
+      # runs of Label Sync and Renovate from 2026-11-10 to 2026-12-05 were
+      # attributed to gtw2, including those after banjo-bot's commits to both
+      # files. Claude Renovate Triage Relay dispatches with this repository's
+      # GITHUB_TOKEN, as github-actions[bot], hence allowed_bots. No other
+      # workflow here holds actions: write, and the first job refuses a bot's
+      # dispatch for one pull request. In the action, allowed_bots also turns
+      # off its auto-mode default (claude_args sets dontAsk anyway) and has git
+      # read the token through a credential helper, which nothing here uses.
       - name: Run Claude
         id: claude
         uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1.0.294
@@ -294,6 +311,7 @@ jobs:
           # From `claude setup-token`; billed to the Claude subscription.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
+          allowed_bots: github-actions
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ matrix.pr.number }}
@@ -386,6 +404,35 @@ jobs:
             --allowedTools "Read,Glob,Grep,WebFetch,WebSearch,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh release list:*),Bash(gh release view:*),Bash(gh api:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*)"
             --disallowedTools "Read(//proc/**)"
             --json-schema '{"type":"object","properties":{"replies":{"type":"array","items":{"type":"object","properties":{"thread":{"type":"string"},"verdict":{"type":"string","enum":["confirmed","wrong","outdated","needs-human"]},"body":{"type":"string"}},"required":["thread","verdict","body"],"additionalProperties":false}}},"required":["replies"],"additionalProperties":false}'
+
+      # The action logs only how many calls dontAsk denied, and two of the
+      # first four runs had one. This names them, to show whether the list
+      # above lacks a tool Claude needs: the tool, the first two words of a
+      # Bash command and the host of a WebFetch, nothing more of what Claude
+      # passed, because this log is public.
+      - name: List denied calls
+        if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          denied=$(jq -r '
+              [ .[] | select(.type == "result") | .permission_denials[]?
+                | .tool_name + (
+                    if .tool_name == "Bash" then
+                      [ (.tool_input.command // "") | splits("\\s+") | select(length > 0) ][:2]
+                      | map(select(test("^[A-Za-z0-9._/:=-]{1,40}$")))
+                      | if length > 0 then " " + join(" ") else "" end
+                    elif .tool_name == "WebFetch" then
+                      ((.tool_input.url // "") | capture("^https?://(?<host>[A-Za-z0-9.-]{1,100})").host // null)
+                      | if . then " " + . else "" end
+                    else "" end) ]
+              | group_by(.)[] | "\(length) × \(.[0])"' "$EXECUTION_FILE")
+          if [[ -z $denied ]]; then
+            echo "No denied calls."
+          else
+            echo "::notice title=Denied calls::$(paste -sd ';' <<<"$denied" | sed 's/;/; /g')"
+          fi
 
       - name: Save the replies
         if: ${{ steps.claude.outputs.structured_output != '' }}
