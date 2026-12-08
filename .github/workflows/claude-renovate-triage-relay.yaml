@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Claude Renovate Triage Relay
+
+# Starts Claude Renovate Triage when kritika finishes reviewing a Renovate
+# branch, so that its findings get an answer within minutes. The triage's own
+# schedule stays as the backstop, but GitHub drops most of it: of its 13
+# slots from 2026-12-06 20:17Z to 2026-12-07 20:17Z, 3 ran, 17 to 75 minutes
+# late, and 12 hours passed between two of them.
+#
+# kritika reports a commit status, "Kritika / Review", and claude-code-action
+# refuses a status event ("Unsupported event type"). So this job runs no
+# model: it dispatches the triage workflow, whose first job finds the work and
+# keeps the once-a-head and 24-hour limits. Statuses set with a GITHUB_TOKEN
+# start no workflow, so the triage's "Claude Triage" statuses never come back
+# here.
+
+on:
+  status:
+
+permissions: {}
+
+jobs:
+  relay:
+    name: Start the triage
+    # kritika's final states only: a review still pending may yet resolve or
+    # replace its findings.
+    if: >-
+      github.event.context == 'Kritika / Review' &&
+      contains(fromJSON('["success", "failure", "error"]'), github.event.state)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # To dispatch the triage workflow.
+      actions: write
+    steps:
+      - name: Dispatch Claude Renovate Triage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # The branches that hold the commit, at most ten. Nothing but a
+          # Renovate branch has work for the triage.
+          if ! jq -e '[.branches[]?.name | select(startswith("renovate/"))] | length > 0' \
+              "$GITHUB_EVENT_PATH" > /dev/null; then
+            echo "Not on a Renovate branch: nothing to start."
+            exit 0
+          fi
+          # No pull request number: a dispatch for one skips the limits.
+          gh workflow run claude-renovate-triage.yaml
+          echo "Started Claude Renovate Triage."
