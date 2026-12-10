@@ -1,0 +1,284 @@
+---
+# Qwen4-35B-A3B on the tower's RTX 3090 on Strata (github.com/Niko1221/Strata)
+# instead of llama.cpp: the other 3090 option, ./qwen4-35b-a3b.yaml, serves
+# the same model, and only one of the two may be active (./kustomization.yaml).
+# Both are llm/llama-3090, so games/gpu-guard, its Role (./gpu-guard-rbac.yaml),
+# kritika and the LiteLLM name qwen4-35b-a3b do not change with the swap.
+#
+# What Strata adds on the same card: four slots of 393216 tokens each rather
+# than two sharing 262144 (its KV cache lives in pinned system RAM, not VRAM),
+# MTP drafting, and pictures. What it costs: ~64-96GiB of the tower's RAM
+# against 20GiB, and a young engine that releases every day or two.
+#
+# Adapted from joryirving/home-ops (kubernetes/apps/base/llm/litellm/
+# qwen4-35b-strata.yaml, be947921), which runs it on the same card class with
+# the same RAM: an RTX 3090 eGPU in a 128GB node. The flags are his, measured
+# there (#12873, #12890, #12938). What differs here is the card's sharing with
+# wolf and gpu-guard: see the comments at each.
+apiVersion: inference.llmkube.dev/v1alpha1
+kind: Model
+metadata:
+  name: llama-3090
+spec:
+  # The same pinned commit as ./qwen4-35b-a3b.yaml, so the same cache key
+  # (b945aaceec58a130): the IQ4_XS shards already on the tower are reused.
+  source: hf://unsloth/Qwen4-35B-A3B-GGUF@85a51187d937d87d799be9a10fa30732ee31432c
+  files:
+    # The weights. Strata writes a 40-block trunk view of shard 1 beside it
+    # at the first start (~24GiB, trunk40.gguf), so this folder must be
+    # writable by the pod: see podSecurityContext below.
+    - UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+    # The IQ4_NL n-gram (PLE) table. Unused with the Q8_0 table below, but
+    # --model-path takes the folder as the build, shards and all.
+    - UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf
+    # The Q8_0 n-gram table, 21.76GB: shard 2 of the Q6/Q8 quants. It led
+    # Jory's agentic suite over IQ4_NL (#12938), and is read from disk
+    # (ple-io=direct below), not held in VRAM.
+    - UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf
+    # The picture reader, 0.9GB. Linked into UD-IQ4_XS/ at start: see the
+    # command below.
+    - mmproj-BF16.gguf
+    # Not MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf, which Jory's Model still lists:
+    # Strata no longer reads Unsloth's sidecar. It builds its drafter at the
+    # first start from the mtp.* tensors of Qwen/Qwen4-35B-A3B, fetched by
+    # range requests into the data dir (strata_control/qwen4_family.py,
+    # GGUF_MTP_CHAIN).
+  fileSha256:
+    UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf: 513d029c8c267ee07c9d6742dd9958629bb73d4046604524ce3a6734b813120c
+    UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf: 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
+    UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf: 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e
+    mmproj-BF16.gguf: db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e
+  format: gguf
+  quantization: UD-IQ4_XS
+  # The InferenceService skips llmkube's model init (skipModelInit), so
+  # nothing downloads at pod start: a prefetch Job puts the files on the
+  # tower's cache first, and the pod mounts that claim itself.
+  modelCache:
+    claimName: llmkube-tower-cache
+  prefetch: true
+  prefetchNodeSelector:
+    kubernetes.io/hostname: tower
+  prefetchTolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  reclaimPolicy: Retain
+  refreshPolicy: IfNotPresent
+  hardware:
+    accelerator: cuda
+    gpu:
+      enabled: true
+      vendor: nvidia
+      # The same admin-access claim as the llama.cpp option: wolf's claim
+      # holds the card all the time (llmkube/app/resourceclaim.yaml). llmkube
+      # applies a Model's claims on every runtime, generic included, and sets
+      # no nvidia.com/gpu limit beside them (deployment_builder.go,
+      # buildContainerResources). Hence no resources.gpu below, unlike Jory's.
+      resourceClaims:
+        - name: gpu
+          resourceClaimTemplateName: tower-gpu
+---
+apiVersion: inference.llmkube.dev/v1alpha1
+kind: InferenceService
+metadata:
+  name: llama-3090
+  labels:
+    krr/ignore: "true"
+spec:
+  modelRef: llama-3090
+  # spec.suspend is gpu-guard's and must stay out of this file (see
+  # ./qwen4-35b-a3b.yaml).
+  #
+  # generic: llmkube runs the image with the command below and builds no
+  # arguments of its own.
+  runtime: generic
+  # cuda13: the image ships its own CUDA 13.0 runtime on plain ubuntu:24.04,
+  # with no forward-compat libraries, and needs driver 580+ (Strata's
+  # docs/DOCKER.md); the tower's 595.112.07 supports CUDA 13.2. So none of
+  # the error-803 trap of llama.cpp's cuda13 image (llm/README.md, "The
+  # 3090"). Renovate's docker versioning keeps the -cuda13 suffix.
+  image: ghcr.io/niko1221/strata:0.2.29-cuda13@sha256:a6a07436053436eda13ee8b6905b149ba6e466eb68a8a3180ee4f3238198cb8e
+  skipModelInit: true
+  runtimeClassName: nvidia
+  rolloutPolicy:
+    # As for llama.cpp (./qwen4-35b-a3b.yaml): a pod that is down must not
+    # block its own replacement.
+    waitForIdle: false
+  replicas: 1
+  # llmkube-batch, as for llama.cpp: nothing here may preempt a session pod.
+  priority: batch
+  nodeSelector:
+    node.kubernetes.io/gpu-vendor: nvidia
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  # The cache's files belong to llmkube's downloader, uid 101 group 102, with
+  # no group write (drwxr-sr-x), and the container drops every capability, so
+  # root could not write beside the shards; uid 101 can. The rest is
+  # llmkube's default, which a podSecurityContext here replaces whole.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 102
+    fsGroup: 102
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  env:
+    # uid 101 has no home in the image. Strata keeps its launch state under
+    # $XDG_STATE_HOME or ~/.local/state, and that state must not outlive the
+    # container: a launch recorded by a killed pod would meet the next one
+    # on the claim. The container's own /tmp goes with it.
+    - name: HOME
+      value: /tmp/strata-home
+    # Strata refuses a Host header it does not know (DNS-rebinding guard);
+    # an IP address passes, so the probes and the watchdog below need none.
+    - name: STRATA_ALLOWED_HOSTS
+      value: llama-3090.llm.svc.cluster.local,llama-3090.llm.svc,llama-3090.llm,llama-3090
+    # MTP drafts per slot under --parallel. It never reaches the engine as a
+    # launch flag, only from the container's environment (Jory, #12890).
+    - name: STRATA_BATCH_MTP
+      value: "1"
+  # The image's own entrypoint (tini, then entrypoint.sh) would stop cleanly,
+  # but it insists on an API key. This command replaces it, and with it the
+  # signal handling: a plain `sh -c` as PID 1 ignores SIGTERM, so the pod
+  # would sit out the kubelet's 30s grace before SIGKILL. gpu-guard holds
+  # each session pod until this pod is gone, and a Moonlight launch gives up
+  # at 25s (games-on-whales/gpu-guard/resources/gpu-guard.sh, GATE_TIMEOUT),
+  # so the first launch after every resume would fail. Hence the trap: a
+  # short graceful stop, then PID 1 exits, and the kernel kills the
+  # daemonized engine with it, which frees the VRAM. Both long waits run in
+  # the background with `wait`, so the trap fires at once, not after them.
+  command:
+    - /bin/sh
+    - -c
+    - |
+      D=/data/b945aaceec58a130
+      trap 'timeout 5 strata launch --stop >/dev/null 2>&1; exit 0' TERM INT
+      mkdir -p "$HOME" || exit 1
+      # Strata reads the picture reader only from beside the shards, and
+      # llmkube stages it at the repository root (defilantech/LLMKube#2654).
+      # A hard link: the same volume, so not a second 0.9GB. Missing until
+      # the prefetch is done; the pod restarts until then.
+      [ -e "$D/UD-IQ4_XS/mmproj-BF16.gguf" ] ||
+        ln "$D/mmproj-BF16.gguf" "$D/UD-IQ4_XS/mmproj-BF16.gguf" || exit 1
+      # --no-tui daemonizes the server and returns once it serves.
+      strata launch --family qwen4-35b-a3b --model ud-iq4_xs \
+        --model-path "$D/UD-IQ4_XS" --data-dir /data/strata \
+        --context 393216 --parallel 4 --kv int8 --vision cpu --drafting mtp \
+        --set ple-io=direct \
+        --set "ple-gguf=$D/UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf" \
+        --set conversation-cache-min-tokens=1024 \
+        --tune skip --access lan --port 8080 --yes --no-tui --no-api-key &
+      wait $! || exit 1
+      # Stay up while the server answers at all (an HTTP error is an answer);
+      # exit, and let the pod restart, once it does not.
+      PY=/opt/strata/terminal/python/bin/python3
+      while $PY -c 'import urllib.request, urllib.error
+      try:
+          urllib.request.urlopen("http://127.0.0.1:8080/v1/models", timeout=5)
+      except urllib.error.HTTPError:
+          pass
+      ' 2>/dev/null; do
+        sleep 15 &
+        wait $!
+      done
+      exit 1
+  # Requests, not limits, apart from memory. Jory's 384k-token run peaked at
+  # 85.4GiB under this 96GiB limit (#12890). The KV cache of four 393216-token
+  # slots is ~15.5GiB of that (int8, ~3.9GiB a slot, pinned RAM); the rest is
+  # the engine's host-side copies and buffers, not broken down there. The
+  # tower has 128GB and no swap, and while this pod runs nobody streams
+  # (gpu-guard), so the RAM is free. Strata's Docker docs say to set no
+  # memory limit at all, but its pinning counts a cgroup limit
+  # (TROUBLESHOOTING.md, #1250), and Jory's pod runs under this one.
+  resources:
+    cpu: "4"
+    memory: 64Gi
+    memoryLimit: 96Gi
+  extraVolumes:
+    - name: models
+      persistentVolumeClaim:
+        claimName: llmkube-tower-cache
+    # Strata's Docker docs run it with --shm-size 2g; the runtime's default
+    # /dev/shm is 64MiB. tmpfs is charged to the pod only as it is written.
+    - name: shm
+      emptyDir:
+        medium: Memory
+        sizeLimit: 2Gi
+  extraVolumeMounts:
+    # The cache claim, writable: the shards under b945aaceec58a130/, the
+    # trunk view and the link beside them, and Strata's data dir (/data/strata:
+    # the expert pack, the MTP drafter, the conversation cache).
+    - name: models
+      mountPath: /data
+    - name: shm
+      mountPath: /dev/shm
+  containerPort: 8080
+  endpoint:
+    port: 8080
+    type: ClusterIP
+  # /v1/models answers 200 once the server is up. The generic runtime's
+  # default is a TCP check, which a port could pass before the model loads.
+  probeOverrides:
+    # The first start writes the trunk view (~24GiB), fetches and packs the
+    # MTP drafter, then loads; a resume only loads.
+    startup:
+      httpGet:
+        path: /v1/models
+        port: 8080
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 360
+    liveness:
+      httpGet:
+        path: /v1/models
+        port: 8080
+      periodSeconds: 30
+      timeoutSeconds: 5
+      failureThreshold: 6
+    readiness:
+      httpGet:
+        path: /v1/models
+        port: 8080
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+---
+# What clients call this model: the same name, and the same object, as the
+# llama.cpp option, so the swap is an update rather than a new deployment.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: qwen4-35b-a3b-3090
+spec:
+  # No fallback and no retries, as for llama.cpp (./qwen4-35b-a3b.yaml,
+  # model_group_retry_policy in ./litellmproxy.yaml).
+  modelName: qwen4-35b-a3b
+  proxyRef: litellm
+  params:
+    # The name Strata serves this build under (Jory's LiteLLMModel).
+    model: openai/qwen4-35b-a3b-ud-iq4_xs
+    apiBase: http://llama-3090.llm.svc.cluster.local:8080/v1
+    # Strata serves without a key (--no-api-key); litellm still insists on a
+    # non-empty one.
+    apiKey: sk-llmkube-noauth
+    # The model card's thinking-mode sampling, which llama-server was given
+    # as flags. No reasoning_effort default, as for llama.cpp; the template's
+    # handling of it (xhigh broke kritika's tool calls there) is unverified
+    # on Strata.
+    additional:
+      temperature: 1.0
+      top_p: 0.95
+      top_k: 20
+  info:
+    mode: chat
+    # --context 393216 less maxOutputTokens, per request: each of the four
+    # slots has its own context. LiteLLM counts ~6% under Qwen4's tokenizer
+    # (./qwen4-35b-a3b.yaml), so a prompt at this limit leaves less room to
+    # answer, as there.
+    maxInputTokens: 360448
+    maxOutputTokens: 32768
+    supportsFunctionCalling: true
+    supportsVision: true
