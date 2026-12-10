@@ -43,7 +43,17 @@ resources:
   # The tower's RTX 3090, beside whichever model the Framework runs: its own
   # Service, llama-3090, and off the card while anyone streams
   # (games/games-on-whales/README.md, "Sharing the card with a model").
-  - ./qwen4-35b-a3b.yaml
+  #
+  # Exactly ONE of these two may be active: both are llm/llama-3090, serving
+  # Qwen4-35B-A3B UD-IQ4_XS as qwen4-35b-a3b, so clients, kritika and
+  # gpu-guard do not change with the swap. The same rule as above: move the
+  # comment, keep both files.
+  #
+  #   ./qwen4-35b-a3b.yaml         llama.cpp  2 slots sharing 262144  ~20GiB RAM
+  #   ./qwen4-35b-a3b-strata.yaml  Strata     4 slots of 393216, MTP,  ~64-96GiB RAM
+  #                                           pictures
+  # - ./qwen4-35b-a3b.yaml
+  - ./qwen4-35b-a3b-strata.yaml
   # games/gpu-guard's access to it. Keep this while the guard runs, even with
   # the model commented out (the file's header says why).
   - ./gpu-guard-rbac.yaml
