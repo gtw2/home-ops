@@ -5,10 +5,15 @@
 # Both are llm/llama-3090, so games/gpu-guard, its Role (./gpu-guard-rbac.yaml),
 # kritika and the LiteLLM name qwen4-35b-a3b do not change with the swap.
 #
-# What Strata adds on the same card: four slots of 393216 tokens each rather
+# What Strata adds on the same card: four slots of 262144 tokens each rather
 # than two sharing 262144 (its KV cache lives in pinned system RAM, not VRAM),
 # MTP drafting, and pictures. What it costs: ~64-96GiB of the tower's RAM
 # against 20GiB, and a young engine that releases every day or two.
+#
+# Measured in the pod on 2026-12-09, at 393216 context, MTP on: 176 tok/s
+# decode on a short answer (llama.cpp: 122), 236 on a 1500-token code answer
+# (79% of drafts accepted), and 294 tok/s across four concurrent streams,
+# 77-80 each. 684MiB of VRAM free with everything loaded.
 #
 # Adapted from joryirving/home-ops (kubernetes/apps/base/llm/litellm/
 # qwen4-35b-strata.yaml, be947921), which runs it on the same card class with
@@ -24,9 +29,9 @@ spec:
   # (b945aaceec58a130): the IQ4_XS shards already on the tower are reused.
   source: hf://unsloth/Qwen4-35B-A3B-GGUF@85a51187d937d87d799be9a10fa30732ee31432c
   files:
-    # The weights. Strata writes a 40-block trunk view of shard 1 beside it
-    # at the first start (~24GiB, trunk40.gguf), so this folder must be
-    # writable by the pod: see podSecurityContext below.
+    # The weights. At the first start Strata writes a 40-block trunk view of
+    # it into its data dir (/data/strata/models/qwen4-35b-a3b/prepared/), not
+    # here; this folder only gains the picture reader's link.
     - UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
     # The IQ4_NL n-gram (PLE) table. Unused with the Q8_0 table below, but
     # --model-path takes the folder as the build, shards and all.
@@ -39,10 +44,13 @@ spec:
     # command below.
     - mmproj-BF16.gguf
     # Not MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf, which Jory's Model still lists:
-    # Strata no longer reads Unsloth's sidecar. It builds its drafter at the
-    # first start from the mtp.* tensors of Qwen/Qwen4-35B-A3B, fetched by
-    # range requests into the data dir (strata_control/qwen4_family.py,
-    # GGUF_MTP_CHAIN).
+    # Strata no longer reads Unsloth's sidecar. It builds its drafter
+    # (prepared/UD-IQ4_XS/mtp-rt) from the mtp.* tensors of Qwen/Qwen4-35B-A3B,
+    # fetched by range requests (strata_control/qwen4_family.py,
+    # GGUF_MTP_CHAIN). For a --model-path build it does so only once the
+    # first start has made the expert pack, so on a fresh cache the FIRST
+    # start serves without MTP ("Drafting: off") and the second builds it
+    # (launch/modelstate.py; seen on 2026-12-09: 94s from pod to Ready).
   fileSha256:
     UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf: 513d029c8c267ee07c9d6742dd9958629bb73d4046604524ce3a6734b813120c
     UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf: 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
@@ -115,8 +123,9 @@ spec:
       effect: NoSchedule
   # The cache's files belong to llmkube's downloader, uid 101 group 102, with
   # no group write (drwxr-sr-x), and the container drops every capability, so
-  # root could not write beside the shards; uid 101 can. The rest is
-  # llmkube's default, which a podSecurityContext here replaces whole.
+  # root could not link the picture reader in beside the shards; uid 101 can.
+  # The rest is llmkube's default, which a podSecurityContext here replaces
+  # whole.
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 101
@@ -126,10 +135,14 @@ spec:
     seccompProfile:
       type: RuntimeDefault
   env:
-    # uid 101 has no home in the image. Strata keeps its launch state under
-    # $XDG_STATE_HOME or ~/.local/state, and that state must not outlive the
-    # container: a launch recorded by a killed pod would meet the next one
-    # on the claim. The container's own /tmp goes with it.
+    # uid 101 has no home in the image; this is for anything that writes
+    # under ~. Strata's own state is not here: the image sets XDG_STATE_HOME
+    # /data/state, XDG_CONFIG_HOME /data/config and STRATA_INSTALL_DIR
+    # /data/install, so the launch records, run configs and the engine log
+    # (/data/state/strata/launch/*.engine.log) live on the claim and outlast
+    # the pod, as in the image's own Docker use. A start after a pod stopped
+    # through the trap below works (2026-12-09); one after a SIGKILL, with
+    # the records left as they were, is untested.
     - name: HOME
       value: /tmp/strata-home
     # Strata refuses a Host header it does not know (DNS-rebinding guard);
@@ -150,6 +163,7 @@ spec:
   # short graceful stop, then PID 1 exits, and the kernel kills the
   # daemonized engine with it, which frees the VRAM. Both long waits run in
   # the background with `wait`, so the trap fires at once, not after them.
+  # Measured on 2026-12-09: the pod was gone within ~4s of its delete.
   command:
     - /bin/sh
     - -c
@@ -164,9 +178,18 @@ spec:
       [ -e "$D/UD-IQ4_XS/mmproj-BF16.gguf" ] ||
         ln "$D/mmproj-BF16.gguf" "$D/UD-IQ4_XS/mmproj-BF16.gguf" || exit 1
       # --no-tui daemonizes the server and returns once it serves.
+      #
+      # --context is per slot, and 262144 is the trained context. Jory runs
+      # 393216, but the engine says that past 262144 "no rope scaling is
+      # active: positions past it rotate by angles the model never saw" (the
+      # launcher's own warning that it adds rope scaling is wrong there).
+      # kritika's longest prompt so far is 162k.
+      #
+      # The launcher also warns that "--parallel 4 is not used": wrong for
+      # this build. The engine runs --batch 4, one MTP drafter per slot.
       strata launch --family qwen4-35b-a3b --model ud-iq4_xs \
         --model-path "$D/UD-IQ4_XS" --data-dir /data/strata \
-        --context 393216 --parallel 4 --kv int8 --vision cpu --drafting mtp \
+        --context 262144 --parallel 4 --kv int8 --vision cpu --drafting mtp \
         --set ple-io=direct \
         --set "ple-gguf=$D/UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf" \
         --set conversation-cache-min-tokens=1024 \
@@ -185,13 +208,14 @@ spec:
         wait $!
       done
       exit 1
-  # Requests, not limits, apart from memory. Jory's 384k-token run peaked at
-  # 85.4GiB under this 96GiB limit (#12890). The KV cache of four 393216-token
-  # slots is ~15.5GiB of that (int8, ~3.9GiB a slot, pinned RAM); the rest is
-  # the engine's host-side copies and buffers, not broken down there. The
-  # tower has 128GB and no swap, and while this pod runs nobody streams
-  # (gpu-guard), so the RAM is free. Strata's Docker docs say to set no
-  # memory limit at all, but its pinning counts a cgroup limit
+  # Requests, not limits, apart from memory. Jory's 384k-token run at 393216
+  # context peaked at 85.4GiB under this 96GiB limit (#12890), with ~15.5GiB
+  # of KV cache for four slots. At 262144 the KV cache is ~10.3GiB (int8,
+  # ~2.6GiB a slot, pinned RAM), so this run should peak lower; the rest is
+  # the engine's host-side copies and buffers (a 16GiB expert arena among
+  # them). The tower has 128GB and no swap, and while this pod runs nobody
+  # streams (gpu-guard), so the RAM is free. Strata's Docker docs say to set
+  # no memory limit at all, but its pinning counts a cgroup limit
   # (TROUBLESHOOTING.md, #1250), and Jory's pod runs under this one.
   resources:
     cpu: "4"
@@ -208,9 +232,10 @@ spec:
         medium: Memory
         sizeLimit: 2Gi
   extraVolumeMounts:
-    # The cache claim, writable: the shards under b945aaceec58a130/, the
-    # trunk view and the link beside them, and Strata's data dir (/data/strata:
-    # the expert pack, the MTP drafter, the conversation cache).
+    # The cache claim, writable: the shards and the picture reader's link
+    # under b945aaceec58a130/; Strata's data dir, /data/strata (the trunk
+    # view, the expert pack, the MTP drafter, the conversation spill); and
+    # the image's /data/state, /data/config and /data/install (see HOME).
     - name: models
       mountPath: /data
     - name: shm
@@ -222,8 +247,9 @@ spec:
   # /v1/models answers 200 once the server is up. The generic runtime's
   # default is a TCP check, which a port could pass before the model loads.
   probeOverrides:
-    # The first start writes the trunk view (~24GiB), fetches and packs the
-    # MTP drafter, then loads; a resume only loads.
+    # On a fresh cache the first start writes the trunk view and the expert
+    # pack (~1 minute from pod to Ready on 2026-12-09), and the second builds the
+    # MTP drafter (94s from pod creation); a resume only loads.
     startup:
       httpGet:
         path: /v1/models
@@ -274,11 +300,11 @@ spec:
       top_k: 20
   info:
     mode: chat
-    # --context 393216 less maxOutputTokens, per request: each of the four
-    # slots has its own context. LiteLLM counts ~6% under Qwen4's tokenizer
-    # (./qwen4-35b-a3b.yaml), so a prompt at this limit leaves less room to
-    # answer, as there.
-    maxInputTokens: 360448
+    # --context 262144 less maxOutputTokens, per request: each of the four
+    # slots has its own context, so this is what every request gets, not a
+    # share. LiteLLM counts ~6% under Qwen4's tokenizer (./qwen4-35b-a3b.yaml),
+    # so a prompt at this limit leaves less room to answer, as there.
+    maxInputTokens: 229376
     maxOutputTokens: 32768
     supportsFunctionCalling: true
     supportsVision: true

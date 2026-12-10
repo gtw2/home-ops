@@ -50,7 +50,7 @@ resources:
   # comment, keep both files.
   #
   #   ./qwen4-35b-a3b.yaml         llama.cpp  2 slots sharing 262144  ~20GiB RAM
-  #   ./qwen4-35b-a3b-strata.yaml  Strata     4 slots of 393216, MTP,  ~64-96GiB RAM
+  #   ./qwen4-35b-a3b-strata.yaml  Strata     4 slots of 262144, MTP,  ~64-96GiB RAM
   #                                           pictures
   # - ./qwen4-35b-a3b.yaml
   - ./qwen4-35b-a3b-strata.yaml
