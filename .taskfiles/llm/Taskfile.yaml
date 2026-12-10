@@ -9,12 +9,15 @@ vars:
 tasks:
 
   eval:
-    desc: Score a model on real cluster failures [MODEL=required] [REPEAT=1] [TASK=] [CATEGORY=]
+    desc: Score a model on real cluster failures [MODEL=required] [REPEAT=1] [EVAL_TASK=] [CATEGORY=]
+    # EVAL_TASK, not TASK: go-task sets TASK to the running task's name
+    # (llm:eval), so `{{if .TASK}}` always held and every run was filtered
+    # to a task id that does not exist ("no tasks matched").
     cmd: >-
       uv run {{.EVAL}}
       --model {{.MODEL}}
       --repeat {{.REPEAT}}
-      {{if .TASK}}--task {{.TASK}}{{end}}
+      {{if .EVAL_TASK}}--task {{.EVAL_TASK}}{{end}}
       {{if .CATEGORY}}--category {{.CATEGORY}}{{end}}
       {{if .VERBOSE}}--verbose{{end}}
     vars:
