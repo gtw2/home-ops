@@ -50,12 +50,16 @@ data:
             href: https://nas.internal
             icon: truenas-scale.png
             description: Primary Network Attached Storage
-            widget:
-              version: 2
-              type: truenas
-              url: https://nas.internal
-              key: "{{HOMEPAGE_VAR_TRUENAS_KEY}}"
-              enablePools: true
+            # Widget off while nas is down (expected). Its request to
+            # 10.10.40.4:443 times out, homepage does not catch the error, and
+            # the process exits: 16 restarts by 2026-12-09. Uncomment once nas
+            # is back.
+            # widget:
+            #   version: 2
+            #   type: truenas
+            #   url: https://nas.internal
+            #   key: "{{HOMEPAGE_VAR_TRUENAS_KEY}}"
+            #   enablePools: true
 
     - Network:
         - Cloudflared:
