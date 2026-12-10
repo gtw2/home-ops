@@ -15,6 +15,9 @@ configMapGenerator:
   - name: llm-dashboard-litellm-routing
     files:
       - litellm-routing.json
+  - name: llm-dashboard-strata
+    files:
+      - strata.json
 generatorOptions:
   # The GrafanaDashboard CRs reference these ConfigMaps by name, so the name
   # has to be stable rather than content-hashed.

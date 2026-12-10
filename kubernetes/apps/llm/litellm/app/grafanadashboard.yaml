@@ -79,3 +79,29 @@ spec:
   configMapRef:
     name: llm-dashboard-litellm-routing
     key: litellm-routing.json
+---
+# Written here rather than vendored: the Strata engine on the 3090
+# (qwen4-35b-a3b-strata.yaml). llama-server still covers the llama.cpp
+# services (llama-strix, memini-rerank, toolhive-embed), so both stay.
+#
+# The speed panels read Strata's per-request gauges (strata:last_decode_tok_s,
+# strata:live_prefill_tok_s_mean), not a ratio of its counters.
+#   - Decode-time counter: summed per request in one test, but not under the
+#     mixed load, where four requests reported 8.9s for a ~28s run.
+#   - Prompt-time counter: includes restoring cached prompts.
+#   - strata:live_slots stays idle while a lone request runs, so load comes
+#     from vllm:num_requests_running instead.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: llm-strata
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  folder: LLM
+  configMapRef:
+    name: llm-dashboard-strata
+    key: strata.json
