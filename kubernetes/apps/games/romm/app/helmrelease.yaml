@@ -140,6 +140,10 @@ spec:
           gethomepage.dev/weight: "35"
           gethomepage.dev/widget.type: romm
           gethomepage.dev/widget.url: http://romm.games:8080
+          # RomM 5.5 put /api/stats behind the roms.read scope; unauthenticated,
+          # the widget gets 401. The token is a RomM client token with only
+          # roms.read, from the romm item (homepage's ExternalSecret).
+          gethomepage.dev/widget.headers.Authorization: "{{ `Bearer {{HOMEPAGE_VAR_ROMM_TOKEN}}` }}"
     persistence:
       config:
         type: configMap
