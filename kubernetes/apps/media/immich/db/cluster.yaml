@@ -9,6 +9,12 @@ spec:
   # Vectorchord Image
   imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18.6-1.1.1@sha256:c7672bc011351a587cc292a94aac7eeebb593ed2e120077bd9c9944c9467db93
   primaryUpdateStrategy: unsupervised
+  # Update a replica, then switch over to it, rather than restart the primary
+  # in place: an in-place restart took postgres17 down for about 2.5 minutes
+  # (see cloudnative-pg/cluster/cluster17.yaml). A switchover takes seconds.
+  # The webhook then rejects an update that changes both the image and the
+  # Postgres parameters: merge them one at a time.
+  primaryUpdateMethod: switchover
   storage:
     size: 20Gi
     storageClass: openebs-hostpath
