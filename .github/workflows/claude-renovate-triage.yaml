@@ -8,28 +8,43 @@ name: Claude Renovate Triage
 # time anyone reads them. Claude checks each finding nobody has answered
 # against the head and the upstream releases, and replies in its thread:
 # confirmed with the fix, wrong with the evidence, or what a person has to
-# check or decide. Nothing is pushed: a fix is a suggestion to commit by hand.
+# check or decide. When the fix for a confirmed finding lies wholly in the
+# pull request's own files, Claude also returns it as edits, and a job that
+# runs no model checks them and commits them to the pull request's branch.
 # Replaces Claude Renovate Review, which reviewed the same pull requests beside
 # kritika.
 #
 # Billed to the Claude subscription (CLAUDE_CODE_OAUTH_TOKEN, from
 # `claude setup-token`), so Claude runs only when the first job finds work.
 #
-# Three jobs, so that Claude never holds a token that can write. Claude reads
-# release notes and PR text that anyone can write. The Main Protection ruleset
-# keeps a GITHUB_TOKEN from pushing to main, but one that can write contents
-# could still push to any pull request's branch, where a merge would roll it
-# out. Claude gets a read-only GITHUB_TOKEN and no file-editing tools, its
-# answer leaves its job as data (structured output, then an artifact), and the
-# last job, which runs no model, posts it to the threads the first job found
-# and nowhere else. A reply that dismisses a minor finding is posted as gtw2,
-# with a token limited to this repository's pull requests, because kritika
-# ignores replies from bots; everything else as github-actions[bot] (see that
-# job).
+# Four jobs, so that Claude never holds a token that can write. Claude reads
+# release notes and PR text that anyone can write. Claude gets a read-only
+# GITHUB_TOKEN and no file-editing tools, and its answer leaves its job as
+# data (structured output, then an artifact). The two jobs after it run no
+# model. Commit checks the edits (scripts/claude-triage-commit.py) and commits
+# them with the triage app, whose token exists only in the step that commits.
+# Publish posts the replies to the threads the first job found and nowhere
+# else. A reply that dismisses a minor finding is posted as gtw2, with a token
+# limited to this repository's pull requests, because kritika ignores replies
+# from bots; everything else as github-actions[bot] (see that job).
 #
-# Bounded, so that no pull request can use up the subscription's limits.
-# Nothing here pushes, so nothing here starts a kritika review, and a thread
-# gets one reply at most. Claude runs once for each head at most: the first
+# The triage app is a GitHub App of its own, installed on this repository
+# only, with Contents read and write and nothing else. It is not banjo-bot,
+# which is in Main Protection's bypass list for Renovate's automerge: the
+# triage app is not, so the ruleset keeps it from pushing to main, and without
+# the Workflows permission GitHub refuses its changes to .github/workflows.
+# It can still write to any other branch, so the commit job writes only to a
+# pull request the first job found, at the head Claude read, and only to files
+# that pull request already changes. A person still merges every one of them:
+# the first job skips pull requests that Renovate merges itself. Until
+# CLAUDE_TRIAGE_APP_ID and CLAUDE_TRIAGE_APP_PRIVATE_KEY are set, nothing is
+# committed and each reply with a fix says so.
+#
+# Bounded, so that no pull request can use up the subscription's limits. A
+# thread gets one reply at most, and a pull request one commit from this
+# workflow at most. That commit starts a kritika review like any push, and its
+# new findings can bring Claude back within the limits below, but not another
+# commit. Claude runs once for each head at most: the first
 # job marks the head with a "Claude Triage" status before Claude starts, so a
 # run that fails waits for the next push rather than running again on every
 # later run. Each run stops at 100 turns or $5 of usage, and the first job
@@ -151,7 +166,7 @@ jobs:
                   | select((.isDraft or .isCrossRepository) | not)
                   | select(.author.login == "banjo-bot" and (.headRefName | startswith("renovate/")))
                   | select((.body // "") | contains("**Automerge**: Enabled.") | not)
-                  | { number, sha: .headRefOid,
+                  | { number, sha: .headRefOid, branch: .headRefName,
                       status: .commits.nodes[0].commit.status.kritika.state,
                       triaged: .commits.nodes[0].commit.status.triage.state,
                       threads: [ .reviewThreads.nodes[]
@@ -171,7 +186,7 @@ jobs:
           ready=$(jq -c '[ .[] | select(.status | IN("SUCCESS", "FAILURE", "ERROR")) ]' <<<"$candidates")
           if [[ -n $ONLY_PR ]]; then
             echo "Dispatched for #$ONLY_PR: the once-a-head and 24-hour limits do not apply."
-            prs=$(jq -c '[ .[] | { number, sha, threads } ]' <<<"$ready")
+            prs=$(jq -c '[ .[] | { number, sha, branch, threads } ]' <<<"$ready")
           else
             # One pull request number for each Triage job that ran in the
             # last 24 hours, from this workflow's other runs. Jobs before
@@ -195,7 +210,7 @@ jobs:
             eligible=$(jq -c --argjson recent "$recent" --argjson limit "$PR_LIMIT" '
                 [ .[] | select(.triaged == null) | .number as $n
                       | select([$recent[] | select(. == $n)] | length < $limit)
-                      | { number, sha, threads } ]' <<<"$ready")
+                      | { number, sha, branch, threads } ]' <<<"$ready")
             used=$(jq length <<<"$recent")
             room=$(( DAY_LIMIT > used ? DAY_LIMIT - used : 0 ))
             prs=$(jq -c --argjson room "$room" '.[:([3, $room] | min)]' <<<"$eligible")
@@ -293,6 +308,26 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
 
+      # crane reads registries anonymously, for the registry steps of the
+      # review guide and for the digest a fix pins. kritika's gateway cannot
+      # reach Docker Hub, so without it neither reviewer could resolve a
+      # docker.io digest (#2623). The archive is checked against the
+      # release's own checksums.txt, so a corrupt download fails here; the
+      # version pin is what the release is trusted for.
+      - name: Install crane
+        env:
+          # renovate: datasource=github-releases depName=google/go-containerregistry
+          CRANE_VERSION: v0.22.1
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/google/go-containerregistry/releases/download/$CRANE_VERSION"
+          curl -fsSLO "$base/go-containerregistry_Linux_x86_64.tar.gz"
+          curl -fsSLO "$base/checksums.txt"
+          sha256sum --check --ignore-missing --strict checksums.txt
+          sudo tar -xzf go-containerregistry_Linux_x86_64.tar.gz -C /usr/local/bin crane
+          crane version
+
       # Agent mode stops unless the run's actor is a User account or listed in
       # allowed_bots. A dispatch is attributed to whoever runs it, and a
       # scheduled run to whoever last changed its cron line: all 100 scheduled
@@ -322,12 +357,12 @@ jobs:
             checked out in the current directory. AGENTS.md gives the layout
             and conventions, and .agents/skills/reviewing-pull-requests/SKILL.md
             is this repository's guide to checking a Renovate update: read
-            both first. This job has no flate, no crane and no access to the
-            cluster, so the guide's rendering and registry steps cannot run
-            here, and its "In kritika" section is for kritika, not for you.
-            Of the guide's commands only gh and git log, show and blame run
-            here; read and search files with Read, Grep and Glob instead of
-            rg, yq or jq.
+            both first. This job has no flate and no access to the cluster, so
+            the guide's rendering steps cannot run here, and its "In kritika"
+            section is for kritika, not for you. Of the guide's commands only
+            gh, git log, show and blame, and crane ls, digest, manifest and
+            config run here; crane reaches Docker Hub too. Read and search
+            files with Read, Grep and Glob instead of rg, yq or jq.
 
             kritika (dc-clanker), an automated reviewer on a local model, left
             findings on this pull request that nobody has answered. They are
@@ -367,13 +402,31 @@ jobs:
             - For confirmed, give the fix. Use a ```suggestion block only when
               the fix replaces exactly the thread's lines (startLine to line)
               with their full new text; otherwise use a ```diff block. You
-              cannot change files and nothing will be pushed, so do not say
-              that anything was fixed.
+              cannot change files, so do not say that anything was fixed: when
+              your edits (below) are committed, the workflow adds a line to
+              your reply that says so.
             - No @-mentions, thanks or praise, and do not restate the finding.
 
             kritika reads these replies. A reply that shows a finding wrong, or
             records a decision to keep the code and its reason, lets kritika
             dismiss the finding, so state the evidence exactly.
+
+            For a confirmed finding whose whole fix lies in files this pull
+            request changes, also return the fix as edits. Each edit replaces
+            old, text that occurs exactly once in path at this head, with new.
+            Copy old exactly from the file, with enough of the lines around
+            the change to make it unique, and keep the file's indentation.
+            Edits to one file apply in order. A later job, which runs no model,
+            checks them and commits all of this pull request's edits in one
+            commit on its branch; kritika then reviews that commit. It refuses
+            edits to files the pull request does not change, under .github/ or
+            encrypted with SOPS, and a finding with any edit that fails a
+            check gets none applied. Return no edits when the fix needs any
+            other file, a value you did not verify, the cluster, or a decision:
+            give the fix in the reply alone. For an image digest, run
+            `crane digest <image>:<tag>` against the registry the file names
+            and use the digest it prints. Keep the fix to what the finding
+            needs.
 
             Return one entry per thread in _triage/threads.json, with its
             thread id unchanged. Leave a thread out only if you could reach no
@@ -389,6 +442,17 @@ jobs:
           # its process: Read on /proc is denied so that they cannot read its
           # environment (deny rules win over the Read allowed in the list).
           #
+          # crane only to read a registry: ls, digest, manifest and config
+          # print registry data and read no local file but digest's --tarball,
+          # of which they print only a digest or an error. There are no
+          # registry credentials on the runner to read or use. A registry it
+          # reaches is another host, as WebFetch already reaches any host.
+          # Not export, pull, push, copy, append, mutate, auth or the rest,
+          # which write files, upload or handle credentials.
+          #
+          # The edits are data in the structured output like the replies, for
+          # the commit job to check; Claude still changes no file.
+          #
           # --max-turns and --max-budget-usd end a run that goes long; it then
           # has no verdicts, and its head is not tried again. The budget is the
           # cost Claude Code computes at API prices, not a charge on the
@@ -401,9 +465,9 @@ jobs:
             --permission-mode dontAsk
             --max-turns 100
             --max-budget-usd 5
-            --allowedTools "Read,Glob,Grep,WebFetch,WebSearch,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh release list:*),Bash(gh release view:*),Bash(gh api:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*)"
+            --allowedTools "Read,Glob,Grep,WebFetch,WebSearch,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh release list:*),Bash(gh release view:*),Bash(gh api:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(crane ls:*),Bash(crane digest:*),Bash(crane manifest:*),Bash(crane config:*)"
             --disallowedTools "Read(//proc/**)"
-            --json-schema '{"type":"object","properties":{"replies":{"type":"array","items":{"type":"object","properties":{"thread":{"type":"string"},"verdict":{"type":"string","enum":["confirmed","wrong","outdated","needs-human"]},"body":{"type":"string"}},"required":["thread","verdict","body"],"additionalProperties":false}}},"required":["replies"],"additionalProperties":false}'
+            --json-schema '{"type":"object","properties":{"replies":{"type":"array","items":{"type":"object","properties":{"thread":{"type":"string"},"verdict":{"type":"string","enum":["confirmed","wrong","outdated","needs-human"]},"body":{"type":"string"},"edits":{"type":"array","maxItems":10,"items":{"type":"object","properties":{"path":{"type":"string"},"old":{"type":"string"},"new":{"type":"string"}},"required":["path","old","new"],"additionalProperties":false}}},"required":["thread","verdict","body"],"additionalProperties":false}}},"required":["replies"],"additionalProperties":false}'
 
       # The action logs only how many calls dontAsk denied, and two of the
       # first four runs had one. This names them, to show whether the list
@@ -443,7 +507,7 @@ jobs:
           set -euo pipefail
           mkdir -p _triage/out
           jq . <<<"$OUTPUT" > "_triage/out/replies-$PR.json"
-          jq -r '.replies[] | "\(.verdict): \(.thread)"' "_triage/out/replies-$PR.json"
+          jq -r '.replies[] | "\(.verdict): \(.thread), \(.edits // [] | length) edit(s)"' "_triage/out/replies-$PR.json"
 
       - name: Upload the replies
         if: ${{ steps.claude.outputs.structured_output != '' }}
@@ -454,9 +518,96 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  commit:
+    name: Commit the fixes
+    needs: [find, triage]
+    if: ${{ !cancelled() && needs.find.result == 'success' && needs.find.outputs.prs != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      results: ${{ steps.report.outputs.results }}
+    env:
+      GH_REPO: ${{ github.repository }}
+      WORK: ${{ github.workspace }}/_commit
+      # Whether the triage app's secrets are set, and nothing more of them.
+      HAS_APP: ${{ secrets.CLAUDE_TRIAGE_APP_ID != '' && secrets.CLAUDE_TRIAGE_APP_PRIVATE_KEY != '' }}
+    steps:
+      # main's copy of the script, not the pull request's: the workflow runs
+      # from main, and the pull request is what the script checks.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/claude-triage-commit.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Download the replies
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: triage-*
+          path: triage
+          merge-multiple: true
+
+      # With the job's read-only token. An edit is applied only if the reply
+      # confirms the finding, its thread is still kritika's alone, the pull
+      # request is still open at the head Claude read and has no commit from
+      # this workflow yet (PUSH_LIMIT), the file is one the pull request
+      # changes, outside .github/ and not SOPS-encrypted, the text it replaces
+      # occurs exactly once, and a YAML file still parses after it. One failed
+      # check drops all of that finding's edits.
+      - name: Check the edits
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRS: ${{ needs.find.outputs.prs }}
+          REPLIES: triage
+          PUSH_LIMIT: "1"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$WORK"
+          python3 scripts/claude-triage-commit.py plan
+          echo "commit=$(jq -r 'if length > 0 then "true" else "false" end' "$WORK/plan.json")" >> "$GITHUB_OUTPUT"
+
+      - name: Mint the triage app's token
+        id: app-token
+        if: ${{ env.HAS_APP == 'true' && steps.plan.outputs.commit == 'true' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: "${{ secrets.CLAUDE_TRIAGE_APP_ID }}"
+          private-key: "${{ secrets.CLAUDE_TRIAGE_APP_PRIVATE_KEY }}"
+          # No owner or repositories: a token for this repository alone.
+          permission-contents: write
+
+      # One commit for each pull request, made through the API: signed by
+      # GitHub, and refused unless the branch is still at the head Claude
+      # read. No git push, so no credential reaches the disk.
+      - name: Commit
+        if: ${{ steps.app-token.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: python3 scripts/claude-triage-commit.py commit
+
+      # The outcome for each thread with edits: "committed" and the commit, or
+      # why not. The reasons are this script's own words; no text of Claude's
+      # is in them.
+      - name: Report
+        id: report
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          if [[ -s $WORK/results.json ]]; then
+            echo "results=$(jq -c . "$WORK/results.json")" >> "$GITHUB_OUTPUT"
+          else
+            echo "results={}" >> "$GITHUB_OUTPUT"
+          fi
+
   publish:
     name: Post the replies
-    needs: [find, triage]
+    needs: [find, triage, commit]
     if: ${{ !cancelled() && needs.find.result == 'success' && needs.find.outputs.prs != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -479,9 +630,12 @@ jobs:
       # The artifact is Claude's output and is checked as such. A reply is
       # posted only to a thread the first job found for that pull request
       # that is still unresolved with nobody's answer in it, and only while
-      # the head is the one Claude read. An @dc-clanker in a reply would be a
-      # command to kritika, so the @ is dropped. Each head's "Claude Triage"
-      # status then says what came of it.
+      # the head is the one Claude read or the commit job's commit on it. That
+      # commit can outdate the threads it fixes, so those take a reply anyway.
+      # A reply with edits gets a line saying whether they were committed, in
+      # the commit job's words. An @dc-clanker in a reply would be a command
+      # to kritika, so the @ is dropped. Each head's "Claude Triage" status
+      # then says what came of it.
       - name: Post the replies
         env:
           GH_TOKEN: ${{ github.token }}
@@ -512,6 +666,8 @@ jobs:
           REPLY_TOKEN: ${{ secrets.CLAUDE_TRIAGE_REPLY_TOKEN }}
           GH_REPO: ${{ github.repository }}
           PRS: ${{ needs.find.outputs.prs }}
+          # Empty when the commit job failed or did not run.
+          COMMITS: ${{ needs.commit.outputs.results || '{}' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -542,20 +698,26 @@ jobs:
               -f description="$3" -f target_url="$RUN_URL" > /dev/null
           }
           {
-            echo "| Pull request | Severity | Verdict | Posted as | Reply |"
-            echo "| --- | --- | --- | --- | --- |"
+            echo "| Pull request | Severity | Verdict | Posted as | Reply | Fix |"
+            echo "| --- | --- | --- | --- | --- | --- |"
           } >> "$GITHUB_STEP_SUMMARY"
           for pr in $(jq -r '.[].number' <<<"$PRS"); do
             sha=$(jq -r --argjson n "$pr" '.[] | select(.number == $n) | .sha' <<<"$PRS")
             found=$(jq -c --argjson n "$pr" '.[] | select(.number == $n) | .threads' <<<"$PRS")
             file="triage/replies-$pr.json"
             if [[ ! -s $file ]]; then
-              echo "| #$pr | | | | none: see its triage job |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| #$pr | | | | none: see its triage job | |" >> "$GITHUB_STEP_SUMMARY"
               mark "$sha" error "No verdicts: the Triage job failed or stopped at a limit"
               continue
             fi
-            if [[ $(gh pr view "$pr" --json headRefOid -q .headRefOid) != "$sha" ]]; then
-              echo "| #$pr | | | | not posted: the head moved during triage |" >> "$GITHUB_STEP_SUMMARY"
+            # The commit job's outcome on this pull request: its commit, if
+            # it made one, and each thread's result.
+            ours=$(jq -c --arg n "$pr" '.[$n] // {} | {commit: (.commit // null), threads: (.threads // {})}' <<<"$COMMITS")
+            new_head=$(jq -r '.commit.oid // ""' <<<"$ours")
+            fixed=$(jq -c '[ .threads | to_entries[] | select(.value == "committed") | .key ]' <<<"$ours")
+            head=$(gh pr view "$pr" --json headRefOid -q .headRefOid)
+            if [[ $head != "$sha" && ( -z $new_head || $head != "$new_head" ) ]]; then
+              echo "| #$pr | | | | not posted: the head moved during triage | |" >> "$GITHUB_STEP_SUMMARY"
               mark "$sha" error "Not posted: the head moved during triage"
               continue
             fi
@@ -566,8 +728,9 @@ jobs:
             open=$(jq -n --arg query "$threads_query" --argjson ids "$found" \
                 '{query: $query, variables: {ids: $ids}}' \
               | gh api graphql --input - \
-              | jq -c '[ .data.nodes[]
-                         | select((.isResolved or .isOutdated) | not)
+              | jq -c --argjson fixed "$fixed" '[ .data.nodes[]
+                         | select(.isResolved | not)
+                         | select((.isOutdated | not) or (.id | IN($fixed[])))
                          | select(.comments.nodes | all(.author.login == "dc-clanker"))
                          | { key: .id,
                              value: (((.finding.nodes[0].body // "")
@@ -586,8 +749,19 @@ jobs:
               thread=$(jq -r .thread <<<"$reply")
               verdict=$(jq -r .verdict <<<"$reply")
               severity=$(jq -r --arg t "$thread" '.[$t]' <<<"$open")
-              body=$(jq -r --arg footer "$footer" \
-                '(.body | gsub("@dc-clanker"; "dc-clanker"; "i")) + "\n\n" + $footer' <<<"$reply")
+              outcome=$(jq -r --arg t "$thread" '.threads[$t] // ""' <<<"$ours")
+              note=$(jq -r --arg t "$thread" '
+                  (.threads[$t] // "") as $o
+                  | if $o == "" then ""
+                    elif $o == "committed" then
+                      "**Committed** by this workflow as [`\(.commit.oid[:7])`](\(.commit.url)). kritika reviews it next."
+                    elif $o == "planned" then
+                      "**Not committed**: the commit step did not run (see the workflow run). Apply the fix by hand."
+                    else "**Not committed**: \($o). Apply the fix by hand." end' <<<"$ours")
+              body=$(jq -r --arg footer "$footer" --arg note "$note" \
+                '(.body | gsub("@dc-clanker"; "dc-clanker"; "i"))
+                 + (if $note == "" then "" else "\n\n" + $note end)
+                 + "\n\n" + $footer' <<<"$reply")
               if [[ -n $REPLY_TOKEN && $verdict =~ ^(wrong|outdated)$ && $severity =~ ^[2-9]$ ]]; then
                 token=$REPLY_TOKEN as="reply token"
               else
@@ -601,16 +775,17 @@ jobs:
               else
                 url="failed to post"
               fi
-              echo "| #$pr | ${severity:+P$severity} | $verdict | $as | $url |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| #$pr | ${severity:+P$severity} | $verdict | $as | $url | $outcome |" >> "$GITHUB_STEP_SUMMARY"
             done <<<"$replies"
             total=$(jq length <<<"$open")
+            committed=${new_head:+; committed a fix as ${new_head:0:7}}
             if (( total == 0 )); then
-              mark "$sha" success "Nothing left to answer"
+              mark "$sha" success "Nothing left to answer$committed"
             elif (( posted == total && yours > 0 )); then
-              mark "$sha" success "Replied to $posted finding(s); $yours need your answer"
+              mark "$sha" success "Replied to $posted finding(s); $yours need your answer$committed"
             elif (( posted == total )); then
-              mark "$sha" success "Replied to $posted finding(s)"
+              mark "$sha" success "Replied to $posted finding(s)$committed"
             else
-              mark "$sha" failure "Replied to $posted of $total findings: see the run"
+              mark "$sha" failure "Replied to $posted of $total findings: see the run$committed"
             fi
           done
