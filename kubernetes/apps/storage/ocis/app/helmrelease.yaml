@@ -35,7 +35,7 @@ spec:
           init-config:
             image:
               repository: docker.io/owncloud/ocis
-              tag: 8.2.4@sha256:813fd51e389e55f2324a860cb8d819d9f1643fe40eb7e55cdfe17c26508f3101
+              tag: 8.2.4@sha256:18142e94959e76244301b8705bdffbbd1830a6cc8e605dc6fc560bd45bb80b2e
             command:
               - /bin/sh
               - -c
@@ -57,7 +57,7 @@ spec:
           ocis:
             image:
               repository: docker.io/owncloud/ocis
-              tag: 8.2.4@sha256:813fd51e389e55f2324a860cb8d819d9f1643fe40eb7e55cdfe17c26508f3101
+              tag: 8.2.4@sha256:18142e94959e76244301b8705bdffbbd1830a6cc8e605dc6fc560bd45bb80b2e
             env:
               DEMO_USERS: false
               NOTIFICATIONS_SMTP_AUTHENTICATION: "auto"
