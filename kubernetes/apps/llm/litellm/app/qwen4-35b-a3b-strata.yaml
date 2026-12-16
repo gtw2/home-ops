@@ -105,7 +105,7 @@ spec:
   # docs/DOCKER.md); the tower's 595.112.07 supports CUDA 13.2. So none of
   # the error-803 trap of llama.cpp's cuda13 image (llm/README.md, "The
   # 3090"). Renovate's docker versioning keeps the -cuda13 suffix.
-  image: ghcr.io/niko1221/strata:0.2.31-cuda13@sha256:3cd8edf30584af9e583feac2ce80c552691ca070839b07231601576717fb794d
+  image: ghcr.io/niko1221/strata:0.2.33-cuda13@sha256:1b6c3a92b298cbb8a5dc1fcbb60c0b949262795d7f2b6ef622c7d2d7e7c582a5
   skipModelInit: true
   runtimeClassName: nvidia
   rolloutPolicy:
