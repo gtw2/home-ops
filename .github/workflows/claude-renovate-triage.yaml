@@ -631,7 +631,8 @@ jobs:
       # posted only to a thread the first job found for that pull request
       # that is still unresolved with nobody's answer in it, and only while
       # the head is the one Claude read or the commit job's commit on it. That
-      # commit can outdate the threads it fixes, so those take a reply anyway.
+      # commit can outdate any of those threads, the ones it fixes and others
+      # on the same lines, so on it an outdated thread takes its reply anyway.
       # A reply with edits gets a line saying whether they were committed, in
       # the commit job's words. An @dc-clanker in a reply would be a command
       # to kritika, so the @ is dropped. Each head's "Claude Triage" status
@@ -714,13 +715,20 @@ jobs:
             # it made one, and each thread's result.
             ours=$(jq -c --arg n "$pr" '.[$n] // {} | {commit: (.commit // null), threads: (.threads // {})}' <<<"$COMMITS")
             new_head=$(jq -r '.commit.oid // ""' <<<"$ours")
-            fixed=$(jq -c '[ .threads | to_entries[] | select(.value == "committed") | .key ]' <<<"$ours")
+            committed=${new_head:+; committed a fix as ${new_head:0:7}}
             head=$(gh pr view "$pr" --json headRefOid -q .headRefOid)
             if [[ $head != "$sha" && ( -z $new_head || $head != "$new_head" ) ]]; then
-              echo "| #$pr | | | | not posted: the head moved during triage | |" >> "$GITHUB_STEP_SUMMARY"
-              mark "$sha" error "Not posted: the head moved during triage"
+              # The outcome goes on the head Claude read, which the first job
+              # marked pending. Never on the new one: the first job skips a
+              # head that has this status, so its findings would go unanswered.
+              echo "| #$pr | | | | not posted: the head moved during triage | ${new_head:+committed ${new_head:0:7}} |" >> "$GITHUB_STEP_SUMMARY"
+              mark "$sha" error "Not posted: the head moved during triage$committed"
               continue
             fi
+            # Past the check above, a head that is not $sha is our commit, and
+            # only that commit can have outdated a thread the first job found.
+            our_head=false
+            [[ $head == "$sha" ]] || our_head=true
             # The threads still open with nobody's answer, each with the
             # severity on kritika's badge: <img alt="P1" ...>, or **[P1]**
             # when its dashboard has no public URL (Severity.Badge in
@@ -728,9 +736,9 @@ jobs:
             open=$(jq -n --arg query "$threads_query" --argjson ids "$found" \
                 '{query: $query, variables: {ids: $ids}}' \
               | gh api graphql --input - \
-              | jq -c --argjson fixed "$fixed" '[ .data.nodes[]
+              | jq -c --argjson our_head "$our_head" '[ .data.nodes[]
                          | select(.isResolved | not)
-                         | select((.isOutdated | not) or (.id | IN($fixed[])))
+                         | select((.isOutdated | not) or $our_head)
                          | select(.comments.nodes | all(.author.login == "dc-clanker"))
                          | { key: .id,
                              value: (((.finding.nodes[0].body // "")
@@ -778,7 +786,6 @@ jobs:
               echo "| #$pr | ${severity:+P$severity} | $verdict | $as | $url | $outcome |" >> "$GITHUB_STEP_SUMMARY"
             done <<<"$replies"
             total=$(jq length <<<"$open")
-            committed=${new_head:+; committed a fix as ${new_head:0:7}}
             if (( total == 0 )); then
               mark "$sha" success "Nothing left to answer$committed"
             elif (( posted == total && yours > 0 )); then
