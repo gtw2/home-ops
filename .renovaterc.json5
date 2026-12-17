@@ -175,6 +175,26 @@
       ],
     },
     {
+      description: 'Keep Kubernetes on the newest minor the pinned Talos supports. Talos refuses a newer one (1.14 stops at 1.37.99, MaximumKubernetesVersion in pkg/machinery/compatibility/talos114), but the Talos group in .renovate/groups.json5 only joins updates that exist: with no stable Talos 1.15, kubelet 1.38.0 came alone in #2657. Raise this to 1.38 once Talos 1.15 runs on every node. Not dependencyDashboardApproval, which would also hold back the 1.37 patches behind the waiting 1.38',
+      matchPackageNames: [
+        'ghcr.io/siderolabs/kubelet',
+      ],
+      allowedVersions: '/^v1\\.37\\./',
+    },
+    {
+      description: 'Put the reminder to raise the kubelet limit above in the pull request that makes it stale: the next Talos minor',
+      matchPackageNames: [
+        'ghcr.io/siderolabs/installer-base',
+      ],
+      matchUpdateTypes: [
+        'minor',
+        'major',
+      ],
+      prBodyNotes: [
+        '> [!IMPORTANT]\n> `.renovaterc.json5` keeps Kubernetes on the minor that the previous Talos supports. Once this Talos runs on every node, raise `allowedVersions` for `ghcr.io/siderolabs/kubelet` there, or Renovate never offers the next Kubernetes minor.',
+      ],
+    },
+    {
       description: 'Hold the Fenrir images: they are a moving :main tag on an unreleased fork, and they have to move together with the CRD commit in kubernetes/apps/games/games-on-whales/ks.yaml, which Renovate does not track. Bump the three images and the commit together, by hand',
       matchPackageNames: [
         'ghcr.io/axolotlite/fenrir/**',
