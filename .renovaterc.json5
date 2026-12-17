@@ -191,7 +191,7 @@
         'major',
       ],
       prBodyNotes: [
-        '> [!IMPORTANT]\\n> `.renovaterc.json5` keeps Kubernetes on the minor that the previous Talos supports. Once this Talos runs on every node, raise `allowedVersions` for `ghcr.io/siderolabs/kubelet` there, or Renovate never offers the next Kubernetes minor.',
+        '> [!IMPORTANT]\n> `.renovaterc.json5` keeps Kubernetes on the minor that the previous Talos supports. Once this Talos runs on every node, raise `allowedVersions` for `ghcr.io/siderolabs/kubelet` there, or Renovate never offers the next Kubernetes minor.',
       ],
     },
     {
