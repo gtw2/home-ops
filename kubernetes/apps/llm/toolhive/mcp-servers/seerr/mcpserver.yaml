@@ -7,7 +7,7 @@ metadata:
 spec:
   # Same npm-at-boot caveat as the arr server: pinned exactly, fetched at every
   # pod start, bounded to the one API key below and no cluster access.
-  image: docker.io/library/node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3
+  image: docker.io/library/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
   transport: stdio
   proxyMode: streamable-http
   proxyPort: 8080
