@@ -11,7 +11,9 @@
 # structurally - no per-app name list to keep in sync.
 #
 # Kept otherwise byte-identical to the chart's rule (expr, for, severity,
-# annotations) so behaviour for real HPAs is unchanged. Re-check on chart bumps.
+# annotations) so behaviour for real HPAs is unchanged; synced at chart 96.7.0,
+# whose rule (from 96.6.0) also requires the HPA's ScalingLimited condition.
+# Re-check on chart bumps.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -35,6 +37,11 @@ spec:
             and on (namespace, horizontalpodautoscaler, cluster) (
               kube_horizontalpodautoscaler_spec_min_replicas{job="kube-state-metrics", namespace=~".*"}
                 != 0
+            )
+            and on (namespace, horizontalpodautoscaler, cluster) (
+              kube_horizontalpodautoscaler_status_condition{condition="ScalingLimited", status="true", job="kube-state-metrics", namespace=~".*"}
+                ==
+              1
             )
           for: 15m
           annotations:
