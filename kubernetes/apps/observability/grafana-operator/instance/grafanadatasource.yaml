@@ -33,7 +33,14 @@ spec:
     # The type is a plugin, not built in: it is in GF_INSTALL_PLUGINS in
     # grafana.yaml. Queries are LogsQL, not LogQL. mcp-grafana's log tools
     # pick their VictoriaLogs backend from this type (2.3.0,
-    # tools/loki_backend_victorialogs.go), so they keep working.
+    # tools/loki_backend_victorialogs.go).
+    # Since plugin 0.36.0 only Admins may call VictoriaLogs through the
+    # datasource proxy. Before, anyone reaching Grafana, signed in or not
+    # (auth.anonymous gives Viewer), could read and write the logs there.
+    # mcp-grafana's Viewer token keeps log queries (/api/ds/query), but its
+    # label name/value and stats tools use the proxy and get 403 (still so
+    # in mcp-grafana 2.10.0). Raising that token to Admin would let it edit
+    # everything, so they stay off until mcp-grafana stops using the proxy.
     name: victorialogs
     uid: victorialogs
     type: victoriametrics-logs-datasource
