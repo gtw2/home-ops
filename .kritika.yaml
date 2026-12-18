@@ -58,7 +58,8 @@ tools:
   aqua:home-operations/flate: v0.8.2
   # 0.0.103 rebuilt the -tools image on Red Hat Hardened Images without fd,
   # rg and yq, which the reviewing-pull-requests skill tells reviews to use.
-  # These are the versions that image last shipped.
+  # The pins started at the versions that image last shipped (fd 10.5.0,
+  # rg 15.2.0, yq 4.54.1); Renovate has moved them on since.
   # renovate: datasource=github-releases depName=sharkdp/fd
   aqua:sharkdp/fd: v10.5.2
   # renovate: datasource=github-releases depName=BurntSushi/ripgrep
