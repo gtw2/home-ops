@@ -80,12 +80,14 @@ spec:
               # (server-list refreshes, warden's 30s polls) no longer hold a
               # backend awake (itzg/mc-router#625).
               - --auto-scale-down
-              # Single global value (mc-router doesn't support per-service overrides).
+              # Global default. Since 1.58.0 a backend can override it with the
+              # mc-router.itzg.me/autoScaleDownAfter annotation on its StatefulSet
+              # (see README); none do today, so this is every backend's timeout.
               # 60m favors avoiding cold-start churn over pinning idle pods — first-connect
               # cold start is 60-120s of pod schedule + image pull + JVM start + mod load,
               # and creative pods sleep cheaply (replicas: 0 holds no compute). If creative
-              # idle drift becomes a problem, drop back to 30m and document the trade-off
-              # in the README. Tune in this one place.
+              # idle drift becomes a problem, give the creative backends 30m with that
+              # annotation and document the trade-off in the README.
               - --auto-scale-down-after=60m
               # MOTD shown to status pings while a backend is at replicas: 0. Without
               # this, mc-router does not respond at all and the server appears as
