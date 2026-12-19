@@ -1,0 +1,18 @@
+---
+# The Steam branches, the mod sources' cache and the server folder built from
+# them; README.md, "How it starts". Not backed up: SteamCMD and the mod lists
+# download it all again. With every variant run once it holds about 70GB
+# (local test, 2026-12-19): V3.5.0 16GB, v2.6 16GB, v1.4 11GB, Undead
+# Legacy's zip 7GB, Darkness Falls' tree 10GB, and one overhaul's mods copied
+# into the server folder (the branch files are hard links, which cost
+# nothing). The rest is room for SteamCMD's update staging.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sdtd-install
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Gi
+  storageClassName: ceph-block

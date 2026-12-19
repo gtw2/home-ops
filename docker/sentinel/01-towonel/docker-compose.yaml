@@ -56,6 +56,10 @@ services:
       - "7778:7778/udp"   # satisfactory game - 7778, as dragonwilds holds 7777/udp
       - "7778:7778/tcp"   # satisfactory HTTPS API, same port on both protocols
       - "8888:8888/tcp"   # satisfactory messaging - TCP, distinct from dragonwilds's UDP
+      - "26900:26900/tcp" # 7 days to die game
+      - "26900:26900/udp" # 7 days to die game, same port on both protocols
+      - "26901:26901/udp" # 7 days to die, documented by the game
+      - "26902:26902/udp" # 7 days to die game traffic (LiteNetLib)
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8443/v1/health"]
       interval: 30s

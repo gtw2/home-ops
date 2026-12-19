@@ -18,7 +18,7 @@ resources:
   - ./palworld/ks.yaml
   - ./romm/ks.yaml
   - ./satisfactory/ks.yaml
-  # - ./sdtd/ks.yaml
+  - ./sdtd/ks.yaml
   # - ./starrupture/ks.yaml
   - ./valheim/ks.yaml
   - ./windrose/ks.yaml

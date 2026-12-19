@@ -1,0 +1,6 @@
+# <name> <kind> <pin> <url> [<from> [<to>]]: README.md, "Mods".
+#
+# Darkness Falls V6 at "Launcher and supercity fix" (2025-04-18), the newest
+# of the repository's three commits. Its Mods folder (11GB, 9GB of it
+# 0-DarknessFallsCore) becomes the server's.
+darkness-falls git 75e868ecc2b8fb82a0b75170d70cb3348354f393 https://dev.azure.com/KhaineUK/_git/Darkness%20Falls%20V6 Mods Mods

@@ -1,0 +1,7 @@
+# <name> <kind> <pin> <url> [<from> [<to>]]: README.md, "Mods".
+#
+# Undead Legacy 2.7.40 (2026-09-28), the download page's "Mirror" link. The
+# zip is laid out as the server folder: BepInEx, doorstop_libs and
+# Mods/UndeadLegacy, nearly all of its 7.5GB. The page's main links go through
+# Nexus Mods and ModDB, which need a browser.
+undead-legacy zip 14d99dd06467a70db56aa8d15b8829165b63975da441667f88ea9c78ee63f976 https://www.dropbox.com/scl/fi/8e3j59xgi9d5wb7t66zl6/UndeadLegacy_2.7.40.zip?rlkey=71ncnbtqexxa4ckrjr9rxy3cn&dl=1 . .
