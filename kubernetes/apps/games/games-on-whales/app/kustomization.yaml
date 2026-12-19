@@ -25,5 +25,13 @@ configMapGenerator:
     options:
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
+  # A shell script, as above.
+  - name: games-on-whales-gale
+    files:
+      - ./resources/90-gale.conf
+      - ./resources/gale.sh
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
 generatorOptions:
   disableNameSuffixHash: true
