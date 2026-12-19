@@ -25,6 +25,9 @@ spec:
     name: app-template
   values:
     defaultPodOptions:
+      # Nothing in the pod talks to the Kubernetes API, and it runs code from
+      # outside: SteamCMD, mod archives and git trees.
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
