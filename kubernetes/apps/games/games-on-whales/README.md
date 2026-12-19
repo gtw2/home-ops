@@ -40,7 +40,7 @@ All on the GPU node, on the host network.
 | `operator` | Turns a launch into a `Lobby` and a StatefulSet built from the App's pod template. |
 | `wolf-agent` / `wolf` | The compositor and NVENC encoder, one per node, shared by every session. |
 | `wolf-agent` / `agent` | A DRA driver, `wolf.dra.io`. It publishes lobby slots, and gives each session pod its lobby's Wayland and PulseAudio sockets through CDI. |
-| `image-prepull` | Keeps the Steam image on the node so a launch beats the proxy's 25s deadline. |
+| `image-prepull` | Keeps the session images (Steam, Prism Launcher) on the node so a launch beats the proxy's 25s deadline. |
 | `gpu-guard` | Not Fenrir: takes the 3090's model off the card while anyone streams, and holds each session pod at a scheduling gate until it has. See "Sharing the card with a model". |
 
 Images and CRDs are pinned to [axolotlite/fenrir](https://github.com/axolotlite/fenrir)
@@ -231,9 +231,12 @@ One step at a time, each with a check before the next.
    `- name: <pairing>` (an object, like `apps`) and commit.
    Flux owns the Profile, so a `kubectl edit` does not stick.
 3. A new person gets a new Profile: copy `greg`, rename it, and list their
-   Apps. Their Steam library is created on their first launch. Each library
-   is sized at 400Gi on the 4TB disk (not enforced), so plan on up to nine
-   people.
+   Apps. Leave out `poe2` and `steam-mods`, which mount Greg's own library.
+   Their Steam library is created on their first launch. Each library is
+   sized at 400Gi on the 4TB disk (not enforced), so plan on up to nine
+   people. Each Prism Launcher volume adds 20Gi, so nine people with both
+   come to about 3,780GiB, a little more than the disk's ~3,700GiB: plan on
+   eight if everyone plays Minecraft too.
 
 ### Remote players
 
@@ -280,8 +283,8 @@ a workaround is in place. Every piece carries the comment
    taken from wolf's `85-wolf.rules` make wolf's virtual devices readable by
    Steam's non-root user. The kernel creates them root-only (`0600`); the rules
    set `0666`.
-2. **The Steam App**, and the Path of Exile 2 App copied from it
-   (`app/apps.yaml`):
+2. **The Steam App**, and the Path of Exile 2 and Steam (mods) Apps copied
+   from it (`app/apps.yaml`):
    - `privileged: true`, the only way a pod can open devices that appear after
      it started;
    - the node's live `/dev/input`, mounted over the pod's own;
@@ -311,7 +314,7 @@ or its `pkg/dra/cdi.go`. Then:
 1. Remove every `gamepad-workaround` piece (`git grep -n gamepad-workaround`)
    and merge. Reverting the commit that added the workaround
    (`git log -S gamepad-workaround` finds it) covers Talos and the Steam App,
-   but the Path of Exile 2 App copied the App pieces later.
+   but the Path of Exile 2 and Steam (mods) Apps copied the App pieces later.
 2. Run `task talos:apply-node NODE=tower`. The udev rule is Talos config, which
    Flux does not apply.
 3. Relaunch Steam, and check that a pad still works with the unprivileged pod.
@@ -390,6 +393,93 @@ so they work while the game has focus.
    through. On the first launch, EE2 shows up only after the download:
    `exiled-exchange-2: downloading` with no `installed` line yet means it is
    still running or has failed, and curl's error says which.
+
+## Mods: Gale and Prism Launcher
+
+Two Apps for modded games. Neither has streamed yet.
+
+| App | Title | Runs | Storage |
+| --- | --- | --- | --- |
+| `steam-mods` | Steam (mods) | Steam's desktop library under Sway, with [Gale](https://github.com/Kesomannen/gale) beside it | Greg's Steam library, so `greg` only |
+| `prism` | Prism Launcher | [Prism Launcher](https://prismlauncher.org), for Minecraft | its own volume per Profile, `prism-data-<profile>-prism-0` |
+
+### Steam (mods)
+
+Built like the Path of Exile 2 App: Sway rather than Gamescope, so several
+windows share the screen; Greg's own library; and a launcher from
+`app/resources/`. As with that App, don't run it beside Steam or Path of
+Exile 2, which would put two Steam clients on one home directory.
+
+Steam opens to its desktop library, not Big Picture, with Gale tiled beside
+it. Alt+Enter opens a terminal (kitty), Alt+F toggles fullscreen on the
+focused window, and Alt+F4 closes it.
+
+**Gale.** `gale.sh` downloads the pinned AppImage (1.24.0, checked against
+GitHub's sha256) on the first launch, keeps it at
+`~/.local/share/gale-appimage/` on the library volume, and runs it unpacked,
+since the pod has no FUSE. Gale's own data, its profiles and their mods, is
+in `~/.local/share/com.kesomannen.gale` on the same volume. Its profile codes
+work in r2modman too, so a mod set can be shared either way.
+
+**Valheim through Gale.** Valheim runs natively, so BepInEx has to be
+preloaded into it (Doorstop, through `LD_PRELOAD`). The script that does it
+is `start_game_bepinex.sh`, from the BepInExPack_Valheim mod. Once:
+1. In Gale, pick Valheim and make (or import) a profile with your mods.
+   BepInExPack_Valheim comes in as a dependency of any of them. A profile
+   with no mods has no pack, and Gale won't launch it modded.
+2. In Steam, set Valheim's Properties > Launch Options to
+   `./start_game_bepinex.sh %command%`.
+3. Launch from Gale, not from Steam.
+
+On each launch, Gale copies the pack's script and Doorstop's libraries into
+the game folder. It then runs
+`steam -applaunch 892970 --doorstop-enabled true --doorstop-target-assembly <profile>/BepInEx/core/BepInEx.Preloader.dll`,
+and the script reads exactly those two flags. Gale picks those flag names
+from the pack's `.doorstop_version` (4.6.0), which it installs into the
+profile with the rest of the pack. Without that file it would pass Doorstop
+3's `--doorstop-enable`/`--doorstop-target`, which the script ignores. Gale
+doesn't set the launch option itself; there is no code for it in 1.24.0.
+
+This comes from reading Gale 1.24.0's source and BepInExPack_Valheim
+5.4.2360 (2026-12-19), not from a run. Also untested: what a launch that
+doesn't come through Gale does while the option is set, from here or from
+the Steam App. The script then looks for BepInEx in the game folder, where
+Gale doesn't put it. Clear the option to play unmodded.
+
+The cluster's Valheim server loads BepInEx too, with its mod list commented
+out. Mods that run on both sides need the same versions on both.
+
+**7 Days to Die.** No manager supports it, and its mods are plain folders.
+The Linux client reads `~/.local/share/7DaysToDie/Mods`. From the terminal,
+download a mod with curl and unpack it with
+`python3 -m zipfile -e <mod>.zip ~/.local/share/7DaysToDie/Mods/`; the image
+has no unzip. Overhauls such as Undead Legacy and Darkness Falls are
+different:
+- they go into the game folder;
+- they need the game on the branch they target (Properties > Game Versions &
+  Betas), which changes it for every App on this library;
+- they start without EAC.
+
+None of this is tested on the client yet.
+
+### Prism Launcher
+
+Games on Whales' `prismlauncher` image, under Sway as that image expects. It
+needs neither Steam's sandbox nor gamepads, so it runs unprivileged with the
+default capabilities, with keyboard and mouse over Wayland. It has the GPU
+through `wolf-gpu`, like the Steam Apps. Any Profile can list it, and each
+gets its own volume, for Prism's instances, Java runtimes and Microsoft login.
+
+- **First launch:** sign in with the Microsoft account that owns Minecraft,
+  from Prism's Accounts page. The login stays on the volume.
+- **Java:** the image ships OpenJDK 8, 17 and 21, and Prism can download
+  others.
+- **Memory:** Prism gives each instance a 4096MB heap by default, set per
+  instance. The pod's limit is 16Gi.
+- **The Create server:** it runs the CurseForge pack `just-create-smp-2`
+  (Minecraft 1.21.1, NeoForge), with no pack version pinned. In Prism, use
+  Add Instance > CurseForge, find the pack, and pick the version the server
+  logged at its start.
 
 ## Known issues
 

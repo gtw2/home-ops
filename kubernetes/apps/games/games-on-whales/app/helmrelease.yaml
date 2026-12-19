@@ -298,6 +298,12 @@ spec:
                 memory: 4Mi
               limits:
                 memory: 16Mi
+          prismlauncher:
+            image:
+              repository: ghcr.io/games-on-whales/prismlauncher
+              tag: edge@sha256:be2b7a80919d6c4df1773388dc798ab45b4aaf80649921be7d34a9b1bffd0b55
+            command: [/bin/true]
+            resources: *prepull
         containers:
           app:
             image:
