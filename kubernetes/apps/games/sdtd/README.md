@@ -13,7 +13,7 @@ One pod, four containers, in order:
 | `install` | cm2network/steamcmd | Installs or updates the variant's Steam branch, and downloads its zip sources, checked by sha256. |
 | `fetch` | alpine/git | Fetches its git sources at their pinned commit. |
 | `mods` | python | Builds the server folder from the branch and the sources, if either changed. |
-| `app` | cm2network/steamcmd | Builds `serverconfig.xml` and runs the server. On SIGTERM it saves the world and shuts down. |
+| `app` | cm2network/steamcmd | Builds `serverconfig.xml` from `app/settings.conf` ("Settings") and runs the server. On SIGTERM it saves the world and shuts down. |
 
 So every start is also an update. A warden Stop then Start brings the server
 to the latest build of its branch.
@@ -64,8 +64,10 @@ start.
 - `SDTD_BRANCH`: the Steam branch (`public` if unset);
 - `SDTD_STOCK_MODS=false`: drop the game's own mods (see "Mods");
 - `SDTD_BEPINEX=true`: preload BepInEx through Doorstop, as Undead Legacy
-  needs;
-- any `SDTD_CFG_<Property>`, which win over the HelmRelease's.
+  needs.
+
+A variant's game settings, its save name and EAC among them, are its section
+of `app/settings.conf` ("Settings").
 
 | Variant | Branch | EAC | Sources | Players install |
 | --- | --- | --- | --- | --- |
@@ -77,8 +79,8 @@ start.
 The two overhauls are the ones vinanrra's image installs. Its docs list
 Ravenhearst, War of the Walkers and Age of Oblivion as "planned" only.
 
-Each variant sets its own `GameName`, which names the save
-(`Saves/<GameWorld>/<GameName>`). Switching variants therefore starts or
+Each variant has its own `GameName`, in `app/settings.conf`, which names the
+save (`Saves/<GameWorld>/<GameName>`). Switching variants therefore starts or
 resumes that variant's world and leaves the others alone. Undead Legacy moves
 its saves one level down, to `UndeadLegacy/Saves/...`, beside an
 `UndeadLegacy/XmlCache` (20MB each on a fresh world); both are still in the
@@ -100,6 +102,70 @@ podman run --rm docker.io/cm2network/steamcmd:steam-trixie \
   ./steamcmd.sh +login anonymous +app_info_update 1 +app_info_print 294420 +quit \
   | grep -A2 '"v[0-9]'
 ```
+
+## Settings
+
+`app/settings.conf` holds the game's settings: `serverconfig.xml`'s
+properties, one a line, as `Name=value`. Lines before the first `[section]`
+apply to every variant. A `[<variant>]` section applies while that variant
+runs, and wins over them. The file lists the common properties at the game's
+defaults, commented out: remove the `#` from one and change it. Merging a
+change restarts the server through Reloader, and `start.sh` saves the world
+before it stops.
+
+On every start, `start.sh` builds `serverconfig.xml` from:
+1. the game's own file on the variant's branch, which has a comment on every
+   property:
+   `kubectl -n games exec deploy/sdtd -c app -- cat /opt/sdtd/install/server/serverconfig.xml`;
+2. `settings.conf`: the shared lines, then the variant's section;
+3. the deployment's own properties, `SDTD_CFG_<Property>` in the
+   HelmRelease's env (`ServerPort`, `ServerVisibility`, the telnet ones,
+   `UserDataFolder`), and `ServerPassword` from 1Password. The Service, the
+   probes and the shutdown depend on these, so `settings.conf` can't set
+   them.
+
+It logs each property it sets, and where from. It stops the start, naming
+the line, on:
+- a name the branch's `serverconfig.xml` doesn't have;
+- a `[section]` that isn't a variant;
+- a property the deployment sets;
+- a `SandboxCode` with anything but the letters A to Z.
+
+**Gameplay on V3.** V3.0 moved 30 gameplay properties (`GameDifficulty`,
+`XPMultiplier`, `DayNightLength`, the `BloodMoon` ones, `LootAbundance`, ...)
+out of `serverconfig.xml` and into one `SandboxCode`. It encodes V3's 150
+sandbox options, which the game's `Data/Config/sandbox_overrides.xml` lists.
+`vanilla` and `modded` run V3. The overhauls' v2.6 and v1.4 still have the
+properties one by one, and no `SandboxCode`, so their sections list those
+instead.
+
+To make a code, in the game: New Game > Sandbox Options, set the options, and
+Copy Code. Then set `SandboxCode=` in the variant's section. A third-party
+web tool, the [7d2d.net generator](https://7d2d.net/7-days-to-die-sandbox-code-generator),
+also builds and decodes codes. The server shows what a code means:
+- every start logs `Sandbox Code:` and, under `Sandbox Options:`, each option
+  that differs from its default, such as
+  `Option RangedDamage: 9/150% (default: 7/100%)`;
+- the console's `gso` shows the running world's (`gso true`: all of them).
+
+Codes follow the game's list of options. The generator's page says V3.0
+codes decode to other values on V3.1 and later. `vanilla` and `modded`
+follow `public`, so after an update that changes the sandbox options, check
+the log's `Sandbox Options:` and make the code again.
+
+From local tests on V3.5.0 (2026-12-19), each on one save:
+- A changed code applies to an existing world at its next start, and the
+  world is kept.
+- The old properties don't work on V3. `XPMultiplier` was read in, then
+  reset by the sandbox when the world loaded. `start.sh` refuses them on
+  `public` anyway, since its file has none.
+- A code with any character but A to Z makes the game throw and never load
+  the world, a server that's never ready. `start.sh` refuses one. A cut-off
+  code does no harm: the incomplete part is dropped, and the log shows what
+  applied.
+- The game's default code, `AAAJABJACJADJARFBNC`, is "Adventurer": 150%
+  damage dealt to enemies, blocks and terrain, 75% damage taken, and
+  zombies that jog, not run, toward smells.
 
 ## Mods
 
@@ -180,15 +246,15 @@ How it's set up and what changed from vinanrra's scripts:
   also add a `libdl.so.2` mapping to Mono's config. That wasn't needed:
   BepInEx and the mod loaded without it. It reads options of its own from
   `serverconfig.xml` (`RecipeFilter`, `WanderingHordeFrequency`, ...), but
-  `start.sh` only sets properties the game's file has, so those keep the
-  mod's defaults.
+  `settings.conf` can't set them: `start.sh` refuses names the game's own
+  file lacks. They keep the mod's defaults.
 - **Darkness Falls.** Its worlds stay in
   `Mods/0-DarknessFallsCore/Worlds`, where the game finds them. vinanrra's
   image also copies them into `Data/Worlds`, which Darkness Falls' own
-  Prevent Default Worlds Folder mod then hides. The variant sets the four
-  values its own `serverconfig.xml` changes from the game's: EAC off,
-  `GameDifficulty` 2, `MaxSpawnedZombies` 100, and its world,
-  `DFalls-Navezgane`.
+  Prevent Default Worlds Folder mod then hides. Its section of
+  `settings.conf` sets the four values its own `serverconfig.xml` changes
+  from the game's: EAC off, `GameDifficulty` 2, `MaxSpawnedZombies` 100, and
+  its world, `DFalls-Navezgane`.
 
 ## Connecting
 
@@ -233,8 +299,9 @@ kubectl -n games port-forward deploy/sdtd 8081:8081
 telnet 127.0.0.1 8081      # then: help, lp (list players), saveworld, ...
 ```
 
-Don't set `TelnetPassword`. With a password the game listens on every
-address, and the shutdown would then have to log in.
+`TelnetPassword` stays empty: the HelmRelease fixes it, with the other
+telnet properties. With a password the game listens on every address, and
+the shutdown would then have to log in.
 
 To make someone an admin, run `admin add <player> 0` from the console. The
 player is a name or entity id while they're online, or `Steam_<steamid64>`.
@@ -279,6 +346,18 @@ built server folder):
   mod.
 - "StartGame done" came at 46s, using 2.7GB idle.
 - The shutdown saved over telnet, as for vanilla.
+
+**Settings** (the same day), with `start.sh` against each branch's own
+`serverconfig.xml` (V3.5.0, v2.6, v1.4) and a stub server:
+- each variant's file built with the repository's `settings.conf`, and was
+  valid XML;
+- each refusal above stopped the start, naming the line;
+- `&<>"`, `$HOME`, an `=` in a value, spaces around `=` and CRLF line ends
+  came through as written.
+
+Then the real V3.5.0 server, through `start.sh`, with `ServerMaxPlayerCount=4`
+and `SandboxCode=AAAJ` in `[vanilla]`. It ran with 4 slots and that code, and
+SIGTERM still saved and exited 0 in 2s.
 
 The test volume was btrfs, where copies are reflinks. So `mods` took 1-4s
 there; on Ceph it is a real copy of 7-10GB, once per change.

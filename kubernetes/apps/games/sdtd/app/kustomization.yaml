@@ -33,5 +33,13 @@ configMapGenerator:
     options:
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
+  # Read line by line by start.sh, never by bash, but its values are free
+  # text: a $ in a server name or message would reach Flux too.
+  - name: sdtd-settings
+    files:
+      - ./settings.conf
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
 generatorOptions:
   disableNameSuffixHash: true

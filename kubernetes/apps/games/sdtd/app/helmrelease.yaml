@@ -11,9 +11,9 @@
 # What runs is chosen by SDTD_VARIANT: vanilla, modded (server-side mods), or
 # one of the two overhauls vinanrra's image offered, undead-legacy and
 # darkness-falls (every player installs the same). Each is a pair of files in
-# ./variants: its Steam branch and serverconfig.xml overrides, and its mod
-# list. Each has its own save (GameName), so switching back resumes the old
-# world. README.md has the details.
+# ./variants, its Steam branch and its mod list, plus a section of
+# ./settings.conf, the game's settings. Each has its own save (GameName), so
+# switching back resumes the old world. README.md has the details.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -108,12 +108,14 @@ spec:
             env:
               TZ: ${TIMEZONE}
               SDTD_VARIANT: *variant
-              # SDTD_CFG_<Property> sets that property in serverconfig.xml,
-              # here or in the variant's file (which wins). The rest keep the
-              # game's defaults. ServerPassword comes from sdtd-secret.
+              # The deployment's own serverconfig.xml properties, which the
+              # Service, the probes and start.sh's shutdown depend on:
+              # SDTD_CFG_<Property> sets <Property>, and settings.conf (the
+              # game's settings, README.md "Settings") can't change these.
+              # ServerPassword comes from sdtd-secret the same way.
               SDTD_CFG_UserDataFolder: /opt/sdtd/data
-              SDTD_CFG_ServerName: BustedRNG
-              SDTD_CFG_ServerDescription: BustedRNG 7 Days to Die
+              # The Service's, the readiness probe's and towonel's.
+              SDTD_CFG_ServerPort: "26900"
               # Not listed. The game would advertise the address Steam sees
               # it connect from, which is the house's, not towonel's, and no
               # port is forwarded there. Players connect by name instead
@@ -121,10 +123,13 @@ spec:
               # at 0 or 1 (local test, 2026-12-19), so warden shows this
               # server from Kubernetes alone, with no player count.
               SDTD_CFG_ServerVisibility: "0"
-              # TelnetPassword stays empty, the game's default: telnet then
-              # listens on 127.0.0.1 only, which is what start.sh's shutdown
-              # and `kubectl port-forward` use. A password would open it on
-              # every address.
+              # start.sh saves and shuts down through telnet on 8081. With no
+              # password, the game's default, telnet listens on 127.0.0.1
+              # only, which is what that and `kubectl port-forward` use. A
+              # password would open it on every address.
+              SDTD_CFG_TelnetEnabled: "true"
+              SDTD_CFG_TelnetPort: "8081"
+              SDTD_CFG_TelnetPassword: ""
             envFrom:
               - secretRef:
                   name: sdtd-secret
@@ -253,4 +258,15 @@ spec:
                 readOnly: true
             app:
               - path: /config/variants
+                readOnly: true
+      # ./settings.conf, the game's settings. Reloader restarts the server
+      # when it changes, like any of these ConfigMaps.
+      settings:
+        type: configMap
+        name: sdtd-settings
+        advancedMounts:
+          sdtd:
+            app:
+              - path: /config/settings.conf
+                subPath: settings.conf
                 readOnly: true
