@@ -1,83 +1,188 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 ---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+#
+# 7 Days to Die, run straight from SteamCMD as uid 1000: no LinuxGSM, no root
+# entrypoint and no chown. The vinanrra image this replaces started as root,
+# rewrote users and ran `chown -R` over its home on every start, which is
+# where the permission trouble came from. Its saves, config and server files
+# shared one volume through subPaths, and the kubelet creates a missing
+# subPath directory as root after its fsGroup pass.
+#
+# What runs is chosen by SDTD_VARIANT: vanilla, modded (server-side mods), or
+# one of the two overhauls vinanrra's image offered, undead-legacy and
+# darkness-falls (every player installs the same). Each is a pair of files in
+# ./variants: its Steam branch and serverconfig.xml overrides, and its mod
+# list. Each has its own save (GameName), so switching back resumes the old
+# world. README.md has the details.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: &app sdtd
 spec:
   interval: 15m
-  timeout: 5m
-  maxHistory: 3
   chartRef:
     kind: OCIRepository
     name: app-template
-  install:
-    remediation:
-      retries: 3
-  upgrade:
-    cleanupOnFail: true
-    remediation:
-      strategy: rollback
-      retries: 3
-  uninstall:
-    keepHistory: false
   values:
-    controllers:
-      sdtd:
-        annotations:
-          reloader.stakater.com/auto: "true"
-        containers:
-          app:
-            nameOverride: *app
-            image:
-              repository: vinanrra/7dtd-server
-              tag: v0.10.0@sha256:dfd94fe7abd234c6ff42596fec3ff55b0e5fdb66b62c66a2275fce5cbd576efe
-            tty: true
-            env:
-              CHANGE_CONFIG_DIR_OWNERSHIP: NO
-              LINUXGSM_VERSION: v24.3.4
-              START_MODE: 1
-              VERSION: stable
-              TimeZone: ${TIMEZONE}
-              TEST_ALERT: NO
-              UPDATE_MODS: NO
-              MODS_URLS: ""
-              ALLOC_FIXES: NO
-              ALLOC_FIXES_UPDATE: NO
-              UNDEAD_LEGACY: NO
-              UNDEAD_LEGACY_VERSION: stable
-              UNDEAD_LEGACY_UPDATE: NO
-              DARKNESS_FALLS: NO
-              DARKNESS_FALLS_UPDATE: NO
-              DARKNESS_FALLS_URL: False
-              CPM: NO
-              CPM_UPDATE: NO
-              BEPINEX: NO
-              BEPINEX_UPDATE: NO
-              BACKUP: NO
-              BACKUP_HOUR: 5
-              BACKUP_MAX: 7
-              MONITOR: NO
-            securityContext:
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: false
-            resources:
-              requests:
-                cpu: 500m
-                memory: 6Gi
-              limits:
-                memory: 12Gi
     defaultPodOptions:
+      # Nothing in the pod talks to the Kubernetes API, and it runs code from
+      # outside: SteamCMD, mod archives and git trees.
       automountServiceAccountToken: false
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
+      # start.sh saves the world and shuts down over telnet on SIGTERM. That
+      # took 2s on a fresh world (local test, 2026-12-19); the rest is room
+      # for a big one.
+      terminationGracePeriodSeconds: 120
+    controllers:
+      sdtd:
+        # Left out of the manifest so a warden Stop survives a Helm upgrade
+        # (Deployments only; see windrose).
+        replicas: null
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          # Installs or updates the variant's Steam branch (16GB for V3.5.0),
+          # and downloads its zip sources (7GB for Undead Legacy).
+          install:
+            image: &steamcmd
+              repository: docker.io/cm2network/steamcmd
+              tag: steam-trixie@sha256:45f6515d6c4dcde659c9ad6872bdbeacd1bf5c4e7f241829c4d2f28fb5eda581
+            command: [bash, /scripts/install.sh]
+            env:
+              SDTD_VARIANT: &variant vanilla
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              capabilities: { drop: [ALL] }
+            resources:
+              requests:
+                cpu: 500m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+          # Fetches its git sources (Darkness Falls, 10GB). The steamcmd image
+          # has no git.
+          fetch:
+            dependsOn: install
+            image:
+              repository: docker.io/alpine/git
+              tag: v2.56.1@sha256:af4922c521d27bb75cb34e3c88c763134fec1d454a8e1f857a17558f5ea52fb1
+            command: [sh, /scripts/fetch.sh]
+            env:
+              SDTD_VARIANT: *variant
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+          # Builds the server folder from the branch and the sources, when one
+          # of them changed. Python for its zipfile: Undead Legacy's zip is
+          # past 4GB (zip64), and the steamcmd image has no unzip.
+          mods:
+            dependsOn: fetch
+            image:
+              repository: docker.io/library/python
+              tag: 3.15.3-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
+            command: [python3, -I, /scripts/mods.py]
+            env:
+              SDTD_VARIANT: *variant
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 100m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+        containers:
+          app:
+            image: *steamcmd
+            command: [bash, /scripts/start.sh]
+            env:
+              TZ: ${TIMEZONE}
+              SDTD_VARIANT: *variant
+              # SDTD_CFG_<Property> sets that property in serverconfig.xml,
+              # here or in the variant's file (which wins). The rest keep the
+              # game's defaults. ServerPassword comes from sdtd-secret.
+              SDTD_CFG_UserDataFolder: /opt/sdtd/data
+              SDTD_CFG_ServerName: BustedRNG
+              SDTD_CFG_ServerDescription: BustedRNG 7 Days to Die
+              # Not listed. The game would advertise the address Steam sees
+              # it connect from, which is the house's, not towonel's, and no
+              # port is forwarded there. Players connect by name instead
+              # (README.md). It also means no A2S answers: none on any port
+              # at 0 or 1 (local test, 2026-12-19), so warden shows this
+              # server from Kubernetes alone, with no player count.
+              SDTD_CFG_ServerVisibility: "0"
+              # TelnetPassword stays empty, the game's default: telnet then
+              # listens on 127.0.0.1 only, which is what start.sh's shutdown
+              # and `kubectl port-forward` use. A password would open it on
+              # every address.
+            envFrom:
+              - secretRef:
+                  name: sdtd-secret
+            securityContext: *securityContext
+            probes:
+              liveness:
+                enabled: false
+              startup:
+                enabled: false
+              # Ready once the game port is open, so the LoadBalancer sends
+              # nobody to a server still loading or generating a world.
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 26900
+                  periodSeconds: 10
+            resources:
+              # Idle with no players (local test, 2026-12-19): 1.9GB vanilla
+              # on Navezgane, 2.7GB Undead Legacy, 2.8GB Darkness Falls. The
+              # game asks for 6GB at minimum and 10-16GB for big worlds and
+              # overhauls; Undead Legacy's host asks 10-12GB.
+              requests:
+                cpu: "1"
+                memory: 4Gi
+              limits:
+                memory: 16Gi
     service:
-      7dtd:
+      app:
         controller: *app
         type: LoadBalancer
-        loadBalancerIP: 10.10.40.141
+        annotations:
+          io.cilium/lb-ipam-ips: 10.10.40.141
+          warden.dev/enabled: "true"
+          warden.dev/game: "sdtd"            # no query port: see ServerVisibility above
+          warden.dev/control: "true"
+          warden.dev/channels: "steam-servers"
+          warden.dev/password-env: "JOIN_SDTD"   # join password, spoilered on the panel
+          warden.dev/address: "sdtd.${SECRET_GAMING_DOMAIN}:26900"
+          # Split horizon, as for windrose: unifi-dns answers the LAN with
+          # the LoadBalancer address, the public record is the towonel edge.
+          external-dns.alpha.kubernetes.io/hostname: sdtd.${SECRET_GAMING_DOMAIN}
+          towonel.io/tunnel: enable
+          towonel.io/tunnel-ref: network/home-ops
+          towonel.io/game-tcp.tcp: "true"
+          towonel.io/game-tcp.public-port: "26900"
+          towonel.io/game-udp.udp: "true"
+          towonel.io/game-udp.public-port: "26900"
+          towonel.io/net-26901.udp: "true"
+          towonel.io/net-26901.public-port: "26901"
+          towonel.io/net-26902.udp: "true"
+          towonel.io/net-26902.public-port: "26902"
+        # The game's documented set. Bound in the local tests: TCP 26900 and
+        # UDP 26902 (LiteNetLib, the game traffic), plus UDP 26900 at
+        # ServerVisibility 1 on V3.5.0 and always on v1.4 and v2.6. 26901 is
+        # kept because the game documents it. v2.6 also binds UDP 11000,
+        # which the game does not document; it is not forwarded.
         ports:
           game-tcp:
             port: 26900
@@ -85,42 +190,66 @@ spec:
           game-udp:
             port: 26900
             protocol: UDP
-          steam-query1:
+          net-26901:
             port: 26901
             protocol: UDP
-          steam-query2:
+          net-26902:
             port: 26902
             protocol: UDP
-          webadmin:
-            port: 8080
-            protocol: TCP
-          telnet:
-            port: 8081
-            protocol: TCP
-          webserver:
-            port: 8082
-            protocol: TCP
     persistence:
-      saves:
-        existingClaim: *app
+      # The Steam branches, the sources' cache and the server folder.
+      # Downloaded again if lost, so not backed up (./pvc.yaml).
+      install:
+        existingClaim: sdtd-install
+        advancedMounts:
+          sdtd:
+            install:
+              - path: /opt/sdtd/install
+            fetch:
+              - path: /opt/sdtd/install
+            mods:
+              - path: /opt/sdtd/install
+            app:
+              - path: /opt/sdtd/install
+      # UserDataFolder: saves, generated worlds, serveradmin.xml. Backed up
+      # by kopiur (../ks.yaml).
+      data:
+        existingClaim: sdtd-data
         advancedMounts:
           sdtd:
             app:
-              - path: /home/sdtdserver/.local/share/7DaysToDie
-                subPath: 7DaysToDie
-              - path: /home/sdtdserver/lgsm/config-lgsm/sdtdserver
-                subPath: sdtdserver
-              - path: /home/sdtdserver/serverfiles
-                subPath: serverfiles
-      log:
-        type: emptyDir
+              - path: /opt/sdtd/data
+      scripts:
+        type: configMap
+        name: sdtd-scripts
         advancedMounts:
           sdtd:
+            install:
+              - path: /scripts
+                readOnly: true
+            fetch:
+              - path: /scripts
+                readOnly: true
+            mods:
+              - path: /scripts
+                readOnly: true
             app:
-              - path: /home/sdtdserver/log
-      backup:
-        type: emptyDir
+              - path: /scripts
+                readOnly: true
+      variants:
+        type: configMap
+        name: sdtd-variants
         advancedMounts:
           sdtd:
+            install:
+              - path: /config/variants
+                readOnly: true
+            fetch:
+              - path: /config/variants
+                readOnly: true
+            mods:
+              - path: /config/variants
+                readOnly: true
             app:
-              - path: /home/sdtdserver/lgsm/backup
+              - path: /config/variants
+                readOnly: true
