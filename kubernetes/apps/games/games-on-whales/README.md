@@ -425,7 +425,8 @@ work in r2modman too, so a mod set can be shared either way.
 preloaded into it (Doorstop, through `LD_PRELOAD`). The script that does it
 is `start_game_bepinex.sh`, from the BepInExPack_Valheim mod. Once:
 1. In Gale, pick Valheim and make (or import) a profile with your mods.
-   BepInExPack_Valheim comes in as a dependency.
+   BepInExPack_Valheim comes in as a dependency of any of them. A profile
+   with no mods has no pack, and Gale won't launch it modded.
 2. In Steam, set Valheim's Properties > Launch Options to
    `./start_game_bepinex.sh %command%`.
 3. Launch from Gale, not from Steam.
@@ -433,8 +434,11 @@ is `start_game_bepinex.sh`, from the BepInExPack_Valheim mod. Once:
 On each launch, Gale copies the pack's script and Doorstop's libraries into
 the game folder. It then runs
 `steam -applaunch 892970 --doorstop-enabled true --doorstop-target-assembly <profile>/BepInEx/core/BepInEx.Preloader.dll`,
-and the script reads exactly those two flags. Gale doesn't set the launch
-option itself; there is no code for it in 1.24.0.
+and the script reads exactly those two flags. Gale picks those flag names
+from the pack's `.doorstop_version` (4.6.0), which it installs into the
+profile with the rest of the pack. Without that file it would pass Doorstop
+3's `--doorstop-enable`/`--doorstop-target`, which the script ignores. Gale
+doesn't set the launch option itself; there is no code for it in 1.24.0.
 
 This comes from reading Gale 1.24.0's source and BepInExPack_Valheim
 5.4.2360 (2026-12-19), not from a run. Also untested: what a launch that
