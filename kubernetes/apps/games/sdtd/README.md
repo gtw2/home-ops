@@ -66,15 +66,19 @@ start.
 - `SDTD_BEPINEX=true`: preload BepInEx through Doorstop, as Undead Legacy
   needs.
 
-A variant's game settings, its save name and EAC among them, are its section
-of `app/settings.conf` ("Settings").
+A variant's game settings, its save name among them, are its section of
+`app/settings.conf` ("Settings").
 
-| Variant | Branch | EAC | Sources | Players install |
-| --- | --- | --- | --- | --- |
-| `vanilla` | `public` | on | none | nothing |
-| `modded` | `public` | on | XML modlets, server-only DLLs | nothing |
-| `undead-legacy` | `v2.6` | off | Undead Legacy 2.7.40 (zip, 7GB) | the same, on v2.6, without EAC |
-| `darkness-falls` | `v1.4` | off | Darkness Falls V6 (git, 10GB) | the same, on v1.4, without EAC |
+EasyAntiCheat is off on every variant, in the shared part of
+`settings.conf`: the game's Linux client can't join a server with it on
+(found joining, 2026-12-19).
+
+| Variant | Branch | Sources | Players install |
+| --- | --- | --- | --- |
+| `vanilla` | `public` | none | nothing |
+| `modded` | `public` | XML modlets, server-only DLLs | nothing |
+| `undead-legacy` | `v2.6` | Undead Legacy 2.7.40 (zip, 7GB) | the same, on v2.6, without EAC |
+| `darkness-falls` | `v1.4` | Darkness Falls V6 (git, 10GB) | the same, on v1.4, without EAC |
 
 The two overhauls are the ones vinanrra's image installs. Its docs list
 Ravenhearst, War of the Walkers and Age of Oblivion as "planned" only.
@@ -215,7 +219,7 @@ guide deletes the game's `Mods/`, and it brings its own `0_TFP_Harmony`.
 
 **Which variant a mod belongs in.**
 - **`modded`:** XML-only modlets, and DLL mods that run only on the server.
-  The server loads DLL mods with EAC on, and players need nothing.
+  The server loads DLL mods, and players need nothing.
 - **An overhaul:** anything with new models, sounds or UI, and any mod that
   players must also run. That makes it a variant of its own, as
   `undead-legacy` and `darkness-falls` are.
@@ -251,10 +255,10 @@ How it's set up and what changed from vinanrra's scripts:
 - **Darkness Falls.** Its worlds stay in
   `Mods/0-DarknessFallsCore/Worlds`, where the game finds them. vinanrra's
   image also copies them into `Data/Worlds`, which Darkness Falls' own
-  Prevent Default Worlds Folder mod then hides. Its section of
-  `settings.conf` sets the four values its own `serverconfig.xml` changes
-  from the game's: EAC off, `GameDifficulty` 2, `MaxSpawnedZombies` 100, and
-  its world, `DFalls-Navezgane`.
+  Prevent Default Worlds Folder mod then hides. Its own `serverconfig.xml`
+  changes four values from the game's. Its section of `settings.conf` sets
+  three: `GameDifficulty` 2, `MaxSpawnedZombies` 100, and its world,
+  `DFalls-Navezgane`. The fourth, EAC off, is shared by every variant.
 
 ## Connecting
 
