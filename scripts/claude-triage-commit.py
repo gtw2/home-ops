@@ -131,6 +131,137 @@ def threads_state(ids):
     return state
 
 
+def plan_pr(pr, wanted, outcome, has_app, push_limit, run_url):
+    """Check one pull request's edits, writing each thread's outcome into
+    outcome, and return the commit to make, or None. A failed gh call
+    raises; plan() catches it, so it costs this pull request alone."""
+    number, sha, branch = pr["number"], pr["sha"], pr["branch"]
+
+    def refuse_all(reason):
+        for reply in wanted:
+            outcome.setdefault(reply["thread"], reason)
+
+    live = json.loads(gh("api", f"repos/{REPO}/pulls/{number}"))
+    if (
+        live["state"] != "open"
+        or live["head"]["sha"] != sha
+        or live["head"]["ref"] != branch
+        or (live["head"]["repo"] or {}).get("full_name") != REPO
+        or not branch.startswith("renovate/")
+    ):
+        refuse_all("the pull request's head moved, or it closed, during triage")
+        return None
+    earlier = lines(gh(
+        "api", "--paginate", f"repos/{REPO}/pulls/{number}/commits",
+        "--jq", f'.[] | select(.commit.message | contains("{TRAILER}")) | .sha',
+    ))
+    if len(earlier) >= push_limit:
+        refuse_all(
+            f"this pull request already has {len(earlier)} commit(s) from this "
+            f"workflow, the most it makes ({push_limit})"
+        )
+        return None
+    changed = set(lines(gh(
+        "api", "--paginate", f"repos/{REPO}/pulls/{number}/files",
+        "--jq", '.[] | select(.status != "removed") | .filename',
+    )))
+    state = threads_state([reply["thread"] for reply in wanted])
+
+    # files: each file as the threads applied so far leave it. heads: as
+    # the head has it, fetched once.
+    files, heads, applied, links = {}, {}, [], []
+    for reply in wanted:
+        thread = reply["thread"]
+        unanswered, link = state.get(thread, (False, ""))
+
+        def refuse(reason):
+            outcome[thread] = reason
+
+        if reply.get("verdict") != "confirmed":
+            refuse("only the fix for a confirmed finding is committed")
+            continue
+        if not unanswered:
+            refuse("the thread was answered, resolved or outdated before the commit")
+            continue
+        edits = reply["edits"]
+        if not isinstance(edits, list) or len(edits) > MAX_EDITS:
+            refuse(f"its edits are not a list of at most {MAX_EDITS}")
+            continue
+        scratch, reason = dict(files), None
+        for edit in edits:
+            path, old, new = (edit.get(k) if isinstance(edit, dict) else None
+                              for k in ("path", "old", "new"))
+            if not all(isinstance(v, str) for v in (path, old, new)):
+                reason = "an edit is malformed"
+                break
+            reason = path_refusal(path, changed)
+            if reason:
+                break
+            if not old or old == new or max(len(old), len(new)) > MAX_TEXT:
+                reason = f"an edit to {path} is empty, changes nothing or is too long"
+                break
+            if path not in scratch and path in heads:
+                scratch[path] = heads[path]
+            if path not in scratch:
+                raw = gh(
+                    "api", "-H", "Accept: application/vnd.github.raw+json",
+                    f"repos/{REPO}/contents/{urllib.parse.quote(path)}?ref={sha}",
+                    raw=True,
+                )
+                try:
+                    scratch[path] = heads[path] = raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    reason = f"{path} is not UTF-8 text"
+                    break
+            count = scratch[path].count(old)
+            if count != 1:
+                reason = f"the text an edit replaces occurs {count} times in {path}, not once"
+                break
+            scratch[path] = scratch[path].replace(old, new, 1)
+        if not reason:
+            for path in {e["path"] for e in edits}:
+                reason = yaml_refusal(path, files.get(path, heads[path]), scratch[path])
+                if reason:
+                    break
+        if reason:
+            refuse(f"{reason}, so none of its edits were applied")
+            continue
+        files = scratch
+        applied.append(thread)
+        links.append(link)
+
+    if not applied:
+        return None
+    if not has_app:
+        for thread in applied:
+            outcome[thread] = ("the triage app's secrets (CLAUDE_TRIAGE_APP_ID and "
+                               "CLAUDE_TRIAGE_APP_PRIVATE_KEY) are not set")
+        return None
+    for thread in applied:
+        outcome[thread] = "planned"
+    n = len(applied)
+    return {
+        "number": number,
+        "branch": branch,
+        "sha": sha,
+        "headline": f"fix(triage): apply the fix for kritika's finding{'s' if n > 1 else ''}",
+        "body": "\n".join([
+            f"Claude Renovate Triage confirmed {'these findings' if n > 1 else 'this finding'} "
+            "and committed the edits from its reply after checking them:",
+            "",
+            *[f"- {link}" for link in links],
+            "",
+            f"Triage-Run: {run_url}",
+            TRAILER,
+        ]),
+        "threads": applied,
+        "files": [
+            {"path": p, "contents": base64.b64encode(t.encode()).decode()}
+            for p, t in sorted(files.items())
+        ],
+    }
+
+
 def plan():
     prs = json.loads(os.environ["PRS"])
     replies_dir = pathlib.Path(os.environ["REPLIES"])
@@ -140,7 +271,7 @@ def plan():
     planned, results = [], {}
 
     for pr in prs:
-        number, sha, branch = pr["number"], pr["sha"], pr["branch"]
+        number = pr["number"]
         found = set(pr["threads"])
         file = replies_dir / f"replies-{number}.json"
         if not file.is_file():
@@ -163,130 +294,19 @@ def plan():
             continue
         outcome = {}
         results[str(number)] = {"commit": None, "threads": outcome}
-
-        def refuse_all(reason):
+        try:
+            entry = plan_pr(pr, wanted, outcome, has_app, push_limit, run_url)
+        except (subprocess.CalledProcessError, ValueError, KeyError, TypeError) as err:
+            # Only the error's type: its text can quote an edit's path, which
+            # is Claude's text until it is checked.
+            kind = type(err).__name__
+            print(f"::warning::#{number}: planning stopped on {kind}, so nothing is committed to it")
             for reply in wanted:
-                outcome.setdefault(reply["thread"], reason)
-
-        live = json.loads(gh("api", f"repos/{REPO}/pulls/{number}"))
-        if (
-            live["state"] != "open"
-            or live["head"]["sha"] != sha
-            or live["head"]["ref"] != branch
-            or (live["head"]["repo"] or {}).get("full_name") != REPO
-            or not branch.startswith("renovate/")
-        ):
-            refuse_all("the pull request's head moved, or it closed, during triage")
+                if outcome.get(reply["thread"]) in (None, "planned"):
+                    outcome[reply["thread"]] = f"planning stopped on an error ({kind})"
             continue
-        earlier = lines(gh(
-            "api", "--paginate", f"repos/{REPO}/pulls/{number}/commits",
-            "--jq", f'.[] | select(.commit.message | contains("{TRAILER}")) | .sha',
-        ))
-        if len(earlier) >= push_limit:
-            refuse_all(
-                f"this pull request already has {len(earlier)} commit(s) from this "
-                f"workflow, the most it makes ({push_limit})"
-            )
-            continue
-        changed = set(lines(gh(
-            "api", "--paginate", f"repos/{REPO}/pulls/{number}/files",
-            "--jq", '.[] | select(.status != "removed") | .filename',
-        )))
-        state = threads_state([reply["thread"] for reply in wanted])
-
-        # files: each file as the threads applied so far leave it. heads: as
-        # the head has it, fetched once.
-        files, heads, applied, links = {}, {}, [], []
-        for reply in wanted:
-            thread = reply["thread"]
-            unanswered, link = state.get(thread, (False, ""))
-
-            def refuse(reason):
-                outcome[thread] = reason
-
-            if reply.get("verdict") != "confirmed":
-                refuse("only the fix for a confirmed finding is committed")
-                continue
-            if not unanswered:
-                refuse("the thread was answered, resolved or outdated before the commit")
-                continue
-            edits = reply["edits"]
-            if not isinstance(edits, list) or len(edits) > MAX_EDITS:
-                refuse(f"its edits are not a list of at most {MAX_EDITS}")
-                continue
-            scratch, reason = dict(files), None
-            for edit in edits:
-                path, old, new = (edit.get(k) if isinstance(edit, dict) else None
-                                  for k in ("path", "old", "new"))
-                if not all(isinstance(v, str) for v in (path, old, new)):
-                    reason = "an edit is malformed"
-                    break
-                reason = path_refusal(path, changed)
-                if reason:
-                    break
-                if not old or old == new or max(len(old), len(new)) > MAX_TEXT:
-                    reason = f"an edit to {path} is empty, changes nothing or is too long"
-                    break
-                if path not in scratch and path in heads:
-                    scratch[path] = heads[path]
-                if path not in scratch:
-                    raw = gh(
-                        "api", "-H", "Accept: application/vnd.github.raw+json",
-                        f"repos/{REPO}/contents/{urllib.parse.quote(path)}?ref={sha}",
-                        raw=True,
-                    )
-                    try:
-                        scratch[path] = heads[path] = raw.decode("utf-8")
-                    except UnicodeDecodeError:
-                        reason = f"{path} is not UTF-8 text"
-                        break
-                count = scratch[path].count(old)
-                if count != 1:
-                    reason = f"the text an edit replaces occurs {count} times in {path}, not once"
-                    break
-                scratch[path] = scratch[path].replace(old, new, 1)
-            if not reason:
-                for path in {e["path"] for e in edits}:
-                    reason = yaml_refusal(path, files.get(path, heads[path]), scratch[path])
-                    if reason:
-                        break
-            if reason:
-                refuse(f"{reason}, so none of its edits were applied")
-                continue
-            files = scratch
-            applied.append(thread)
-            links.append(link)
-
-        if not applied:
-            continue
-        if not has_app:
-            for thread in applied:
-                outcome[thread] = ("the triage app's secrets (CLAUDE_TRIAGE_APP_ID and "
-                                   "CLAUDE_TRIAGE_APP_PRIVATE_KEY) are not set")
-            continue
-        for thread in applied:
-            outcome[thread] = "planned"
-        n = len(applied)
-        planned.append({
-            "number": number,
-            "branch": branch,
-            "sha": sha,
-            "headline": f"fix(triage): apply the fix for kritika's finding{'s' if n > 1 else ''}",
-            "body": "\n".join([
-                f"Claude Renovate Triage confirmed {'these findings' if n > 1 else 'this finding'} "
-                "and committed the edits from its reply after checking them:",
-                "",
-                *[f"- {link}" for link in links],
-                "",
-                f"Triage-Run: {run_url}",
-                TRAILER,
-            ]),
-            "threads": applied,
-            "files": [
-                {"path": p, "contents": base64.b64encode(t.encode()).decode()}
-                for p, t in sorted(files.items())
-            ],
-        })
+        if entry:
+            planned.append(entry)
 
     (WORK / "plan.json").write_text(json.dumps(planned))
     (WORK / "results.json").write_text(json.dumps(results))
@@ -334,4 +354,8 @@ def commit():
 if __name__ == "__main__":
     if not shutil.which("gh") or not shutil.which("yq"):
         sys.exit("gh and yq must be on PATH")
-    {"plan": plan, "commit": commit}[sys.argv[1]]()
+    commands = {"plan": plan, "commit": commit}
+    command = commands.get(sys.argv[1] if len(sys.argv) > 1 else "")
+    if command is None:
+        sys.exit(f"usage: {sys.argv[0]} {{{'|'.join(commands)}}}")
+    command()

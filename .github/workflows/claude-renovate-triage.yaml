@@ -634,7 +634,8 @@ jobs:
       # commit can outdate any of those threads, the ones it fixes and others
       # on the same lines, so on it an outdated thread takes its reply anyway.
       # A reply with edits gets a line saying whether they were committed, in
-      # the commit job's words. An @dc-clanker in a reply would be a command
+      # the commit job's words, or that they were not when that job reported
+      # nothing on them (it failed). An @dc-clanker in a reply would be a command
       # to kritika, so the @ is dropped. Each head's "Claude Triage" status
       # then says what came of it.
       - name: Post the replies
@@ -758,9 +759,13 @@ jobs:
               verdict=$(jq -r .verdict <<<"$reply")
               severity=$(jq -r --arg t "$thread" '.[$t]' <<<"$open")
               outcome=$(jq -r --arg t "$thread" '.threads[$t] // ""' <<<"$ours")
-              note=$(jq -r --arg t "$thread" '
+              # As the commit job reads it: edits that are there and not empty.
+              edits=$(jq '(.edits // null) as $e | [null, false, 0, "", [], {}] | index([$e]) == null' <<<"$reply")
+              note=$(jq -r --arg t "$thread" --argjson edits "$edits" '
                   (.threads[$t] // "") as $o
-                  | if $o == "" then ""
+                  | if $o == "" and $edits then
+                      "**Not committed**: the commit job reported nothing on it (see the workflow run). Apply the fix by hand."
+                    elif $o == "" then ""
                     elif $o == "committed" then
                       "**Committed** by this workflow as [`\(.commit.oid[:7])`](\(.commit.url)). kritika reviews it next."
                     elif $o == "planned" then
