@@ -43,7 +43,7 @@ spec:
       server:
         strategy: RollingUpdate
         annotations:
-          secret.reloader.stakater.com/reload: immich-secret
+          secret.reloader.stakater.com/reload: immich-app-secret
           configmap.reloader.stakater.com/reload: immich-configmap
         pod:
           enableServiceLinks: false
@@ -61,7 +61,7 @@ spec:
               pullPolicy: IfNotPresent
             envFrom:
               - secretRef:
-                  name: immich-secret
+                  name: immich-init-db-secret
             # Every Immich container gets this. The server decodes uploaded
             # photos and videos (sharp/libvips, ffmpeg, exiftool), so it is
             # where an exploited parser would run, with write access to the
@@ -87,7 +87,7 @@ spec:
               IMMICH_CONFIG_FILE: /config/immich-config.yaml
             envFrom:
               - secretRef:
-                  name: immich-secret
+                  name: immich-app-secret
               - configMapRef:
                   name: immich-configmap
             probes:
@@ -130,7 +130,6 @@ spec:
       machine-learning:
         strategy: Recreate
         annotations:
-          secret.reloader.stakater.com/reload: immich-secret
           configmap.reloader.stakater.com/reload: immich-configmap
         pod:
           enableServiceLinks: false
@@ -146,9 +145,10 @@ spec:
             image:
               repository: ghcr.io/immich-app/immich-machine-learning
               tag: v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
+            # No secret: machine learning reads only MACHINE_LEARNING_*,
+            # IMMICH_HOST/PORT/LOG_LEVEL, NO_COLOR and DEVICE
+            # (immich_ml/config.py, v4.0.0).
             envFrom:
-              - secretRef:
-                  name: immich-secret
               - configMapRef:
                   name: immich-configmap
             env:
