@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/postgresql.cnpg.io/clusterimagecatalog_v1.json
+# The image of each Postgres major for clusters built on components/cnpg, and
+# the extension images that go with it. A cluster names an extension, and CNPG
+# fills in the rest from the entry for the cluster's major, including at
+# pg_upgrade. Add the next major as its own entry before raising CNPG_MAJOR.
+apiVersion: postgresql.cnpg.io/v1
+kind: ClusterImageCatalog
+metadata:
+  name: postgresql
+spec:
+  images:
+    # Bookworm, like immich17: CloudNativePG's major upgrade needs the same
+    # Debian release on both sides.
+    - major: 18
+      image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:3ae1bbf4c8773c831772b1bb0417d85b2fdb47d8cd7776fbc14db664b14341f7
+      extensions:
+        # VectorChord as an image volume extension, from the pgsty fork that
+        # took over after TensorChord's 1.1.1. Raise the tag first, and the
+        # vchord version in each Database resource once every instance runs
+        # it: the new library works with the old extension, and the old image
+        # has no update script to the new one.
+        - name: vchord
+          image:
+            reference: ghcr.io/home-operations/vchord:1.5.0@sha256:97b4a1aa15b65c29fa97e84b4270cb235e7bd39e80d4a4b2e91d9fa17997566d
+          # The image keeps Debian's paths rather than CNPG's default
+          # /extensions/vchord/lib and /extensions/vchord/share, and ships a
+          # build for every major under them.
+          dynamic_library_path:
+            - /usr/lib/postgresql/18/lib/
+          extension_control_path:
+            - /usr/share/postgresql/18/

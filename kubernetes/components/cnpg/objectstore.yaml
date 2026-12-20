@@ -3,21 +3,30 @@
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
 metadata:
-  name: kritika-garage
+  name: ${APP}-postgres
 spec:
   configuration:
-    destinationPath: s3://postgresql/
+    # Each major's folder is s3://postgresql/${APP}/pg<major>/.
+    destinationPath: s3://postgresql/${APP}/
     endpointURL: http://garage.storage.svc.cluster.local:3900
     s3Credentials:
       accessKeyId:
-        name: kritika-postgres-garage
+        name: ${APP}-postgres-s3
         key: aws-access-key-id
       secretAccessKey:
-        name: kritika-postgres-garage
+        name: ${APP}-postgres-s3
         key: aws-secret-access-key
     data:
       compression: bzip2
     wal:
       compression: bzip2
       maxParallel: 8
+  instanceSidecarConfiguration:
+    # The sidecars peaked at 151-172MiB in the week to 2026-12-20, during the
+    # midnight base backups of postgres17, immich17 and kritika-postgres.
+    resources:
+      requests:
+        cpu: 10m
+      limits:
+        memory: 256Mi
   retentionPolicy: 30d

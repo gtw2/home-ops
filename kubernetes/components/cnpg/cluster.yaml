@@ -1,0 +1,71 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/postgresql.cnpg.io/cluster_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ${APP}-postgres
+  annotations:
+    # A rebuild restores from the folder it then archives to (see bootstrap
+    # below), and the empty-archive check would refuse that folder. The
+    # restored cluster goes on in a new timeline, so its WAL does not
+    # overwrite the history it restored from.
+    cnpg.io/skipEmptyWalArchiveCheck: enabled
+spec:
+  instances: 2
+  # The image, and the extension images, for this major come from the
+  # postgresql catalog (apps/database/cloudnative-pg/catalog). Raising
+  # CNPG_MAJOR runs pg_upgrade.
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql
+    major: ${CNPG_MAJOR}
+  # Update the standby first, then switch over to it, rather than restart the
+  # primary in place. This rejects an update that changes the image and the
+  # Postgres parameters at once: apply them one at a time.
+  primaryUpdateMethod: switchover
+  affinity:
+    # A node-local storage class with both instances on one node would take
+    # both down with that node.
+    podAntiAffinityType: required
+  postgresql:
+    # A commit waits for the standby while it is healthy, so a failover loses
+    # nothing; with the standby down, writes go on without it.
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
+  storage:
+    size: ${CNPG_CAPACITY:=5Gi}
+    storageClass: openebs-hostpath
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: ${CNPG_MEMORY:=1Gi}
+  # Resize the pods in place when the resources change, rather than roll them.
+  resourcesUpdateStrategy: inPlace
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: ${APP}-postgres
+        # One folder per major, because pg_upgrade restarts the timeline at 1.
+        serverName: pg${CNPG_MAJOR}
+  # Read only when the Cluster is created: a rebuild restores the latest base
+  # backup from the folder above and replays the archived WAL. A first deploy
+  # has nothing to restore; see the readme.
+  bootstrap:
+    recovery:
+      source: ${APP}-postgres-backup
+      # The owner defaults to the database's name. CNPG keeps its password in
+      # step with ${APP}-postgres-app, which it creates if it is missing.
+      database: ${APP}
+  externalClusters:
+    - name: ${APP}-postgres-backup
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: ${APP}-postgres
+          serverName: pg${CNPG_MAJOR}

@@ -3,13 +3,15 @@
 apiVersion: postgresql.cnpg.io/v1
 kind: ScheduledBackup
 metadata:
-  name: kritika
+  name: ${APP}-postgres
 spec:
   schedule: "@daily"
+  # Also back up as soon as this is created, so a new folder has a base
+  # backup to restore from at once.
   immediate: true
   backupOwnerReference: self
   method: plugin
   pluginConfiguration:
     name: barman-cloud.cloudnative-pg.io
   cluster:
-    name: kritika-postgres
+    name: ${APP}-postgres
