@@ -10,14 +10,22 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
+  components:
+    - ../../../../components/cnpg
+    - ../../../../components/cnpg/vchord
   dependsOn:
-    - name: cloudnative-pg
+    - name: cloudnative-pg-catalog
       namespace: database
     - name: cloudnative-pg-plugin-barman-cloud
       namespace: database
     - name: external-secrets-stores
       namespace: external-secrets
   path: ./kubernetes/apps/kritika-system/kritika/db
+  postBuild:
+    substitute:
+      APP: kritika
+      CNPG_CAPACITY: 10Gi
+      CNPG_MAJOR: "18"
   prune: true
   sourceRef:
     kind: GitRepository
