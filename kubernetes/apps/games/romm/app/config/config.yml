@@ -88,34 +88,12 @@ filesystem:
     default: "{platform}/roms/{game}"
     firmware: "{platform}/bios"
 system:
+  # Folders named with a RomM slug or a Batocera/ES-DE alias (platform_slugs.py
+  # and platform_aliases.py in RomM's backend/utils) need no entry. Every
+  # library folder but this one already is. It keeps the IGDB slug it was
+  # created with, which RomM 5.5 does not know, so without this it scanned as
+  # a custom platform with no IGDB id and no metadata matching. RomM finds the
+  # platform by folder name, so the existing row is renamed in place.
   platforms:
-    bbc: bbcmicro
-    dreamcast: dc
-    gamecube: ngc
-    gamegear: gamegear
-    gb: gb
-    gba: gba
-    gbc: gbc
-    lynx: lynx
-    mame: arcade
-    megadrive: genesis-slash-megadrive
-    n64: n64
-    neogeo: neogeoaes
-    nes: nes
-    pcengine: turbografx16--1
-    ps2: ps2
-    ps3: ps3
-    psp: psp
-    psx: ps
-    saturn: saturn
-    sega32x: sega-32x
-    segacd: segacd
-    snes: snes
-    switch: switch
-    wii: wii
-    wiiu: wiiu
-    wswan: wonderswan
-    wswanc: wonderswan-color
-    xbox: xbox
-    zxspectrum: zxs
+    genesis-slash-megadrive: genesis
   versions: {}
