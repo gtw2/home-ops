@@ -6,6 +6,6 @@ resources:
   - ./cluster.yaml
   - ./gatus.yaml
   - ./objectstore.yaml
-  - ./prometheusrule.yaml
+  - ./podmonitor.yaml
   - ./scheduledbackup.yaml
   - ./service.yaml

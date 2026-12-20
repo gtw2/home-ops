@@ -5,6 +5,12 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: kritika-postgres
+  annotations:
+    # A rebuild restores from the folder it then archives to (see bootstrap
+    # below), and the empty-archive check would refuse that folder. The
+    # restored cluster goes on in a new timeline, so its WAL does not
+    # overwrite the history it restored from.
+    cnpg.io/skipEmptyWalArchiveCheck: enabled
 spec:
   instances: 2
   imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:3ae1bbf4c8773c831772b1bb0417d85b2fdb47d8cd7776fbc14db664b14341f7
@@ -56,14 +62,28 @@ spec:
       isWALArchiver: true
       parameters:
         barmanObjectName: kritika-garage
-        # Note: serverName version needs to be incremented
-        # when recovering from an existing cnpg cluster
+        # Keep it, the recovery source and the external cluster on the same
+        # folder (see database/cloudnative-pg/readme.md). A major upgrade
+        # starts a new one, because pg_upgrade restarts the timeline at 1.
         serverName: kritika-postgres-v1
+  # Read only when the Cluster is created: a rebuild restores the latest base
+  # backup from the folder above and replays the archived WAL. The cluster
+  # was first created with initdb, with the same database, owner and secret.
   bootstrap:
-    initdb:
+    recovery:
+      source: kritika-postgres-v1
       database: kritika
       # The owner role. It must not be a superuser; the Database resource
-      # creates the extensions as superuser on its behalf.
+      # creates the extensions as superuser on its behalf. CNPG keeps its
+      # password in step with the secret, and left out these would default
+      # to app and kritika-postgres-app, the secret of kritika_app.
       owner: kritika
       secret:
         name: kritika-postgres-credentials
+  externalClusters:
+    - name: kritika-postgres-v1
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: kritika-garage
+          serverName: kritika-postgres-v1
