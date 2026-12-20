@@ -1,7 +1,9 @@
 # '*Zone.Identifier' without the colon: files copied from Windows left 0-byte
 # Zone.Identifier files beside ROMs as name:Zone.Identifier, name-Zone.Identifier
-# and name_Zone.Identifier. RomM's own exclusion covers only the first; the
-# second was scanned as a Wii ROM, the third counted as a file of a Switch game.
+# and name_Zone.Identifier. RomM's built-in exclusion is '*:Zone.Identifier'
+# (DEFAULT_EXCLUDED_FILES in config_manager.py), so it covers only the first;
+# the second was scanned as a Wii ROM, the third counted as a file of a Switch
+# game.
 exclude:
   platforms:
   - _info.txt
@@ -96,8 +98,10 @@ system:
   # and platform_aliases.py in RomM's backend/utils) need no entry. Every
   # library folder but this one already is. It keeps the IGDB slug it was
   # created with, which RomM 5.5 does not know, so without this it scanned as
-  # a custom platform with no IGDB id and no metadata matching. RomM finds the
-  # platform by folder name, so the existing row is renamed in place.
+  # a custom platform with no IGDB id and no metadata matching. A scan finds the
+  # platform row by folder name (fs_slug) and keeps its id; only the slug comes
+  # from this binding. So the row's slug becomes genesis while its fs_slug, the
+  # firmware path and its ROMs stay as they are.
   platforms:
     genesis-slash-megadrive: genesis
   versions: {}
