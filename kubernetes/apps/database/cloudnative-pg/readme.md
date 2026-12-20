@@ -42,7 +42,8 @@ sub-component does this (below).
 
 Never run a second Cluster that archives to a live Cluster's folder, such as a
 restore test. Give a test Cluster its own `serverName`, and restore it from
-the live folder through its external cluster.
+the live folder through its external cluster. A test Cluster built on the cnpg
+component gets its own folder from an `APP` of its own.
 
 ## Major upgrades
 
@@ -84,7 +85,7 @@ variables in `postBuild.substitute`:
 
 | Variable        | Required | Default | Meaning                           |
 | --------------- | -------- | ------- | --------------------------------- |
-| `APP`           | yes      |         | Names the cluster, database, owner and folder |
+| `APP`           | yes      |         | Names the cluster, database, owner and folder; unique across namespaces, as the bucket is shared |
 | `CNPG_MAJOR`    | yes      |         | Postgres major, a catalog entry  |
 | `CNPG_CAPACITY` | no       | `5Gi`   | Volume size of each instance      |
 | `CNPG_MEMORY`   | no       | `1Gi`   | Memory limit of each instance     |

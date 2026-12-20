@@ -8,9 +8,12 @@ spec:
   groups:
     - name: ${APP}-postgres-initdb.rules
       rules:
-        # Critical because only critical alerts notify, and this one exists
-        # to prompt the change that removes the component. The ScheduledBackup
-        # takes the first backup as soon as the cluster exists.
+        # This rule exists only while the initdb sub-component is attached, so
+        # the expression need only say that a base backup exists: the plugin
+        # reports the metric as 0 until the folder holds one. The component's
+        # ScheduledBackup takes it as soon as the cluster exists. Critical
+        # because only critical alerts notify, and this one exists to prompt
+        # the change that removes the sub-component.
         - alert: PostgresInitdbBootstrap
           annotations:
             description: ${APP}-postgres has a base backup but still bootstraps with initdb, so a rebuild would start empty. Remove the cnpg/initdb component from its Flux Kustomization.
