@@ -4,6 +4,12 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: immich17
+  annotations:
+    # A rebuild restores from the folder it then archives to (see bootstrap
+    # below), and the empty-archive check would refuse that folder. The
+    # restored cluster goes on in a new timeline, so its WAL does not
+    # overwrite the history it restored from.
+    cnpg.io/skipEmptyWalArchiveCheck: enabled
 spec:
   instances: 3
   # CloudNativePG's standard image, with VectorChord mounted from its own
@@ -78,22 +84,19 @@ spec:
       isWALArchiver: true
       parameters:
         barmanObjectName: immich-garage
-        # Note: serverName version needs to be incremented
-        # when recovering from an existing cnpg cluster
+        # One folder per Postgres major, because pg_upgrade restarts the
+        # timeline at 1. Keep it, the recovery source and the external cluster
+        # on the same folder (see database/cloudnative-pg/readme.md).
         serverName: immich-pg18-v1
-  # Note: previousCluster needs to be set to the name of the previous
-  # cluster when recovering from an existing cnpg cluster
+  # Read only when the Cluster is created: a rebuild restores the latest base
+  # backup from the folder above and replays the archived WAL.
   bootstrap:
-    # initdb:
-    #   postInitSQL:
-    #     - CREATE EXTENSION IF NOT EXISTS vchord CASCADE;
     recovery:
-      source: immich17-v6
-  # Note: externalClusters is needed when recovering from an existing cnpg cluster
+      source: immich-pg18-v1
   externalClusters:
-    - name: immich17-v6
+    - name: immich-pg18-v1
       plugin:
         name: barman-cloud.cloudnative-pg.io
         parameters:
           barmanObjectName: immich-garage
-          serverName: immich17-v6
+          serverName: immich-pg18-v1
