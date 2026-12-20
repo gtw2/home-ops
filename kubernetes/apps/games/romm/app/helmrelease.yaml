@@ -36,9 +36,11 @@ spec:
               repository: ghcr.io/home-operations/postgres-init
               tag: "19.0"
               pullPolicy: IfNotPresent
+            # Its own secret: the superuser password stays out of the app's
+            # environment (externalsecret.yaml).
             envFrom:
               - secretRef:
-                  name: *secret
+                  name: romm-init-db-secret
         containers:
           app:
             image:
