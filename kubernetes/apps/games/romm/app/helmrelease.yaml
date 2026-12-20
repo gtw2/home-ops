@@ -72,6 +72,11 @@ spec:
               # session and CSRF cookies can be marked Secure. The homepage
               # widget's in-cluster HTTP call uses a bearer token, not a cookie.
               ROMM_SESSION_SECURE_COOKIE: "true"
+              # /run is an emptyDir for the read-only root filesystem below.
+              # The kubelet creates it root-owned and world-writable, which
+              # s6-overlay's preinit refuses as a non-root user unless this
+              # is set.
+              S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES: "1"
               # Chunked web uploads stage 10MiB parts under resources/tmp on the
               # 8Gi data PVC by default, and RomM only clears an abandoned one
               # after a fixed 24h. Four parallel uploads stalled at ~1.8GiB each
@@ -115,12 +120,21 @@ spec:
             # an exploited parser would run in. It already runs as uid 1000
             # with no effective capabilities, and the image has no setuid,
             # setgid or file-capability binaries (checked in 5.4.1), so
-            # neither setting below changes what RomM itself can do; they
-            # take away what an attacker could regain. The root filesystem
-            # stays writable: RomM's paths outside its volumes were not
-            # mapped.
+            # neither the privilege-escalation nor the capabilities setting
+            # changes what RomM itself can do; they take away what an
+            # attacker could regain.
+            #
+            # The root filesystem is read-only. The image leaves
+            # /etc/gunicorn/gunicorn.conf.py world-writable, and gunicorn runs
+            # that file as Python whenever s6 restarts the server, so a
+            # writable root is a place to plant code. Outside its volumes
+            # RomM writes only /run (s6) and /etc/nginx/conf.d (nginx's
+            # envsubst), both on the tmp emptyDir below; nginx keeps its temp
+            # and pid files in /tmp. Checked in 5.5.2, in the image's docker/
+            # scripts and with a find over the running pod.
             securityContext:
               allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
               capabilities:
                 drop:
                   - ALL
@@ -172,15 +186,20 @@ spec:
       # archive that unpacks to a huge size fills the node disk and gets other
       # pods on the node evicted; with one, only this pod is evicted. The
       # largest file in the library is 25.8GiB (2026-11-27), so 64Gi fits two
-      # of those uploading at once.
+      # of those uploading at once. /run and /etc/nginx/conf.d live here too,
+      # for the read-only root filesystem; together they hold a few KiB.
       tmp:
         type: emptyDir
         sizeLimit: 64Gi
         advancedMounts:
           romm:
             app:
+              - path: /etc/nginx/conf.d
+                subPath: nginx-conf
               - path: /romm/config
                 subPath: config
+              - path: /run
+                subPath: run
               - path: /tmp
                 subPath: tmp
       games:
