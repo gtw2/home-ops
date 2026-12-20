@@ -30,9 +30,9 @@ spec:
             image:
               repository: ghcr.io/home-operations/postgres-init
               tag: "19.0"
-            envFrom: &envFrom
+            envFrom:
               - secretRef:
-                  name: radarr-secret
+                  name: radarr-init-db-secret
         containers:
           app:
             image:
@@ -57,7 +57,9 @@ spec:
               RADARR__SERVER__PORT: &port 80
               RADARR__UPDATE__BRANCH: develop
               TZ: ${TIMEZONE}
-            envFrom: *envFrom
+            envFrom:
+              - secretRef:
+                  name: radarr-secret
             probes:
               liveness: &probes
                 enabled: true

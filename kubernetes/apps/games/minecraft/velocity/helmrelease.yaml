@@ -40,9 +40,9 @@ spec:
             image:
               repository: ghcr.io/home-operations/postgres-init
               tag: "19.0"
-            envFrom: &envFrom
+            envFrom:
               - secretRef:
-                  name: minecraft-velocity-secret
+                  name: minecraft-velocity-init-db-secret
         containers:
           app:
             nameOverride: *app
@@ -103,7 +103,9 @@ spec:
               # PLUGINS: |-
               #   https://github.com/FeuSalamander/Vmessage/releases/download/1.6.2/Vmessage.jar
             #    https://download.luckperms.net/1643/velocity/LuckPerms-Velocity-5.5.55.jar
-            envFrom: *envFrom
+            envFrom:
+              - secretRef:
+                  name: minecraft-velocity-secret
             securityContext:
               allowPrivilegeEscalation: false
               capabilities:

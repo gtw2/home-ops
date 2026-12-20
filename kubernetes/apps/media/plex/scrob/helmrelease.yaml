@@ -27,9 +27,9 @@ spec:
             image:
               repository: ghcr.io/home-operations/postgres-init
               tag: "19.0"
-            envFrom: &envFrom
+            envFrom:
               - secretRef:
-                  name: "{{ .Release.Name }}-secret"
+                  name: "{{ .Release.Name }}-init-db-secret"
         containers:
           app:
             image:
@@ -49,7 +49,9 @@ spec:
               OIDC_IDENTIFIER_FIELD: email
               OIDC_AUTO_CREATE_USERS: "true"
               OIDC_DISABLE_PASSWORD_LOGIN: "false"
-            envFrom: *envFrom
+            envFrom:
+              - secretRef:
+                  name: "{{ .Release.Name }}-secret"
             resources:
               requests:
                 cpu: 10m

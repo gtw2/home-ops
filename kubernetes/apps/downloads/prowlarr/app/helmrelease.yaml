@@ -27,9 +27,9 @@ spec:
             image:
               repository: ghcr.io/home-operations/postgres-init
               tag: "19.0"
-            envFrom: &envFrom
+            envFrom:
               - secretRef:
-                  name: prowlarr-secret
+                  name: prowlarr-init-db-secret
         containers:
           app:
             image:
@@ -54,7 +54,9 @@ spec:
               PROWLARR__SERVER__PORT: &port 80
               PROWLARR__UPDATE__BRANCH: develop
               TZ: ${TIMEZONE}
-            envFrom: *envFrom
+            envFrom:
+              - secretRef:
+                  name: prowlarr-secret
             probes:
               liveness: &probes
                 enabled: true
