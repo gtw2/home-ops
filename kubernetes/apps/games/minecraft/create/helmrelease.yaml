@@ -96,8 +96,7 @@ spec:
               MAX_TICK_TIME: "-1"
               # USES_PLUGINS: "true"
               # MC version + loader are resolved from the modpack manifest;
-              # left here as fallback / for renovate to pin against.
-              # renovate: depName=minecraft datasource=custom.minecraft versioning=semver-coerced
+              # left here as a fallback.
               VERSION: 1.21.1
               MOTD: "Our seasonal Create mod server"
               DIFFICULTY: normal
