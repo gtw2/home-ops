@@ -18,11 +18,14 @@ replays the archived WAL, and archives on into the same folder in a new
 timeline. The empty-archive check would refuse a folder that already holds
 backups, so each Cluster sets `cnpg.io/skipEmptyWalArchiveCheck: enabled`.
 
-| Cluster            | Namespace        | ObjectStore       | Folder (`serverName`) |
-| ------------------ | ---------------- | ----------------- | --------------------- |
-| `postgres17`       | `database`       | `postgres-garage` | `postgres-pg18-v1`    |
-| `immich17`         | `media`          | `immich-garage`   | `immich-pg18-v1`      |
-| `kritika-postgres` | `kritika-system` | `kritika-garage`  | `kritika-postgres-v1` |
+| Cluster            | Namespace        | ObjectStore        | Folder in `s3://postgresql/` |
+| ------------------ | ---------------- | ------------------ | ---------------------------- |
+| `postgres17`       | `database`       | `postgres-garage`  | `postgres-pg18-v1`           |
+| `immich17`         | `media`          | `immich-garage`    | `immich-pg18-v1`             |
+| `kritika-postgres` | `kritika-system` | `kritika-postgres` | `kritika/pg18`               |
+
+Clusters built on the cnpg component (below) archive to
+`<app>/pg<major>`.
 
 The restore stops at the last archived WAL file. Before a planned rebuild,
 archive the current one:
@@ -34,7 +37,8 @@ kubectl cnpg psql <cluster> -n <namespace> -- -c 'select pg_switch_wal();'
 A Cluster created for the first time has no backup to restore. Create it with
 `bootstrap.initdb` and without the annotation, so that the empty-archive check
 still guards its folder. Once the first base backup exists, change it to
-`recovery` and add the annotation.
+`recovery` and add the annotation. For a component cluster, the `initdb`
+sub-component does this (below).
 
 Never run a second Cluster that archives to a live Cluster's folder, such as a
 restore test. Give a test Cluster its own `serverName`, and restore it from
@@ -52,3 +56,53 @@ has nothing to restore:
 ```sh
 kubectl cnpg backup <cluster> -n <namespace> --method plugin --plugin-name barman-cloud.cloudnative-pg.io
 ```
+
+For a cluster built on the cnpg component, add the next major to the catalog
+first, then raise `CNPG_MAJOR`. The folder follows the major
+(`<app>/pg<major>`), and CloudNativePG takes the extension images for the new
+major from the catalog during `pg_upgrade`.
+
+## The cnpg component
+
+[`components/cnpg`](../../../components/cnpg/) gives an app a CloudNativePG
+cluster of its own, `<app>-postgres`, adapted from
+[onedr0p's](https://github.com/onedr0p/home-ops/tree/main/kubernetes/components/cnpg).
+CloudNativePG creates the database and its owner, both named after the app,
+and writes the owner's credentials to the Secret `<app>-postgres-app`, with
+the keys `host`, `port`, `dbname`, `user`, `password`, `uri` and `jdbc-uri`
+(`host` is the `-rw` service's short name; `fqdn-uri` uses the full one). There is no
+superuser, so the app needs no postgres-init container.
+
+The component holds the Cluster (2 instances, synchronous when the standby is
+healthy, switchover updates, one instance per node on `openebs-hostpath`), its
+ObjectStore and S3 credentials, a PodMonitor and a daily ScheduledBackup. The
+image of each major, with its extension images, comes from the `postgresql`
+ClusterImageCatalog in [`catalog/`](./catalog/).
+
+The app's Flux Kustomization for its database adds the component and sets the
+variables in `postBuild.substitute`:
+
+| Variable        | Required | Default | Meaning                           |
+| --------------- | -------- | ------- | --------------------------------- |
+| `APP`           | yes      |         | Names the cluster, database, owner and folder |
+| `CNPG_MAJOR`    | yes      |         | Postgres major, a catalog entry  |
+| `CNPG_CAPACITY` | no       | `5Gi`   | Volume size of each instance      |
+| `CNPG_MEMORY`   | no       | `1Gi`   | Memory limit of each instance     |
+
+It must depend on `cloudnative-pg-catalog` and
+`cloudnative-pg-plugin-barman-cloud` (namespace `database`), so that the
+catalog and the plugin exist before the Cluster.
+
+Sub-components:
+
+- `cnpg/vchord` loads VectorChord, with its image from the catalog. A Database
+  resource creates the extension.
+- `cnpg/initdb` is for the first deploy: it creates an empty database with
+  `initdb`. The ScheduledBackup takes a base backup as soon as the cluster
+  exists. Remove the sub-component after that, in a second change; until then
+  the `PostgresInitdbBootstrap` alert fires.
+
+Patch the Cluster by kind, not by name, in the app's own `kustomization.yaml`:
+its name is still `${APP}-postgres` when kustomize runs, and the parent
+Kustomization's defaults replace a Flux Kustomization's `patches`. kritika's
+database does this to keep its own owner Secret.

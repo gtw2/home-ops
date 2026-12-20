@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# For the first deploy of a cluster, which has no backup to restore: create an
+# empty database with initdb. Remove this component once the first base backup
+# exists; the alert fires until then. Without the annotation, the empty-archive
+# check still guards the folder, so a cluster rebuilt with this left on cannot
+# archive over its backups.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - ./prometheusrule.yaml
+patches:
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+    patch: |-
+      - op: remove
+        path: /metadata/annotations/cnpg.io~1skipEmptyWalArchiveCheck
+      - op: replace
+        path: /spec/bootstrap
+        value:
+          initdb:
+            database: ${APP}
+      - op: remove
+        path: /spec/externalClusters
