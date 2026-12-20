@@ -6,8 +6,12 @@ metadata:
   name: immich17
 spec:
   instances: 3
-  # Vectorchord Image
-  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18.6-1.1.1@sha256:c7672bc011351a587cc292a94aac7eeebb593ed2e120077bd9c9944c9467db93
+  # CloudNativePG's standard image, with VectorChord mounted from its own
+  # image below, as on kritika-postgres. TensorChord's cloudnative-vectorchord
+  # images stopped at 18.6 with vchord 1.1.1: no 18.7 and no 19. Stay on
+  # bookworm: CloudNativePG's major upgrade needs the same Debian release on
+  # both sides.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:3ae1bbf4c8773c831772b1bb0417d85b2fdb47d8cd7776fbc14db664b14341f7
   primaryUpdateStrategy: unsupervised
   # Update a replica, then switch over to it, rather than restart the primary
   # in place: an in-place restart took postgres17 down for about 2.5 minutes
@@ -29,8 +33,33 @@ spec:
       shared_buffers: 2048MB
       pg_stat_statements.max: "10000"
       pg_stat_statements.track: all
+    extensions:
+      # VectorChord as an image volume extension, from the pgsty fork that
+      # took over after TensorChord's 1.1.1. The image ships a build for every
+      # Postgres major under Debian's paths, so these paths name the major:
+      # change them with imageName at a major upgrade.
+      #
+      # immich-server updates the extension itself at its next start after a
+      # new library arrives: it drops clip_index and face_index, runs ALTER
+      # EXTENSION vchord UPDATE, and rebuilds both. Until then the newer
+      # library serves the older catalog version.
+      #
+      # 18 of the extension's functions are still recorded as
+      # '$libdir/vchord', from its 0.x installs, and no update script
+      # rewrites them. That is harmless: Postgres 18 strips '$libdir/' when
+      # it loads a function's library, and Postgres 19's pg_upgrade does the
+      # same in its library check. A bare LOAD '$libdir/vchord' would fail.
+      - name: vchord
+        image:
+          reference: ghcr.io/home-operations/vchord:1.5.0@sha256:97b4a1aa15b65c29fa97e84b4270cb235e7bd39e80d4a4b2e91d9fa17997566d
+        # The image keeps Debian's paths rather than CNPG's default
+        # /extensions/vchord/lib and /extensions/vchord/share.
+        dynamic_library_path:
+          - /usr/lib/postgresql/18/lib/
+        extension_control_path:
+          - /usr/share/postgresql/18/
     shared_preload_libraries:
-      - "vchord.so"
+      - vchord
   nodeMaintenanceWindow:
     inProgress: false
     reusePVC: true

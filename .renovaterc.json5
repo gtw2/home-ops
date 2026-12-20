@@ -91,7 +91,6 @@
       description: 'Disable Postgres major updates for CNPG Clusters',
       matchPackageNames: [
         'ghcr.io/cloudnative-pg/postgresql',
-        'ghcr.io/tensorchord/cloudnative-vectorchord',
       ],
       matchUpdateTypes: [
         'major',
