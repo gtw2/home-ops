@@ -16,7 +16,7 @@ spec:
       grafana.internal/instance: grafana
   # Single-GPU detail: utilisation by engine, NVENC sessions/FPS/latency,
   # VRAM, power, clocks, throttle reasons and per-process use.
-  url: https://grafana.com/api/dashboards/14574/revisions/20/download
+  url: https://grafana.com/api/dashboards/14574/revisions/21/download
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
 apiVersion: grafana.integreatly.org/v1beta1
