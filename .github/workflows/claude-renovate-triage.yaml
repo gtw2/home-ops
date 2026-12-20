@@ -24,7 +24,7 @@ name: Claude Renovate Triage
 # model. Commit checks the edits (scripts/claude-triage-commit.py) and commits
 # them with the triage app, whose token exists only in the step that commits.
 # Publish posts the replies to the threads the first job found and nowhere
-# else. A reply that dismisses a minor finding is posted as gtw2, with a token
+# else. A reply that dismisses a finding is posted as gtw2, with a token
 # limited to this repository's pull requests, because kritika ignores replies
 # from bots; everything else as github-actions[bot] (see that job).
 #
@@ -651,16 +651,19 @@ jobs:
           #
           # Only a dismissal needs it: a reply that shows a finding wrong ends
           # it, while confirming one or asking a person ends nothing. So the
-          # token posts only "wrong" and "outdated" on findings kritika rated
-          # P2 or lower, and each of those dismisses the finding as if gtw2
-          # had answered, with nobody reading it first. Claude reads text
-          # anyone can write, so a prompt-injected verdict could do the same.
-          # P0 and P1 findings (33 of the 146 threads on Renovate pull
-          # requests in the 30 days to 2026-12-06), any without a severity
-          # badge, and "confirmed" and "needs-human" go out as
-          # github-actions[bot] for gtw2 to answer, and the head's status
-          # counts them. The severity is read from kritika's comment, not
-          # from Claude.
+          # token posts "wrong" and "outdated", whatever the finding's
+          # severity, and each of those dismisses the finding as if gtw2 had
+          # answered, with nobody reading it first. Claude reads text anyone
+          # can write, so a prompt-injected verdict could do the same. That is
+          # accepted because gtw2 merges every pull request this workflow
+          # answers: Main Protection requires no approval, and the first job
+          # skips the ones Renovate merges itself. kritika's approval is then
+          # a signal that both reviewers agree, read before that merge, not a
+          # gate. Until 2026-12-19 P0 and P1 findings were left for gtw2 to
+          # answer as well, which kept that signal off pull requests both
+          # reviewers had cleared. "confirmed" and "needs-human" still go out
+          # as github-actions[bot] for gtw2 to answer, and the head's status
+          # counts them.
           #
           # Unset, every reply goes out as github-actions[bot], with a
           # warning. Expired, the replies it would post fail, and the head
@@ -733,7 +736,8 @@ jobs:
             # The threads still open with nobody's answer, each with the
             # severity on kritika's badge: <img alt="P1" ...>, or **[P1]**
             # when its dashboard has no public URL (Severity.Badge in
-            # internal/review/render.go). "" if neither, which counts as severe.
+            # internal/review/render.go), "" if neither. It is only reported
+            # in the run's summary.
             open=$(jq -n --arg query "$threads_query" --argjson ids "$found" \
                 '{query: $query, variables: {ids: $ids}}' \
               | gh api graphql --input - \
@@ -775,7 +779,7 @@ jobs:
                 '(.body | gsub("@dc-clanker"; "dc-clanker"; "i"))
                  + (if $note == "" then "" else "\n\n" + $note end)
                  + "\n\n" + $footer' <<<"$reply")
-              if [[ -n $REPLY_TOKEN && $verdict =~ ^(wrong|outdated)$ && $severity =~ ^[2-9]$ ]]; then
+              if [[ -n $REPLY_TOKEN && $verdict =~ ^(wrong|outdated)$ ]]; then
                 token=$REPLY_TOKEN as="reply token"
               else
                 token=$GH_TOKEN as="github-actions[bot]"
