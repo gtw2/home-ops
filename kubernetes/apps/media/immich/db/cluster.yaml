@@ -74,11 +74,6 @@ spec:
       cpu: 500m
     limits:
       memory: 4Gi
-  monitoring:
-    enablePodMonitor: true
-    podMonitorMetricRelabelings:
-      - { sourceLabels: ["cluster"], targetLabel: cnpg_cluster, action: replace }
-      - { regex: cluster, action: labeldrop }
   plugins:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true
