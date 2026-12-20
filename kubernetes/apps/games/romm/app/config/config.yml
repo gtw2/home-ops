@@ -1,3 +1,7 @@
+# '*Zone.Identifier' without the colon: files copied from Windows left 0-byte
+# Zone.Identifier files beside ROMs as name:Zone.Identifier, name-Zone.Identifier
+# and name_Zone.Identifier. RomM's own exclusion covers only the first; the
+# second was scanned as a Wii ROM, the third counted as a file of a Switch game.
 exclude:
   platforms:
   - _info.txt
@@ -9,7 +13,7 @@ exclude:
   - '*.Stfolder'
   - '*.txt'
   - '*syncthing*'
-  - '*:Zone.Identifier'
+  - '*Zone.Identifier'
   roms:
     multi_file:
       names:
@@ -27,7 +31,7 @@ exclude:
       - '*manuals'
       - .Stfolder
       - '*syncthing*'
-      - '*:Zone.Identifier'
+      - '*Zone.Identifier'
       parts:
         extensions:
         - txt
@@ -41,7 +45,7 @@ exclude:
         - .Stfolder
         - '*syncthing*'
         - syncthing
-        - '*:Zone.Identifier'
+        - '*Zone.Identifier'
         names:
         - data.xml
         - ._*
@@ -51,7 +55,7 @@ exclude:
         - '*manuals'
         - syncthing
         - '*syncthing*'
-        - '*:Zone.Identifier'
+        - '*Zone.Identifier'
     single_file:
       extensions:
       - xml
@@ -66,7 +70,7 @@ exclude:
       - '*.Stfolder'
       - '*syncthing*'
       - syncthing
-      - '*:Zone.Identifier'
+      - '*Zone.Identifier'
       names:
       - info.txt
       - ._*
@@ -82,7 +86,7 @@ exclude:
       - '*manuals'
       - '*.Stfolder'
       - syncthing
-      - '*:Zone.Identifier'
+      - '*Zone.Identifier'
 filesystem:
   structure:
     default: "{platform}/roms/{game}"
