@@ -217,9 +217,10 @@ One step at a time, each with a check before the next.
    and 48200 (wolf's defaults, and what the node listened on 2026-12-02).
    Keep 48984 and 48989 closed: they are wolf's own GameStream ports, which
    nothing uses under Fenrir (the proxy answers instead, and the agent
-   reaches wolf through its unix socket). Only the workstation is allowed today, by
-   MAC through UniFi's "Workstation to Infra"; other devices (Default, Wifi,
-   the IoT TVs, WireGuard) need a policy of their own first.
+   reaches wolf through its unix socket). The workstation is allowed by MAC
+   through UniFi's "Workstation to Infra", and WireGuard clients through the
+   two "Game streaming from VPN" policies (see "Remote players"). Devices on
+   Default, Wifi or the IoT network need a policy of their own first.
 
    Then pair. The proxy waits only **30 seconds** for the PIN, so follow its
    log *before* clicking the host in Moonlight:
@@ -241,11 +242,13 @@ One step at a time, each with a check before the next.
 ### Remote players
 
 People outside the LAN come in through the UniFi gateway's WireGuard server,
-one client per device, on a tunnel that routes only the GPU node. A gateway
-policy must first let WireGuard clients reach `10.10.40.26` on the GameStream
-ports above; none does yet. The tunnel's `AllowedIPs` is the client's own
-setting and limits nothing: the gateway's policies decide what a WireGuard
-client can reach.
+one client per device, on a tunnel that routes only the GPU node. Two gateway
+policies, "Game streaming from VPN (TCP)" and "(UDP)", let every WireGuard
+client reach `10.10.40.26` on the GameStream ports above and nothing else on
+it. They were added on 2026-12-19 and sit above "Block new VPN to Infra",
+which would otherwise drop the connections. The tunnel's `AllowedIPs` is the
+client's own setting and limits nothing: the gateway's policies decide what a
+WireGuard client can reach.
 
 1. In UniFi, add a WireGuard client for the device and download its config.
 2. Run `task games:wireguard-share CONF=<download> EMAIL=<their address>`.
