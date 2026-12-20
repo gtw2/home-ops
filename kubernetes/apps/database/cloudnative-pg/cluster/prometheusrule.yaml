@@ -47,15 +47,42 @@ spec:
           for: 1m
           labels:
             severity: warning
+        # Only critical alerts notify. A WAL file that cannot be archived
+        # stays on the primary's volume until it is, and a rebuild restores
+        # no further than the last archived one. The 15 minutes let a Garage
+        # restart pass.
         - alert: LastFailedArchiveTime
           annotations:
             description: Archiving failed for {{ $labels.pod }}
             summary: Checks the last time archiving failed. Will be < 0 when it has not failed.
           expr: |-
             (cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time) > 1
-          for: 1m
+          for: 15m
           labels:
-            severity: warning
+            severity: critical
+        # Every cluster takes a base backup @daily (midnight UTC), so 36 hours
+        # is one missed backup and half a day. The plugin's metric has no
+        # cluster label, so take it from the pod name. The second half fires
+        # for a scraped cluster that has no backup at all.
+        - alert: PostgresBackupTooOld
+          annotations:
+            description: The newest base backup of {{ $labels.namespace }}/{{ $labels.cnpg_cluster }} is more than 36 hours old, or it has none.
+            summary: A CloudNativePG cluster has no recent base backup.
+          expr: |-
+            (
+              time() - max by (namespace, cnpg_cluster) (
+                label_replace(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp, "cnpg_cluster", "$1", "pod", "(.+)-[0-9]+")
+              ) > 36 * 3600
+            )
+            or
+            (
+              max by (namespace, cnpg_cluster) (cnpg_collector_up)
+              unless on (namespace, cnpg_cluster)
+              label_replace(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp, "cnpg_cluster", "$1", "pod", "(.+)-[0-9]+")
+            )
+          for: 1h
+          labels:
+            severity: critical
         - alert: DatabaseDeadlockConflicts
           annotations:
             description: There are over 10 deadlock conflicts in {{ $labels.pod }}
