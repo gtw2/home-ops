@@ -35,3 +35,6 @@ spec:
     - name: ac75b432e26a02fd46cd1d8ad76a39f846787bf133e0ae968a28440288d4a90f
     # Greg's phone, over WireGuard (192.168.200.2, user "Greg"), 2026-12-20.
     - name: 9ac0a5fc657d06fd1e4c043b1ce230ed9e56bc8be1480459c4452f15e5f43612
+    # mobile-sky, the ROG Ally on Bazzite, over Wifi (192.168.10.139, user
+    # "Greg"), 2026-12-20.
+    - name: de6d290f81003e4bfdfabbb5b32c2ad0e9de78a21e8e6395721b0b35cde7f324

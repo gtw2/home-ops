@@ -220,7 +220,11 @@ One step at a time, each with a check before the next.
    reaches wolf through its unix socket). The workstation is allowed by MAC
    through UniFi's "Workstation to Infra", and WireGuard clients through the
    two "Game streaming from VPN" policies (see "Remote players"). Devices on
-   Default, Wifi or the IoT network need a policy of their own first.
+   Default, Wifi or the IoT network need a policy of their own first, like
+   the ROG Ally's "Game streaming from mobile-sky" (TCP and UDP): matched by
+   its MACs, to `10.10.40.26` on the ports above only. Bazzite's Wi-Fi uses a
+   randomized MAC by default, so the policy lists that one and the hardware
+   MAC.
 
    Then pair. The proxy waits only **30 seconds** for the PIN, so follow its
    log *before* clicking the host in Moonlight:
