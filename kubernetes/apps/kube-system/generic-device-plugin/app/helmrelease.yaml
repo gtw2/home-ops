@@ -53,8 +53,9 @@ spec:
           app:
             image:
               repository: ghcr.io/squat/generic-device-plugin
-              # Upstream publishes only commit tags and latest.
-              tag: 0ae0011@sha256:6fd8023741b24c0302a97153605ff77f4d55535a4b5a8b0c8502b208e8310525
+              # Release tags since 0.3.0 (2026-12-18), beside a tag per commit;
+              # Renovate follows the releases.
+              tag: 0.3.0@sha256:6c3365006b4319e95ee76fd3bf0fab3230262843d4b6643575533b407756c598
             args:
               # Set explicitly rather than left to the plugin's default, so the
               # resource name cannot drift from the devic.es/uinput that the
