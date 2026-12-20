@@ -1,5 +1,9 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+# The one rule set for every CloudNativePG cluster, immich17 and
+# kritika-postgres included: no expression matches on namespace or cluster,
+# and Prometheus does not scope rules to their own namespace (no
+# enforcedNamespaceLabel).
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

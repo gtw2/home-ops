@@ -7,6 +7,5 @@ resources:
   - ./gatus.yaml
   - ./objectstore.yaml
   - ./podmonitor.yaml
-  - ./prometheusrule.yaml
   - ./scheduledbackup.yaml
   - ./service.yaml
