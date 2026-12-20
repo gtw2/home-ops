@@ -165,6 +165,13 @@
       ],
     },
     {
+      description: 'Track Enshrouded on its proton-vX.Y.Z tags. Docker versioning cannot read the prefix, so the image ran on the floating proton-latest tag with nothing tracking it. proton-latest and latest do not match',
+      matchPackageNames: [
+        'sknnr/enshrouded-dedicated-server',
+      ],
+      versioning: 'regex:^proton-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
+    },
+    {
       description: 'Version prompp on its own release, with the Prometheus base prefix optional. Up to 0.4.0 tags were <Prometheus base>-<release> (2.53.2-0.2.6), which docker versioning reads as a suffix that never matches; since 0.5.0 they are the bare release (0.8.20), whose base is 2.55.1. The base moves with the release, so a PR crossing one needs the usual review; none automerge. The -amd64, -arm64 and -rc tags do not match',
       matchPackageNames: [
         'docker.io/prompp/prompp',
