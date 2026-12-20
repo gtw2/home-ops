@@ -222,9 +222,10 @@ One step at a time, each with a check before the next.
    two "Game streaming from VPN" policies (see "Remote players"). Devices on
    Default, Wifi or the IoT network need a policy of their own first, like
    the ROG Ally's "Game streaming from mobile-sky" (TCP and UDP): matched by
-   its MACs, to `10.10.40.26` on the ports above only. Bazzite's Wi-Fi uses a
-   randomized MAC by default, so the policy lists that one and the hardware
-   MAC.
+   its hardware MAC, to `10.10.40.26` on the ports above only. Bazzite's Wi-Fi
+   uses a randomized MAC by default, so the Ally's home Wi-Fi connection is
+   pinned to the hardware one (`nmcli connection modify <name>
+   802-11-wireless.cloned-mac-address permanent`).
 
    Then pair. The proxy waits only **30 seconds** for the PIN, so follow its
    log *before* clicking the host in Moonlight:
@@ -306,6 +307,13 @@ reach the host more easily than from an unprivileged pod.
 **What it covers.** Xbox-style pads, which wolf creates by default, as evdev
 devices. Not DualSense emulation, whose `/dev/hidraw*` node lives outside
 `/dev/input`.
+
+**Handheld clients (Bazzite, SteamOS).** Start Moonlight from Game Mode, as a
+non-Steam game. Steam then hands it a virtual Xbox pad, and wolf makes "Wolf
+X-Box One (virtual) pad". Started from Desktop Mode, Steam's desktop layout
+turns the controls into mouse and keyboard, so Big Picture still responds but
+no pad reaches wolf: games and Moonlight's quit combo (Select + Start + L1 +
+R1) see no controller. Both seen on the ROG Ally on 2026-12-20.
 
 **Testing it.**
 1. Apply the Talos rule: `task talos:apply-node NODE=tower`.
