@@ -68,6 +68,10 @@ spec:
               SCHEDULED_RESCAN_CRON: "0 3 * * *"
               LAUNCHBOX_API_ENABLED: "true"
               ROMM_DB_DRIVER: postgresql
+              # Browsers only reach RomM over HTTPS (envoy-external), so the
+              # session and CSRF cookies can be marked Secure. The homepage
+              # widget's in-cluster HTTP call uses a bearer token, not a cookie.
+              ROMM_SESSION_SECURE_COOKIE: "true"
               # Chunked web uploads stage 10MiB parts under resources/tmp on the
               # 8Gi data PVC by default, and RomM only clears an abandoned one
               # after a fixed 24h. Four parallel uploads stalled at ~1.8GiB each
