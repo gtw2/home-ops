@@ -23,7 +23,8 @@ spec:
           app:
             image:
               repository: rhavinx/starrupture
-              tag: latest
+              # Upstream publishes only latest.
+              tag: latest@sha256:66a11da97aff4f23cf35df1ca394224658292ad060bd9ad56f6854170dbecb6b
             env:
               TZ: ${TIMEZONE}
               PUID: 1000

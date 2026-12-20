@@ -28,7 +28,9 @@ spec:
           app:
             image:
               repository: sknnr/enshrouded-dedicated-server
-              tag: proton-latest
+              # Versioned by a regex in .renovaterc.json5: docker versioning
+              # cannot read the proton-v prefix.
+              tag: proton-v2.4.0@sha256:ff808e4c00a78ef82c659798f3dfaced53e908f44b978e802b4f8cff02cf7bba
             env:
               SERVER_NAME: "BustedRNG"
               GAME_PORT: &game_port 15636

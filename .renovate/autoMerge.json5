@@ -23,7 +23,9 @@
       automerge: true,
       automergeType: "pr",
       matchUpdateTypes: ["minor", "patch"],
-      matchPackageNames: ["/kube-prometheus-stack/", "/grafana/"],
+      // Not Grafana itself (grafana-operator/instance/grafana.yaml): a minor
+      // can migrate its database, so it opens a PR to review like any app.
+      matchPackageNames: ["/kube-prometheus-stack/", "/grafana/", "!/^(docker\\.io/)?grafana/grafana$/"],
       ignoreTests: false,
     },
     {

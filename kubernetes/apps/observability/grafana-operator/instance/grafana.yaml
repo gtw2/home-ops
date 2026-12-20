@@ -8,6 +8,9 @@ metadata:
     # Every GrafanaDashboard / GrafanaDatasource in this repo selects on this
     grafana.internal/instance: grafana
 spec:
+  # The tag of docker.io/grafana/grafana the operator deploys. Upgrades open
+  # a PR (.renovate/autoMerge.json5): a minor can migrate the database.
+  # renovate: datasource=docker depName=docker.io/grafana/grafana
   version: 12.3.1
   # Admin credentials come from grafana-secret below; the operator reads them
   # out of the deployment env (including secretKeyRef) to talk to the instance.
