@@ -55,7 +55,7 @@ spec:
               imagePullPolicy: IfNotPresent
               envFrom:
                 - secretRef:
-                    name: grafana-secret
+                    name: grafana-init-db-secret
           containers:
             - name: grafana
               env:

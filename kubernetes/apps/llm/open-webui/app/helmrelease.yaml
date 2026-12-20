@@ -20,9 +20,9 @@ spec:
             image:
               repository: ghcr.io/home-operations/postgres-init
               tag: "19.0"
-            envFrom: &envFrom
+            envFrom:
               - secretRef:
-                  name: "{{ .Release.Name }}-secret"
+                  name: "{{ .Release.Name }}-init-db-secret"
         containers:
           app:
             image:

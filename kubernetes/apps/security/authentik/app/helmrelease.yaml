@@ -75,7 +75,7 @@ spec:
           image: ghcr.io/home-operations/postgres-init:19.0
           envFrom:
             - secretRef:
-                name: *secret
+                name: authentik-init-db-secret
       autoscaling:
         enabled: true
         minReplicas: 1
