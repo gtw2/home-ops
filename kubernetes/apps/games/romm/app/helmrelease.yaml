@@ -34,7 +34,7 @@ spec:
           01-init-db:
             image:
               repository: ghcr.io/home-operations/postgres-init
-              tag: "19.0"
+              tag: "19.0@sha256:b49e2f1f373d932ab41614633ac89fa506e5d21bb13cc18d9c96ca026e51f502"
               pullPolicy: IfNotPresent
             # Its own secret: the superuser password stays out of the app's
             # environment (externalsecret.yaml).
@@ -45,7 +45,7 @@ spec:
           app:
             image:
               repository: ghcr.io/rommapp/romm
-              tag: 5.5.2
+              tag: 5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076
             env:
               TZ: ${TIMEZONE}
               # Downloads need a logged-in session or credentials. With this
@@ -59,8 +59,8 @@ spec:
               ENABLE_SCHEDULED_CONVERT_IMAGES_TO_WEBP: "true"
               ENABLE_SCHEDULED_RESCAN: "true"
               ENABLE_SCHEDULED_RETROACHIEVEMENTS_PROGRESS_SYNC: "true"
-              ENABLE_SCHEDULED_UPDATE_LAUNCHBOX_METADATA: "true" #chron set to 5m by default
-              ENABLE_SCHEDULED_UPDATE_MAME_XML: "false"
+              # Daily at 04:00, SCHEDULED_UPDATE_LAUNCHBOX_METADATA_CRON's default.
+              ENABLE_SCHEDULED_UPDATE_LAUNCHBOX_METADATA: "true"
               ENABLE_SCHEDULED_UPDATE_SWITCH_TITLEDB: "false"
               HASHEOUS_API_ENABLED: true
               PLAYMATCH_API_ENABLED: true
