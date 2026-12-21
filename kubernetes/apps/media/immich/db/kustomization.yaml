@@ -55,6 +55,8 @@ patches:
           shared_buffers: 512MB
           pg_stat_statements.max: "10000"
           pg_stat_statements.track: all
+      # At least shared_buffers above: CNPG's webhook rejects a lower request,
+      # so raise the two together.
       - op: replace
         path: /spec/resources/requests/memory
         value: 512Mi
