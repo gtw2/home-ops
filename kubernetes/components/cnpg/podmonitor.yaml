@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/podmonitor_v1.json
 # The relabelings match the other clusters, so the CloudNativePG dashboard and
-# the rules in apps/database/cloudnative-pg/cluster pick this one up.
+# the rules in apps/database/cloudnative-pg/app pick this one up.
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
