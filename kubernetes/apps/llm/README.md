@@ -9,7 +9,8 @@ trimmed to the parts this cluster can actually run today.
 llmkube/            # operator: Model + InferenceService CRDs, shared model cache,
                     # priority classes, the AMD DRA ResourceClaimTemplate
 litellm-operator/   # operator: LiteLLMProxy / LiteLLMModel / LiteLLMVirtualKey CRDs
-litellm/app/        # the proxy, its database, and the models it serves
+litellm/database/   # litellm-postgres, its CloudNativePG cluster (components/cnpg)
+litellm/app/        # the proxy and the models it serves
   qwen3.8-flash-next-gufo.yaml  # Model + InferenceService + LiteLLMModel, the active model (gufo)
   qwen3.8-flash-next.yaml  # the same model on the llama.cpp fork
   qwen3.6-35b-a3b.yaml     # the alternative; kustomization.yaml picks one
