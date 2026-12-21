@@ -36,12 +36,12 @@ spec:
             - port: "53"
               protocol: TCP
 
-    # DB_HOSTNAME, for the server and its init-db container (immich17-rw).
-    # Every instance of the cluster, so a switchover does not cut it off.
+    # DB_HOSTNAME (immich-postgres-rw). Every instance of the cluster, so a
+    # switchover does not cut it off.
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: media
-            cnpg.io/cluster: immich17
+            cnpg.io/cluster: immich-postgres
       toPorts:
         - ports:
             - port: "5432"

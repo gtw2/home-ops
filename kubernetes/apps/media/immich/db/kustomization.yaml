@@ -9,3 +9,65 @@ resources:
   - ./podmonitor.yaml
   - ./scheduledbackup.yaml
   - ./service.yaml
+# immich-postgres comes from components/cnpg, which Flux adds; it is still
+# named ${APP}-postgres when this runs. Match it by name, not by kind, since
+# immich17 is a Cluster here too. Not in the Flux Kustomization's patches: the
+# parent's defaults patch replaces that list. For the same reason VectorChord
+# is added here rather than by components/cnpg/vchord, which patches every
+# Cluster by kind and would replace immich17's own vchord entry; use the
+# component once immich17 is gone.
+#
+# The immich role is a superuser, restored with the data (postgres-init created
+# it with -s). Immich needs that only to update vchord itself when a newer
+# library arrives; without it, it drops clip_index and face_index, fails the
+# ALTER EXTENSION and won't start. It is kept for now. Dropping it means CNPG
+# must update vchord instead, through a Database resource whose version moves
+# in the same change as the catalog image. It also closes a gap: a superuser
+# can run programs in the database container, whose service account can read
+# the backup credentials every cluster shares.
+patches:
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+      name: .+-postgres
+    patch: |-
+      # What components/cnpg/vchord adds: the extension, with its image and
+      # paths for the major from the postgresql catalog, preloaded.
+      - op: add
+        path: /spec/postgresql/extensions
+        value:
+          - name: vchord
+      - op: add
+        path: /spec/postgresql/shared_preload_libraries
+        value:
+          - vchord
+      # max_connections at least immich17's 300: a physical restore refuses a
+      # lower value than the source's. Backends peaked at 22 over 14 days.
+      # shared_buffers was 2048MB, but CNPG rejects a memory request below it,
+      # and the database is 143 MB; 512MB holds it with room to grow. The rest
+      # are immich17's.
+      - op: add
+        path: /spec/postgresql/parameters
+        value:
+          auto_explain.log_min_duration: 10s
+          max_connections: "300"
+          max_wal_size: 512MB
+          shared_buffers: 512MB
+          pg_stat_statements.max: "10000"
+          pg_stat_statements.track: all
+      - op: replace
+        path: /spec/resources/requests/memory
+        value: 512Mi
+  # Temporary: the first creation restores immich17's latest backup and its
+  # WAL. Remove this once immich-postgres has a backup of its own in
+  # immich/pg18; until then a rebuild would restore immich17's data.
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+      name: .+-postgres
+    patch: |-
+      - op: replace
+        path: /spec/externalClusters/0/plugin/parameters
+        value:
+          barmanObjectName: immich-garage
+          serverName: immich-pg18-v1
