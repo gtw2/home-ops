@@ -20,11 +20,14 @@ spec:
         namespace: network
         sectionName: https
   env:
+    # Spend logs, virtual keys and the UI's session state live in
+    # litellm-postgres, litellm's own CloudNativePG cluster (components/cnpg),
+    # which writes its owner's connection URI here.
     - name: DATABASE_URL
       valueFrom:
         secretKeyRef:
-          name: litellm
-          key: DATABASE_URL
+          name: litellm-postgres-app
+          key: uri
     - name: LITELLM_LOG
       value: INFO
     - name: LITELLM_MODE

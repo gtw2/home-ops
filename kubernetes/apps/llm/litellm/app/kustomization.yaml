@@ -5,7 +5,6 @@ kind: Kustomization
 resources:
   - ./externalsecret.yaml
   - ./pvc.yaml
-  - ./job.yaml
   - ./litellmproxy.yaml
   - ./httproute-metrics.yaml
   - ./servicemonitor.yaml
