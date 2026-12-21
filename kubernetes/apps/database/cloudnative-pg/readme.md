@@ -2,9 +2,10 @@
 
 ## S3 Configuration
 
-Backups go to Garage through the Barman Cloud plugin (`cluster/objectstore.yaml`):
-the `postgresql` bucket, with the `cnpg-key` access key stored in the 1Password
-item `garage-cnpg`. Creating the bucket and key is covered in
+Backups go to Garage through the Barman Cloud plugin, each Cluster through an
+ObjectStore of its own (the cnpg component's, or `media/immich/db/` for
+immich17): the `postgresql` bucket, with the `cnpg-key` access key stored in
+the 1Password item `garage-cnpg`. Creating the bucket and key is covered in
 [the Garage readme](../../storage/garage/readme.md#buckets-and-keys).
 
 ## Restores
@@ -20,7 +21,6 @@ backups, so each Cluster sets `cnpg.io/skipEmptyWalArchiveCheck: enabled`.
 
 | Cluster              | Namespace        | ObjectStore          | Folder in `s3://postgresql/` |
 | -------------------- | ---------------- | -------------------- | ---------------------------- |
-| `postgres17`         | `database`       | `postgres-garage`    | `postgres-pg18-v1`           |
 | `immich17`           | `media`          | `immich-garage`      | `immich-pg18-v1`             |
 | `kritika-postgres`   | `kritika-system` | `kritika-postgres`   | `kritika/pg18`               |
 | `authentik-postgres` | `security`       | `authentik-postgres` | `authentik/pg18`             |
@@ -58,8 +58,7 @@ component gets its own folder from an `APP` of its own.
 ## Major upgrades
 
 `pg_upgrade` restarts the timeline at 1, so each Postgres major archives to a
-folder of its own: `postgres-pg18-v1` and `immich-pg18-v1` began at the upgrade
-to 18. In the change that raises the major, point the plugin's `serverName`,
+folder of its own: `immich-pg18-v1` began at the upgrade to 18. In the change that raises the major, point the plugin's `serverName`,
 the recovery source and the external cluster at the new folder together. Then
 take a base backup as soon as the upgrade completes; until it does, a rebuild
 has nothing to restore:
@@ -112,20 +111,6 @@ Sub-components:
   `initdb`. The ScheduledBackup takes a base backup as soon as the cluster
   exists. Remove the sub-component after that, in a second change; until then
   the `PostgresInitdbBootstrap` alert fires.
-- `cnpg/import`, listed after `cnpg/initdb`, fills that database from one on
-  another cluster (postgres17 by default) with pg_dump and pg_restore, as a
-  one-time copy when the cluster is created. It needs `CNPG_IMPORT_DATABASE`,
-  `CNPG_IMPORT_USER` (normally the database's owner) and a Secret holding
-  that role's password, `CNPG_IMPORT_SECRET` with key `CNPG_IMPORT_SECRET_KEY`;
-  `CNPG_IMPORT_HOST` changes the source. Owners and grants aren't copied:
-  everything belongs to the new owner. Anything the app writes to the old
-  database after the dump is lost, so scale its Deployments to 0 just before
-  the change is merged, and keep them there until the Cluster is Ready. A
-  `healthCheckExprs` check on the Cluster's `Ready` condition, with the app's
-  Kustomization depending on the database's, holds the app back until then;
-  its Helm upgrade restores fixed replica counts. An HPA doesn't scale up from
-  0, so scale those Deployments back by hand. Remove the sub-component with
-  `cnpg/initdb`.
 
 Patch the Cluster by kind, not by name, in the app's own `kustomization.yaml`:
 its name is still `${APP}-postgres` when kustomize runs, and the parent
