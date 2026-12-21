@@ -5,14 +5,6 @@ kind: Kustomization
 metadata:
   name: &app cloudflare-ddns
   namespace: &namespace network
-  annotations:
-    # TEMPORARY, remove in the follow-up PR. Until this PR the path below was
-    # this ks.yaml's own directory, so this Kustomization applied itself and
-    # holds its own owner labels. With the path on ./app it stops rendering
-    # itself, and its garbage collection would delete it, with everything it
-    # manages. This annotation makes Flux skip that delete until cluster-apps
-    # is its only owner again.
-    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   commonMetadata:
     labels:
