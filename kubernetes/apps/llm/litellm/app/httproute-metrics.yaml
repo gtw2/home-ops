@@ -14,7 +14,7 @@
 # operator's PathPrefix /. A PathPrefix matches whole path elements, so this
 # covers /metrics and /metrics/ and nothing like /metricsfoo.
 #
-# yaml-language-server: $schema=https://kube-schemas.pages.dev/gateway.envoyproxy.io/httproutefilter_v1alpha1.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/httproutefilter_v1alpha1.json
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: HTTPRouteFilter
 metadata:

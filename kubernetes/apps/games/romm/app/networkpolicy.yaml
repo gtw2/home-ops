@@ -1,5 +1,5 @@
 ---
-# yaml-language-server: $schema=https://kube-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
 #
 # Egress for RomM. It takes uploads from users and unpacks and hashes them, so
 # a file that exploits one of those parsers runs code in this pod. Without a
