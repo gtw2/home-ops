@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# For moving an app's database off another cluster: initdb imports it with
+# pg_dump and pg_restore (CNPG's microservice import) when the cluster is
+# created. List it after cnpg/initdb, whose initdb section it adds to, and
+# remove both once the first base backup exists. The Flux Kustomization sets:
+# - CNPG_IMPORT_DATABASE: the database to import, into ${APP}
+# - CNPG_IMPORT_USER: a role that can dump it, normally its owner
+# - CNPG_IMPORT_SECRET and CNPG_IMPORT_SECRET_KEY: that role's password
+# - CNPG_IMPORT_HOST: optional, postgres17 by default
+# CNPG makes ${APP} a superuser for the restore only, so extensions restore.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+    patch: |-
+      - op: add
+        path: /spec/bootstrap/initdb/import
+        value:
+          type: microservice
+          databases:
+            - ${CNPG_IMPORT_DATABASE}
+          source:
+            externalCluster: ${APP}-postgres-import
+      - op: add
+        path: /spec/externalClusters
+        value:
+          - name: ${APP}-postgres-import
+            connectionParameters:
+              host: ${CNPG_IMPORT_HOST:=postgres17-rw.database.svc.cluster.local}
+              user: ${CNPG_IMPORT_USER}
+              dbname: ${CNPG_IMPORT_DATABASE}
+              sslmode: require
+            password:
+              name: ${CNPG_IMPORT_SECRET}
+              key: ${CNPG_IMPORT_SECRET_KEY}

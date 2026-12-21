@@ -34,12 +34,35 @@ spec:
   values:
     global:
       podAnnotations:
-        secret.reloader.stakater.com/reload: &secret authentik-secret
+        secret.reloader.stakater.com/reload: authentik-secret,authentik-postgres-app
       deploymentStrategy:
         type: RollingUpdate
       envFrom:
         - secretRef:
-            name: *secret
+            name: authentik-secret
+      # authentik-postgres is authentik's own CloudNativePG cluster
+      # (components/cnpg), which writes its owner's credentials here.
+      env:
+        - name: AUTHENTIK_POSTGRESQL__HOST
+          valueFrom:
+            secretKeyRef:
+              name: authentik-postgres-app
+              key: host
+        - name: AUTHENTIK_POSTGRESQL__NAME
+          valueFrom:
+            secretKeyRef:
+              name: authentik-postgres-app
+              key: dbname
+        - name: AUTHENTIK_POSTGRESQL__USER
+          valueFrom:
+            secretKeyRef:
+              name: authentik-postgres-app
+              key: user
+        - name: AUTHENTIK_POSTGRESQL__PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: authentik-postgres-app
+              key: password
     # The chart turns each key here into an AUTHENTIK_<KEY> env var.
     #
     # Vendor calls home stay off, like error reporting (the chart's default).
@@ -70,12 +93,6 @@ spec:
       configMaps:
         - authentik-blueprints
     server:
-      initContainers:
-        - name: init-db
-          image: ghcr.io/home-operations/postgres-init:19.0
-          envFrom:
-            - secretRef:
-                name: authentik-init-db-secret
       autoscaling:
         enabled: true
         minReplicas: 1
