@@ -2,10 +2,9 @@
 
 ## S3 Configuration
 
-Backups go to Garage through the Barman Cloud plugin, each Cluster through an
-ObjectStore of its own (the cnpg component's, or `media/immich/db/` for
-immich17): the `postgresql` bucket, with the `cnpg-key` access key stored in
-the 1Password item `garage-cnpg`. Creating the bucket and key is covered in
+Backups go to Garage through the Barman Cloud plugin, each Cluster through the
+ObjectStore the cnpg component gives it: the `postgresql` bucket, with the
+`cnpg-key` access key stored in the 1Password item `garage-cnpg`. Creating the bucket and key is covered in
 [the Garage readme](../../storage/garage/readme.md#buckets-and-keys).
 
 ## Restores
@@ -21,7 +20,6 @@ backups, so each Cluster sets `cnpg.io/skipEmptyWalArchiveCheck: enabled`.
 
 | Cluster              | Namespace        | ObjectStore          | Folder in `s3://postgresql/` |
 | -------------------- | ---------------- | -------------------- | ---------------------------- |
-| `immich17`           | `media`          | `immich-garage`      | `immich-pg18-v1`             |
 | `immich-postgres`    | `media`          | `immich-postgres`    | `immich/pg18`                |
 | `kritika-postgres`   | `kritika-system` | `kritika-postgres`   | `kritika/pg18`               |
 | `authentik-postgres` | `security`       | `authentik-postgres` | `authentik/pg18`             |
@@ -35,7 +33,7 @@ backups, so each Cluster sets `cnpg.io/skipEmptyWalArchiveCheck: enabled`.
 | `scrob-postgres`     | `media`          | `scrob-postgres`     | `scrob/pg18`                 |
 | `sonarr-postgres`    | `downloads`      | `sonarr-postgres`    | `sonarr/pg18`                |
 
-Clusters built on the cnpg component (below) archive to
+Every Cluster is built on the cnpg component (below) and archives to
 `<app>/pg<major>`.
 
 The restore stops at the last archived WAL file. Before a planned rebuild,
@@ -59,19 +57,16 @@ component gets its own folder from an `APP` of its own.
 ## Major upgrades
 
 `pg_upgrade` restarts the timeline at 1, so each Postgres major archives to a
-folder of its own: `immich-pg18-v1` began at the upgrade to 18. In the change that raises the major, point the plugin's `serverName`,
-the recovery source and the external cluster at the new folder together. Then
-take a base backup as soon as the upgrade completes; until it does, a rebuild
-has nothing to restore:
+folder of its own, `<app>/pg<major>`. Add the next major to the catalog first,
+then raise the app's `CNPG_MAJOR`: the plugin's `serverName`, the recovery
+source and the external cluster follow it together, and CloudNativePG takes
+the extension images for the new major from the catalog during `pg_upgrade`.
+Then take a base backup as soon as the upgrade completes; until it does, a
+rebuild has nothing to restore:
 
 ```sh
 kubectl cnpg backup <cluster> -n <namespace> --method plugin --plugin-name barman-cloud.cloudnative-pg.io
 ```
-
-For a cluster built on the cnpg component, add the next major to the catalog
-first, then raise `CNPG_MAJOR`. The folder follows the major
-(`<app>/pg<major>`), and CloudNativePG takes the extension images for the new
-major from the catalog during `pg_upgrade`.
 
 ## The cnpg component
 
