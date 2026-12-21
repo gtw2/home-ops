@@ -56,6 +56,7 @@ spec:
       app.kubernetes.io/name: *app
   components:
     - ../../../../components/dragonfly
+    - ../../../../components/igpu
     - ../../../../components/zeroscaler
   dependsOn:
     - name: dragonfly
@@ -64,6 +65,8 @@ spec:
       namespace: media
     - name: external-secrets-stores
       namespace: external-secrets
+    - name: intel-gpu-resource-driver
+      namespace: kube-system
   path: ./kubernetes/apps/media/immich/app
   prune: true
   sourceRef:
