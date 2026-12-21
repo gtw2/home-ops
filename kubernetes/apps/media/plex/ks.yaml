@@ -78,6 +78,7 @@ spec:
       app.kubernetes.io/name: *app
   components:
     - ../../../../components/igpu
+    - ../../../../components/igpu-spread
     - ../../../../components/kopiur/backup
     - ../../../../components/zeroscaler
   dependsOn:

@@ -1,0 +1,37 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# Labels an app-template HelmRelease's pods igpu-workload and spreads them
+# softly across nodes, adapted from joryirving's components/igpu-spread. Use
+# it beside components/igpu: admin-access claims are not counted as using a
+# device, so nothing else stops every iGPU workload landing on one MS-01's
+# iGPU while the other three idle. ScheduleAnyway only prefers the node with
+# the fewest; it never leaves a pod Pending, and it acts at scheduling only.
+# A strategic merge rather than joryirving's JSON patch, which needs
+# defaultPodOptions to exist already; immich sets its pod options per
+# controller.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      group: helm.toolkit.fluxcd.io
+      kind: HelmRelease
+    patch: |-
+      apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: _
+      spec:
+        values:
+          defaultPodOptions:
+            labels:
+              igpu-workload: "true"
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: ScheduleAnyway
+                # Leave out the tainted tower and framework, which hold no
+                # iGPU workloads.
+                nodeTaintsPolicy: Honor
+                labelSelector:
+                  matchLabels:
+                    igpu-workload: "true"

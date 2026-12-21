@@ -57,6 +57,7 @@ spec:
   components:
     - ../../../../components/dragonfly
     - ../../../../components/igpu
+    - ../../../../components/igpu-spread
     - ../../../../components/zeroscaler
   dependsOn:
     - name: dragonfly

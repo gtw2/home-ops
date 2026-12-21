@@ -5,7 +5,8 @@
 # their own shape (games/games-on-whales, llm/llmkube). The app's pods name the
 # template in their resourceClaims, its Flux Kustomization depends on
 # intel-gpu-resource-driver, and its Namespace must allow admin-access claims
-# (resource.kubernetes.io/admin-access: "true").
+# (resource.kubernetes.io/admin-access: "true"). Add components/igpu-spread
+# too, so the apps sharing the iGPUs spread across them.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:

@@ -49,7 +49,10 @@ spec:
           enableServiceLinks: false
           # The iGPU, for ffmpeg's Quick Sync encoding (ffmpeg.accel: qsv in
           # immich-config.yaml). Without a device Immich falls back to
-          # software. renderD128 is mode 0666 on the nodes, so no extra group.
+          # software. The claim also keeps the pod on the MS-01s (talos-1 to
+          # talos-4), the only nodes that can allocate one: Pending here means
+          # no iGPU or no driver. renderD128 is mode 0666 on the nodes, so no
+          # extra group.
           resourceClaims:
             - name: gpu
               resourceClaimTemplateName: immich-igpu
@@ -148,7 +151,8 @@ spec:
           enableServiceLinks: false
           # The iGPU, for the OpenVINO image below: it runs the models on the
           # GPU when OpenVINO finds one and on the CPU otherwise, and caches
-          # the compiled models beside them in /cache.
+          # the compiled models beside them in /cache. Like the server's, the
+          # claim keeps the pod on the MS-01s.
           resourceClaims:
             - name: gpu
               resourceClaimTemplateName: immich-igpu
@@ -194,7 +198,10 @@ spec:
             # face re-index) ran in that window. A re-index holds CLIP and the
             # face models at once; 4Gi is the most common limit on kubesearch.
             # The request is that idle plus headroom; without one, Kubernetes
-            # copies the limit and the scheduler reserves all 4Gi.
+            # copies the limit and the scheduler reserves all 4Gi. Those
+            # figures are from the CPU image; recheck them after the first
+            # re-index on the iGPU, where OpenVINO's GPU buffers are system
+            # memory too.
             resources:
               claims:
                 - name: gpu
