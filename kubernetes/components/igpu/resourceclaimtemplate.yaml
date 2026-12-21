@@ -1,0 +1,22 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/resource.k8s.io/resourceclaimtemplate_v1.json
+# One MS-01 iGPU (talos-1 to talos-4), shared between the apps that use this.
+# The Intel driver prepares a device for only one ordinary claim, while an
+# admin-access claim is allocated a device whatever else holds it, and the
+# scheduler does not count it as used. At driver v0.12.0 an admin-access claim
+# gets the same device nodes as an ordinary one (on these iGPUs /dev/dri/card0
+# and renderD128), plus the GPU's MEI device where it has one, which these do
+# not (cmd/kubelet-gpu-plugin/node_state.go, deviceCDINames). Nothing divides
+# the iGPU between its users.
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: ${APP}-igpu
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          exactly:
+            deviceClassName: gpu.intel.com
+            adminAccess: true

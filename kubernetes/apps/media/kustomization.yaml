@@ -12,3 +12,19 @@ resources:
   - ./plex/ks.yaml
   - ./tautulli/ks.yaml
   - ./wizarr/ks.yaml
+patches:
+  # Plex and Immich share the MS-01 iGPUs through admin-access claims
+  # (components/igpu), which Kubernetes allows only in a Namespace that opts
+  # in. The opt-in covers every claim in media, but none of media's service
+  # accounts can create pods or claims, so only the manifests here can use it.
+  # The Namespace comes from components/common, where it is named `not-used`
+  # until kustomize's namespace transformer renames it, so the patch targets
+  # that name (as observability/kustomization.yaml does).
+  - target:
+      kind: Namespace
+      name: not-used
+    patch: |-
+      - op: add
+        path: /metadata/labels
+        value:
+          resource.kubernetes.io/admin-access: "true"

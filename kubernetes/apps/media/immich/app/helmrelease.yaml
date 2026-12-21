@@ -47,6 +47,15 @@ spec:
           configmap.reloader.stakater.com/reload: immich-configmap
         pod:
           enableServiceLinks: false
+          # The iGPU, for ffmpeg's Quick Sync encoding (ffmpeg.accel: qsv in
+          # immich-config.yaml). Without a device Immich falls back to
+          # software. The claim also keeps the pod on the MS-01s (talos-1 to
+          # talos-4), the only nodes that can allocate one: Pending here means
+          # no iGPU or no driver. renderD128 is mode 0666 on the nodes, so no
+          # extra group.
+          resourceClaims:
+            - name: gpu
+              resourceClaimTemplateName: immich-igpu
           securityContext:
             runAsUser: 3003
             runAsGroup: 3003
@@ -127,6 +136,8 @@ spec:
             # headroom. Without a request, Kubernetes copies the limit and the
             # scheduler reserves all 4Gi.
             resources:
+              claims:
+                - name: gpu
               requests:
                 cpu: 50m
                 memory: 1Gi
@@ -138,6 +149,13 @@ spec:
           configmap.reloader.stakater.com/reload: immich-configmap
         pod:
           enableServiceLinks: false
+          # The iGPU, for the OpenVINO image below: it runs the models on the
+          # GPU when OpenVINO finds one and on the CPU otherwise, and caches
+          # the compiled models beside them in /cache. Like the server's, the
+          # claim keeps the pod on the MS-01s.
+          resourceClaims:
+            - name: gpu
+              resourceClaimTemplateName: immich-igpu
           securityContext:
             runAsUser: 3003
             runAsGroup: 3003
@@ -149,7 +167,7 @@ spec:
             securityContext: *securityContext
             image:
               repository: ghcr.io/immich-app/immich-machine-learning
-              tag: v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
+              tag: v4.0.0-openvino@sha256:14709dda5c57c34d3537eb21c21d4741e22835c5d385d131094097dc4307d75c
             # No secret: machine learning reads only MACHINE_LEARNING_*,
             # IMMICH_HOST/PORT/LOG_LEVEL, NO_COLOR and DEVICE
             # (immich_ml/config.py, v4.0.0).
@@ -180,8 +198,13 @@ spec:
             # face re-index) ran in that window. A re-index holds CLIP and the
             # face models at once; 4Gi is the most common limit on kubesearch.
             # The request is that idle plus headroom; without one, Kubernetes
-            # copies the limit and the scheduler reserves all 4Gi.
+            # copies the limit and the scheduler reserves all 4Gi. Those
+            # figures are from the CPU image; recheck them after the first
+            # re-index on the iGPU, where OpenVINO's GPU buffers are system
+            # memory too.
             resources:
+              claims:
+                - name: gpu
               requests:
                 cpu: 25m
                 memory: 512Mi
