@@ -50,7 +50,7 @@ spec:
           copy-settings:
             image:
               repository: public.ecr.aws/docker/library/busybox
-              tag: "1.38"
+              tag: "1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
             command:
               - sh
               - -c

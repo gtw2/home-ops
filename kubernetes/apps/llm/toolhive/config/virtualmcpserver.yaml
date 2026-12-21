@@ -109,7 +109,7 @@ spec:
         # session behind for the gateway's session TTL to expire. The 660s
         # timeout clears the 600s embeddingServiceTimeout.
         - name: warmup
-          image: public.ecr.aws/docker/library/busybox:1.38
+          image: public.ecr.aws/docker/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
           command:
             - sh
             - -c

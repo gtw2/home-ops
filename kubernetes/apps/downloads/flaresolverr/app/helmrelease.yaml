@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: ghcr.io/flaresolverr/flaresolverr
-              tag: v3.5.2
+              tag: v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
             # /health is answered by the same 4 waitress threads (the default;
             # v3.0.2 in the image) as the /v1 solves, and a solve holds its
             # thread for up to the request's maxTimeout, 60s here. More than 4
