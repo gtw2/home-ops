@@ -45,6 +45,13 @@ spec:
               tag: 4.151.0@sha256:b38b1610d4571f3d63ef45ee6382ec5737fc333224f3e2e5a10e53bcead028ea
             env:
               TZ: ${TIMEZONE}
+              POD_IP:
+                valueFrom:
+                  fieldRef:
+                    fieldPath: status.podIP
+            # No login of its own: Envoy does it (securitypolicy.yaml). So it
+            # listens on the pod IP only, not on the IoT VLAN interface
+            # (192.168.20.10), where neither Envoy nor Cilium is in the way.
             args:
               [
                 "--auth",
@@ -53,8 +60,8 @@ spec:
                 "/config/.vscode",
                 "--extensions-dir",
                 "/config/.vscode",
-                "--port",
-                "12321",
+                "--bind-addr",
+                "$(POD_IP):12321",
                 "/config",
               ]
             resources:

@@ -48,6 +48,8 @@ re-wired on the app side.
 - **Leave out what you have not read from the live instance.** An attribute that
   is absent keeps the live value on update and takes the default on create.
   `sub_mode` is the dangerous one: change it and every user's subject changes.
+- **Set `grant_types` on a new provider.** The default is an empty list, and
+  authentik then refuses every login. Leave it out when adopting a live one.
 - **`${SECRET_DOMAIN}` works.** Flux substitutes the ConfigMap like any
   other manifest.
 
@@ -59,11 +61,13 @@ re-wired on the app side.
 | `access.yaml` | bindings for the applications that have no blueprint yet |
 | `friends.yaml` | the friends invitation flow |
 | `open-webui.yaml`, `litellm.yaml` | provider, application and bindings, adopted from the live instance |
+| `kopia.yaml`, `hass-code.yaml` | provider, application and bindings for apps with no login of their own, where Envoy does the login |
 
 **Who gets in.** Until `access.yaml`, no application had a policy binding, so
 every active user could log in everywhere. Now every application admits
 `authentik Admins` and `authentik Users`, which covers every account that
 existed on 2026-10-22. Open WebUI also admits `friends`, and nothing else does.
+Kopia and hass-code are the exception: they admit `authentik Admins` only.
 So the rule is: household goes in `authentik Users`, friends go in `friends`,
 and never both.
 

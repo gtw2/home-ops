@@ -27,6 +27,8 @@ spec:
               - secretRef:
                   name: kopia-secret
             args:
+              # Envoy does the login (securitypolicy.yaml), and only Envoy can
+              # connect (networkpolicy.yaml).
               - --without-password
             probes:
               liveness: &probes
