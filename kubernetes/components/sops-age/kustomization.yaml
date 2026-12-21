@@ -1,0 +1,11 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# The age key Flux decrypts *.sops.yaml files with. Flux reads it from the
+# namespace of the Kustomization that decrypts, so it goes only where one does:
+# flux-system (cluster-meta and cluster-apps, which decrypt cluster-secrets and
+# this file) and external-secrets (onepassword-connect). Keep it out of other
+# namespaces: the same key decrypts talos/talsecret.sops.yaml.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - ./sops-age.sops.yaml

@@ -61,7 +61,7 @@ function apply_sops_secrets() {
     # Add one back here only if a source becomes private.
     local -r secrets=(
         "${ROOT_DIR}/kubernetes/components/common/sops/cluster-secrets.sops.yaml"
-        "${ROOT_DIR}/kubernetes/components/common/sops/sops-age.sops.yaml"
+        "${ROOT_DIR}/kubernetes/components/sops-age/sops-age.sops.yaml"
     )
 
     for secret in "${secrets[@]}"; do

@@ -13,10 +13,6 @@ spec:
   components:
     - ../../../../components/kopiur/backup
     - ../../../../components/zeroscaler
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-age
   path: ./kubernetes/apps/storage/garage/app
   dependsOn:
     - name: rook-ceph-cluster

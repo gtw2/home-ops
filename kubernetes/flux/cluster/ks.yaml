@@ -47,17 +47,21 @@ spec:
   timeout: 5m
   wait: false
   patches:
-    - # Add Kustomization defaults for all child Kustomizations
+    - # Add Kustomization defaults for all child Kustomizations.
+      #
+      # No SOPS decryption here. Flux reads the decryption Secret from each
+      # Kustomization's own namespace and fails if it is missing, so a default
+      # would need the age key copied into every namespace, where any Role that
+      # reads Secrets there could take it. The key also decrypts the Talos PKI.
+      # It now exists only in flux-system and external-secrets
+      # (components/sops-age), and a Kustomization whose path holds a
+      # *.sops.yaml file sets its own decryption block: onepassword-connect.
       patch: |-
         apiVersion: kustomize.toolkit.fluxcd.io/v1
         kind: Kustomization
         metadata:
           name: _
         spec:
-          decryption:
-            provider: sops
-            secretRef:
-              name: sops-age
           postBuild:
             substituteFrom:
               - name: cluster-secrets

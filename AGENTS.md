@@ -21,6 +21,11 @@ from `main`: a merge rolls out within minutes.
 
 - Secrets come from 1Password through ExternalSecrets. Files matching
   `*.sops.yaml` are SOPS-encrypted: never decrypt, print or edit them.
+- SOPS is only for what has to exist before ExternalSecrets works:
+  `cluster-secrets`, the age key (`components/sops-age`), the 1Password
+  Connect credentials, and Talos. Do not add new `*.sops.yaml` files under
+  `kubernetes/apps`. The age key lives only in `flux-system` and
+  `external-secrets`, and child Kustomizations get no default `decryption`.
 - `${SECRET_*}` values are substituted by Flux from `cluster-secrets` at
   apply time.
 - Images are pinned by tag and digest. Renovate's config is
