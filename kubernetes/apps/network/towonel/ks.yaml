@@ -17,10 +17,6 @@ spec:
   # reason to wait for the workload.
   interval: 1h
   path: ./kubernetes/apps/network/towonel/dns
-  postBuild:
-    substituteFrom:
-      - name: cluster-secrets
-        kind: Secret
   prune: true
   retryInterval: 2m
   sourceRef:
@@ -46,10 +42,6 @@ spec:
       namespace: external-secrets
   interval: 1h
   path: ./kubernetes/apps/network/towonel/app
-  postBuild:
-    substituteFrom:
-      - name: cluster-secrets
-        kind: Secret
   prune: true
   retryInterval: 2m
   sourceRef:
@@ -77,10 +69,6 @@ spec:
       namespace: *namespace
   interval: 1h
   path: ./kubernetes/apps/network/towonel/config
-  postBuild:
-    substituteFrom:
-      - name: cluster-secrets
-        kind: Secret
   prune: true
   retryInterval: 2m
   sourceRef:

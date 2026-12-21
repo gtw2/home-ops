@@ -28,6 +28,13 @@ from `main`: a merge rolls out within minutes.
   `external-secrets`, and child Kustomizations get no default `decryption`.
 - `${SECRET_*}` values are substituted by Flux from `cluster-secrets` at
   apply time.
+- `cluster-apps` (`kubernetes/flux/cluster/ks.yaml`) gives every app
+  Kustomization its `substituteFrom: cluster-secrets`, `deletionPolicy` and
+  HelmRelease remediation, so a `ks.yaml` does not repeat them. That patch
+  replaces lists instead of merging them: `spec.patches` or extra
+  `substituteFrom` entries set in a `ks.yaml` are silently dropped. Maps
+  merge, so `postBuild.substitute` works. Put patches in the app's own
+  `kustomization.yaml` or a component.
 - Images are pinned by tag and digest. Renovate's config is
   `.renovaterc.json5` and `.renovate/`.
 - Comments in manifests record why a value was chosen, often from
