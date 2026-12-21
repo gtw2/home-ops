@@ -57,8 +57,9 @@ function apply_namespaces() {
 function apply_sops_secrets() {
     log debug "Applying secrets"
 
+    # No GitHub deploy key: Flux pulls this public repository over HTTPS.
+    # Add one back here only if a source becomes private.
     local -r secrets=(
-        "${ROOT_DIR}/bootstrap/github-deploy-key.sops.yaml"
         "${ROOT_DIR}/kubernetes/components/common/sops/cluster-secrets.sops.yaml"
         "${ROOT_DIR}/kubernetes/components/common/sops/sops-age.sops.yaml"
     )
@@ -129,7 +130,7 @@ function sync_helm_releases() {
 
 function main() {
     check_env KUBECONFIG TALOSCONFIG
-    check_cli helmfile kubectl kustomize sops talhelper yq
+    check_cli helmfile kubectl sops yq
 
     # Apply resources and Helm releases
     wait_for_nodes
