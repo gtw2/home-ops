@@ -8,8 +8,8 @@ from `main`: a merge rolls out within minutes.
 - `kubernetes/apps/<namespace>/<app>/`: `ks.yaml` holds the app's Flux
   Kustomizations (`dependsOn`, `path`, `postBuild`); `app/` holds the
   HelmRelease, its OCIRepository and the rest of its manifests.
-- `kubernetes/components/`: shared Kustomize components (`common`,
-  `kopiur` backups, `zeroscaler`).
+- `kubernetes/components/`: shared Kustomize components (`common`, `cnpg`,
+  `dragonfly`, `igpu`, `kopiur` backups, `zeroscaler`).
 - `kubernetes/flux/`: the root Flux Kustomization and shared sources.
 - `talos/`: Talos machine config, rendered from `machineconfig.yaml.j2`
   by minijinja (`.taskfiles/talos`).
