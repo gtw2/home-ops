@@ -42,20 +42,39 @@ spec:
       sonarr:
         annotations:
           reloader.stakater.com/auto: "true"
-        initContainers:
-          init-db:
-            image:
-              repository: ghcr.io/home-operations/postgres-init
-              tag: "19.0"
-            envFrom:
-              - secretRef:
-                  name: sonarr-init-db-secret
         containers:
           app:
             image:
               repository: ghcr.io/home-operations/sonarr
               tag: 5.0.0.3190@sha256:fe7ae20ae8230a13bf1cc6998cc322fbbc7c58b1fb898bf73e8beda7c98f8843
             env:
+              # sonarr-postgres is this app's own CloudNativePG cluster
+              # (components/cnpg), which writes its owner's credentials here.
+              SONARR__POSTGRES__HOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: sonarr-postgres-app
+                    key: host
+              SONARR__POSTGRES__PORT:
+                valueFrom:
+                  secretKeyRef:
+                    name: sonarr-postgres-app
+                    key: port
+              SONARR__POSTGRES__MAINDB:
+                valueFrom:
+                  secretKeyRef:
+                    name: sonarr-postgres-app
+                    key: dbname
+              SONARR__POSTGRES__USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: sonarr-postgres-app
+                    key: user
+              SONARR__POSTGRES__PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: sonarr-postgres-app
+                    key: password
               SONARR__APP__INSTANCENAME: Sonarr
               SONARR__APP__THEME: dark
               SONARR__AUTH__METHOD: External

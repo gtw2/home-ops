@@ -36,12 +36,13 @@ spec:
             - port: "53"
               protocol: TCP
 
-    # ROMM_DB_DRIVER postgresql, for the app and its init-db container. Every
-    # instance of the cluster, so a switchover does not cut it off.
+    # ROMM_DB_DRIVER postgresql: romm-postgres, RomM's own cluster
+    # (romm/database). Every instance of it, so a switchover does not cut it
+    # off.
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: database
-            cnpg.io/cluster: postgres17
+            io.kubernetes.pod.namespace: games
+            cnpg.io/cluster: romm-postgres
       toPorts:
         - ports:
             - port: "5432"

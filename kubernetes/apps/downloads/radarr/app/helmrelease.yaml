@@ -25,20 +25,39 @@ spec:
       radarr:
         annotations:
           reloader.stakater.com/auto: "true"
-        initContainers:
-          init-db:
-            image:
-              repository: ghcr.io/home-operations/postgres-init
-              tag: "19.0"
-            envFrom:
-              - secretRef:
-                  name: radarr-init-db-secret
         containers:
           app:
             image:
               repository: ghcr.io/home-operations/radarr
               tag: 7.1.1.11035@sha256:413f77b7d1620fab6cf6910f1872d86326d0f18bb6eef9c5c98cdbb497670a2c
             env:
+              # radarr-postgres is this app's own CloudNativePG cluster
+              # (components/cnpg), which writes its owner's credentials here.
+              RADARR__POSTGRES__HOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: radarr-postgres-app
+                    key: host
+              RADARR__POSTGRES__PORT:
+                valueFrom:
+                  secretKeyRef:
+                    name: radarr-postgres-app
+                    key: port
+              RADARR__POSTGRES__MAINDB:
+                valueFrom:
+                  secretKeyRef:
+                    name: radarr-postgres-app
+                    key: dbname
+              RADARR__POSTGRES__USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: radarr-postgres-app
+                    key: user
+              RADARR__POSTGRES__PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: radarr-postgres-app
+                    key: password
               RADARR__APP__INSTANCENAME: Radarr
               RADARR__APP__THEME: dark
               RADARR__AUTH__METHOD: External

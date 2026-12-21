@@ -3,6 +3,59 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: &app open-webui-database
+  namespace: &namespace llm
+spec:
+  targetNamespace: *namespace
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  # The import moves the open_webui database off postgres17 when the Cluster is
+  # created. Drop cnpg/initdb and cnpg/import, and the CNPG_IMPORT_*
+  # variables, once openwebui-postgres has a base backup.
+  components:
+    - ../../../../components/cnpg
+    - ../../../../components/cnpg/initdb
+    - ../../../../components/cnpg/import
+  dependsOn:
+    - name: cloudnative-pg-catalog
+      namespace: database
+    - name: cloudnative-pg-plugin-barman-cloud
+      namespace: database
+    # The import's source.
+    - name: cloudnative-pg-cluster
+      namespace: database
+    - name: external-secrets-stores
+      namespace: external-secrets
+  # Ready only once the import is done and both instances run, so the app
+  # switches over to a complete database.
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      current: has(status.conditions) && status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')
+  path: ./kubernetes/apps/llm/open-webui/database
+  postBuild:
+    substitute:
+      APP: openwebui
+      CNPG_MAJOR: "18"
+      CNPG_IMPORT_DATABASE: open_webui
+      CNPG_IMPORT_USER: open_web_user
+      CNPG_IMPORT_SECRET: openwebui-postgres17
+      CNPG_IMPORT_SECRET_KEY: password
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  wait: true
+  interval: 1h
+  retryInterval: 1m
+  timeout: 15m
+---
+# yaml-language-server: $schema=https://kube-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: &app open-webui
   namespace: &namespace llm
 spec:
@@ -14,6 +67,8 @@ spec:
     - ../../../../components/dragonfly
     - ../../../../components/kopiur/backup
   dependsOn:
+    - name: open-webui-database
+      namespace: llm
     - name: dragonfly
       namespace: database
     # Reads litellm-key-open-webui directly now, so the virtual key has to be

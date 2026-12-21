@@ -35,14 +35,6 @@ spec:
         replicas: 1
         annotations:
           reloader.stakater.com/auto: "true"
-        initContainers:
-          init-db:
-            image:
-              repository: ghcr.io/home-operations/postgres-init
-              tag: "19.0"
-            envFrom:
-              - secretRef:
-                  name: minecraft-velocity-init-db-secret
         containers:
           app:
             nameOverride: *app
@@ -51,6 +43,28 @@ spec:
               tag: java25-2026.12.1@sha256:3a0f89205a1e5ba730136cf45d8ca2c598304f6e2a115a08cc39268128c9bf84
             tty: true
             env:
+              # LuckPerms' database: minecraft-postgres, a CloudNativePG cluster
+              # (components/cnpg) that every server here shares.
+              CFG_POSTGRES_HOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: minecraft-postgres-app
+                    key: host
+              CFG_POSTGRES_DBNAME:
+                valueFrom:
+                  secretKeyRef:
+                    name: minecraft-postgres-app
+                    key: dbname
+              CFG_POSTGRES_USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: minecraft-postgres-app
+                    key: user
+              CFG_POSTGRES_PASS:
+                valueFrom:
+                  secretKeyRef:
+                    name: minecraft-postgres-app
+                    key: password
               TZ: ${TIMEZONE}
               UID: "1000"
               GID: "1000"

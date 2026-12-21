@@ -106,12 +106,12 @@ spec:
 ---
 # yaml-language-server: $schema=https://kube-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
 #
-# The Minecraft servers with a database on postgres17 (LuckPerms and friends:
-# their ExternalSecrets carry postgres17-rw.database.svc.cluster.local).
-# velocity also runs postgres-init against it at start.
+# The Minecraft servers' LuckPerms database: minecraft-postgres, a
+# CloudNativePG cluster in this namespace (minecraft/database).
 #
 # Cilium checks egress after the Service address is translated, so the rule
-# names the Postgres pods and their port, not the Service.
+# names the Postgres pods and their port, not the Service: every instance, so
+# a switchover does not cut them off.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -131,8 +131,8 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: database
-            cnpg.io/cluster: postgres17
+            io.kubernetes.pod.namespace: games
+            cnpg.io/cluster: minecraft-postgres
       toPorts:
         - ports:
             - port: "5432"

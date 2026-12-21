@@ -22,14 +22,6 @@ spec:
       scrob:
         annotations:
           reloader.stakater.com/auto: "true"
-        initContainers:
-          init-db:
-            image:
-              repository: ghcr.io/home-operations/postgres-init
-              tag: "19.0"
-            envFrom:
-              - secretRef:
-                  name: "{{ .Release.Name }}-init-db-secret"
         containers:
           app:
             image:
@@ -37,6 +29,33 @@ spec:
               tag: 2.43.2@sha256:ac2a926d9157fb6ce61f8692f6853617f107c832d7a6b5896ce97c3de736a34d
             env:
               TZ: ${TIMEZONE}
+              # scrob-postgres is this app's own CloudNativePG cluster
+              # (components/cnpg), which writes its owner's credentials here.
+              POSTGRES_HOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: scrob-postgres-app
+                    key: host
+              POSTGRES_PORT:
+                valueFrom:
+                  secretKeyRef:
+                    name: scrob-postgres-app
+                    key: port
+              POSTGRES_DB:
+                valueFrom:
+                  secretKeyRef:
+                    name: scrob-postgres-app
+                    key: dbname
+              POSTGRES_USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: scrob-postgres-app
+                    key: user
+              POSTGRES_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: scrob-postgres-app
+                    key: password
               SERVER_URL: https://scrob.${SECRET_DOMAIN}
               OIDC_ENABLED: "true"
               OIDC_PROVIDER_NAME: Authentik
