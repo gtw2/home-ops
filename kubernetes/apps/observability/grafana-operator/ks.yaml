@@ -1,4 +1,57 @@
 ---
+# yaml-language-server: $schema=https://kube-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app grafana-database
+  namespace: &namespace observability
+spec:
+  targetNamespace: *namespace
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  # The import moves the grafana database off postgres17 when the Cluster is
+  # created. Drop cnpg/initdb and cnpg/import, and the CNPG_IMPORT_*
+  # variables, once grafana-postgres has a base backup.
+  components:
+    - ../../../../components/cnpg
+    - ../../../../components/cnpg/initdb
+    - ../../../../components/cnpg/import
+  dependsOn:
+    - name: cloudnative-pg-catalog
+      namespace: database
+    - name: cloudnative-pg-plugin-barman-cloud
+      namespace: database
+    # The import's source.
+    - name: cloudnative-pg-cluster
+      namespace: database
+    - name: external-secrets-stores
+      namespace: external-secrets
+  # Ready only once the import is done and both instances run, so the app
+  # switches over to a complete database.
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      current: has(status.conditions) && status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')
+  path: ./kubernetes/apps/observability/grafana-operator/database
+  postBuild:
+    substitute:
+      APP: grafana
+      CNPG_MAJOR: "18"
+      CNPG_IMPORT_DATABASE: grafana
+      CNPG_IMPORT_USER: grafana
+      CNPG_IMPORT_SECRET: grafana-postgres17
+      CNPG_IMPORT_SECRET_KEY: password
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  wait: true
+  interval: 1h
+  retryInterval: 1m
+  timeout: 15m
+---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -33,6 +86,8 @@ spec:
     labels:
       app.kubernetes.io/name: *app
   dependsOn:
+    - name: grafana-database
+      namespace: observability
     - name: grafana-operator
       namespace: *namespace
   interval: 1h

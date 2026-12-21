@@ -29,18 +29,7 @@ spec:
     controllers:
       romm:
         annotations:
-          secret.reloader.stakater.com/reload: &secret romm-secret
-        initContainers:
-          01-init-db:
-            image:
-              repository: ghcr.io/home-operations/postgres-init
-              tag: "19.0@sha256:b49e2f1f373d932ab41614633ac89fa506e5d21bb13cc18d9c96ca026e51f502"
-              pullPolicy: IfNotPresent
-            # Its own secret: the superuser password stays out of the app's
-            # environment (externalsecret.yaml).
-            envFrom:
-              - secretRef:
-                  name: romm-init-db-secret
+          secret.reloader.stakater.com/reload: romm-secret,romm-postgres-app
         containers:
           app:
             image:
@@ -48,6 +37,33 @@ spec:
               tag: 5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076
             env:
               TZ: ${TIMEZONE}
+              # romm-postgres is this app's own CloudNativePG cluster
+              # (components/cnpg), which writes its owner's credentials here.
+              DB_HOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-postgres-app
+                    key: host
+              DB_PORT:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-postgres-app
+                    key: port
+              DB_NAME:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-postgres-app
+                    key: dbname
+              DB_USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-postgres-app
+                    key: user
+              DB_PASSWD:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-postgres-app
+                    key: password
               # Downloads need a logged-in session or credentials. With this
               # true, /api/roms/<id>/content answered anyone on the public
               # route, and the ids are sequential. If a handheld or other
@@ -97,7 +113,7 @@ spec:
               OIDC_SERVER_APPLICATION_URL: https://sso.${SECRET_DOMAIN}/application/o/romm
             envFrom:
               - secretRef:
-                  name: *secret
+                  name: romm-secret
             probes:
               liveness: &probes
                 enabled: true

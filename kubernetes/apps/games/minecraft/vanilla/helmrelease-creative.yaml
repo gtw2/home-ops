@@ -70,6 +70,28 @@ spec:
                   failureThreshold: 300
                   exec: *mc-health
             env:
+              # LuckPerms' database: minecraft-postgres, a CloudNativePG cluster
+              # (components/cnpg) that every server here shares.
+              CFG_POSTGRES_HOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: minecraft-postgres-app
+                    key: host
+              CFG_POSTGRES_DBNAME:
+                valueFrom:
+                  secretKeyRef:
+                    name: minecraft-postgres-app
+                    key: dbname
+              CFG_POSTGRES_USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: minecraft-postgres-app
+                    key: user
+              CFG_POSTGRES_PASS:
+                valueFrom:
+                  secretKeyRef:
+                    name: minecraft-postgres-app
+                    key: password
               EULA: "true"
               TZ: "${TIMEZONE}"
               TYPE: FABRIC
@@ -120,7 +142,7 @@ spec:
               ENABLE_QUERY: "true"
               EXISTING_OPS_FILE: SYNCHRONIZE
             envFrom:
-              # Reuse the survival Secret — RCON password, ops list, postgres creds,
+              # Reuse the survival Secret — RCON password, ops list and
               # forwarding secret are all identical for the creative copy.
               - secretRef:
                   name: minecraft-vanilla-secret

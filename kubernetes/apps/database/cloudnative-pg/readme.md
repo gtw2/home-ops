@@ -25,6 +25,14 @@ backups, so each Cluster sets `cnpg.io/skipEmptyWalArchiveCheck: enabled`.
 | `kritika-postgres`   | `kritika-system` | `kritika-postgres`   | `kritika/pg18`               |
 | `authentik-postgres` | `security`       | `authentik-postgres` | `authentik/pg18`             |
 | `litellm-postgres`   | `llm`            | `litellm-postgres`   | `litellm/pg18`               |
+| `grafana-postgres`   | `observability`  | `grafana-postgres`   | `grafana/pg18`               |
+| `minecraft-postgres` | `games`          | `minecraft-postgres` | `minecraft/pg18`             |
+| `openwebui-postgres` | `llm`            | `openwebui-postgres` | `openwebui/pg18`             |
+| `prowlarr-postgres`  | `downloads`      | `prowlarr-postgres`  | `prowlarr/pg18`              |
+| `radarr-postgres`    | `downloads`      | `radarr-postgres`    | `radarr/pg18`                |
+| `romm-postgres`      | `games`          | `romm-postgres`      | `romm/pg18`                  |
+| `scrob-postgres`     | `media`          | `scrob-postgres`     | `scrob/pg18`                 |
+| `sonarr-postgres`    | `downloads`      | `sonarr-postgres`    | `sonarr/pg18`                |
 
 Clusters built on the cnpg component (below) archive to
 `<app>/pg<major>`.
