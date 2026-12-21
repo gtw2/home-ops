@@ -24,6 +24,7 @@ backups, so each Cluster sets `cnpg.io/skipEmptyWalArchiveCheck: enabled`.
 | `immich17`           | `media`          | `immich-garage`      | `immich-pg18-v1`             |
 | `kritika-postgres`   | `kritika-system` | `kritika-postgres`   | `kritika/pg18`               |
 | `authentik-postgres` | `security`       | `authentik-postgres` | `authentik/pg18`             |
+| `litellm-postgres`   | `llm`            | `litellm-postgres`   | `litellm/pg18`               |
 
 Clusters built on the cnpg component (below) archive to
 `<app>/pg<major>`.
