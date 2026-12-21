@@ -1,6 +1,10 @@
 ---
 # Areas
+- name: area/ansible
+  color: "0e8a16"
 - name: area/bootstrap
+  color: "0e8a16"
+- name: area/docker
   color: "0e8a16"
 - name: area/docs
   color: "0e8a16"

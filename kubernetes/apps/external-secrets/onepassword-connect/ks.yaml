@@ -15,10 +15,6 @@ spec:
     secretRef:
       name: sops-age
   path: ./kubernetes/apps/external-secrets/onepassword-connect/app
-  postBuild:
-    substituteFrom:
-      - name: cluster-secrets
-        kind: Secret
   prune: true
   sourceRef:
     kind: GitRepository

@@ -22,9 +22,6 @@ spec:
     - name: kopiur
       namespace: kopiur-system
   postBuild:
-    substituteFrom:
-      - name: cluster-secrets
-        kind: Secret
     substitute:
       # The kopiur component names everything ${APP}, and nothing else in app/
       # uses it, so pointing APP at the existing meta PVC backs it up in place.

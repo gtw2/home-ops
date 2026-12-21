@@ -1,5 +1,5 @@
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.ok8.sh/externaldns.k8s.io/dnsendpoint_v1alpha1.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/externaldns.k8s.io/dnsendpoint_v1alpha1.json
 # The edge hostname every tunnelled service CNAMEs to. One A record, pointed at
 # the VPS, so moving to a new VPS is a one-line change here rather than an edit
 # per game server.

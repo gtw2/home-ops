@@ -1,5 +1,5 @@
 ---
-# yaml-language-server: $schema=https://kube-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
 #
 # Egress for the Immich server. It takes uploads from users and decodes them
 # (sharp/libvips, ffmpeg, exiftool), so a file that exploits one of those
@@ -109,7 +109,7 @@ spec:
             - port: "587"
               protocol: TCP
 ---
-# yaml-language-server: $schema=https://kube-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
 #
 # Egress for Immich machine learning. It runs models over images the server
 # sends it, and the server is its only client. It needs DNS, and HTTPS to

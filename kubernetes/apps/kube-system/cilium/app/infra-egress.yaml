@@ -1,5 +1,5 @@
 ---
-# yaml-language-server: $schema=https://kube-schemas.pages.dev/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
 #
 # Keep pods away from the hosts that run the house rather than the cluster:
 # the R730XD's iDRAC (10.10.40.2), the NAS boxes (nas 10.10.40.4, tank
@@ -55,7 +55,7 @@ spec:
     - toCIDR:
         - 10.10.40.2/32
 ---
-# yaml-language-server: $schema=https://kube-schemas.pages.dev/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
@@ -76,7 +76,7 @@ spec:
     - toCIDR:
         - 10.10.40.5/32
 ---
-# yaml-language-server: $schema=https://kube-schemas.pages.dev/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
@@ -97,7 +97,7 @@ spec:
     - toCIDR:
         - 10.10.40.4/32
 ---
-# yaml-language-server: $schema=https://kube-schemas.pages.dev/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
 #
 # No pod talks to the Management VLAN: tank's and nas's management addresses,
 # and whatever else lands there.
