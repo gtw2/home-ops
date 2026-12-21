@@ -42,7 +42,6 @@ spec:
             nameOverride: *app
             image:
               repository: docker.io/mbround18/valheim
-              # renovate: datasource=docker depName=docker.io/mbround18/valheim
               tag: 3.9.3
             env:
               PUBLIC: 1

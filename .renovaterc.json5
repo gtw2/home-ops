@@ -88,6 +88,29 @@
   ],
   packageRules: [
     {
+      description: 'Pin container images by digest, as AGENTS.md asks. Without this Renovate only keeps digests that were added by hand, and images added without one stayed on a bare tag. Only the managers that read image references: the regex managers also read Talos, kubelet and flux-operator versions, where a digest would break the field',
+      matchDatasources: [
+        'docker',
+      ],
+      matchManagers: [
+        'flux',
+        'helm-values',
+        'kubernetes',
+        'docker-compose',
+      ],
+      pinDigests: true,
+    },
+    {
+      description: 'Keep Helm charts on tags. The flux manager reads OCIRepository charts as docker deps too; they are told apart by depType, which images do not have, so this has to be its own rule rather than a negated matchDepTypes above',
+      matchManagers: [
+        'flux',
+      ],
+      matchDepTypes: [
+        'HelmChart',
+      ],
+      pinDigests: false,
+    },
+    {
       description: 'Disable Postgres major updates for CNPG Clusters',
       matchPackageNames: [
         'ghcr.io/cloudnative-pg/postgresql',
