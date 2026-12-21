@@ -4,7 +4,7 @@ name: caddy-l4
 services:
   caddy:
     container_name: caddy-l4
-    image: ghcr.io/bjw-s-labs/caddy-l4:2.11.9
+    image: ghcr.io/bjw-s-labs/caddy-l4:2.11.9@sha256:2ca65102e513f59fa431f1eea31c30e089893407a30557f0c9b36c7006d4967b
     restart: unless-stopped
     env_file:
       - /opt/sentinel/env

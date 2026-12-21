@@ -4,7 +4,7 @@ name: towonel
 services:
   towonel-hub:
     container_name: towonel-hub
-    image: codeberg.org/towonel/towonel-node:1.16.0
+    image: codeberg.org/towonel/towonel-node:1.16.0@sha256:79d395ee4b8ec08e5014b7fa1b1328b67a7898677ba37def4ab6aae5023b24b8
     restart: unless-stopped
     user: "10001:10001"
     # Domain-bearing values only. SECRET_DOMAIN is sops-encrypted in this repo,

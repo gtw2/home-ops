@@ -42,7 +42,7 @@ spec:
             nameOverride: *app
             image:
               repository: docker.io/mbround18/valheim
-              tag: 3.9.3
+              tag: 3.9.3@sha256:d203525e3c138af99678f2d37473324dbedbaebec50cd486d832275f1e073c70
             env:
               PUBLIC: 1
               TZ: "${TIMEZONE}"
