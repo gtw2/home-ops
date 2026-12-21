@@ -22,6 +22,7 @@ backups, so each Cluster sets `cnpg.io/skipEmptyWalArchiveCheck: enabled`.
 | Cluster              | Namespace        | ObjectStore          | Folder in `s3://postgresql/` |
 | -------------------- | ---------------- | -------------------- | ---------------------------- |
 | `immich17`           | `media`          | `immich-garage`      | `immich-pg18-v1`             |
+| `immich-postgres`    | `media`          | `immich-postgres`    | `immich/pg18`                |
 | `kritika-postgres`   | `kritika-system` | `kritika-postgres`   | `kritika/pg18`               |
 | `authentik-postgres` | `security`       | `authentik-postgres` | `authentik/pg18`             |
 | `litellm-postgres`   | `llm`            | `litellm-postgres`   | `litellm/pg18`               |
