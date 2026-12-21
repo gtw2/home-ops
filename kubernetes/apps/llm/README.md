@@ -41,10 +41,10 @@ requests the `gpu.amd.com` DeviceClass published by the ROCm
 ## Before the first reconcile
 
 1. **1Password items.** A `litellm` item with `LITELLM_MASTER_KEY` (an `sk-…`
-   string), `LITELLM_SALT_KEY`, `LITELLM_CLIENT_ID` / `LITELLM_CLIENT_SECRET`
-   (Authentik), and `LITELLM_POSTGRES_DB` / `_USER` / `_PASSWORD`. Nothing
-   else — the scaffolded model is a public repo, so no HuggingFace token is
-   needed until a gated one is added.
+   string), `LITELLM_SALT_KEY` and `LITELLM_CLIENT_ID` / `LITELLM_CLIENT_SECRET`
+   (Authentik). The database is `litellm-postgres` (components/cnpg), which
+   makes its own credentials. Nothing else — the scaffolded model is a public
+   repo, so no HuggingFace token is needed until a gated one is added.
 2. **Authentik application** for litellm: redirect URI
    `https://litellm.${SECRET_DOMAIN}/sso/callback`, and a `litellm_role`
    property mapping (`internal_user_viewer` / `proxy_admin`). All three are
