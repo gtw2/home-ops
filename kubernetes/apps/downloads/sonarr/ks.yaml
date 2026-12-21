@@ -10,25 +10,17 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # The import moves the sonarr_main database off postgres17 when the Cluster is
-  # created. Drop cnpg/initdb and cnpg/import, and the CNPG_IMPORT_*
-  # variables, once sonarr-postgres has a base backup.
   components:
     - ../../../../components/cnpg
-    - ../../../../components/cnpg/initdb
-    - ../../../../components/cnpg/import
   dependsOn:
     - name: cloudnative-pg-catalog
       namespace: database
     - name: cloudnative-pg-plugin-barman-cloud
       namespace: database
-    # The import's source.
-    - name: cloudnative-pg-cluster
-      namespace: database
     - name: external-secrets-stores
       namespace: external-secrets
-  # Ready only once the import is done and both instances run, so the app
-  # switches over to a complete database.
+  # Ready only once the Cluster is, so the app starts on a database that is up
+  # (after a restore, once it has been recovered).
   healthCheckExprs:
     - apiVersion: postgresql.cnpg.io/v1
       kind: Cluster
@@ -38,10 +30,6 @@ spec:
     substitute:
       APP: sonarr
       CNPG_MAJOR: "18"
-      CNPG_IMPORT_DATABASE: sonarr_main
-      CNPG_IMPORT_USER: sonarr_db
-      CNPG_IMPORT_SECRET: sonarr-postgres17
-      CNPG_IMPORT_SECRET_KEY: password
   prune: true
   sourceRef:
     kind: GitRepository
