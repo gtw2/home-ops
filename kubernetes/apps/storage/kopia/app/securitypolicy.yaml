@@ -1,0 +1,30 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+#
+# The login for the Kopia UI, which has none of its own (--without-password in
+# helmrelease.yaml). networkpolicy.yaml keeps pods from going around it.
+#
+# Who may log in is decided in authentik:
+# security/authentik/app/blueprints/kopia.yaml.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: kopia-oidc
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: kopia
+  oidc:
+    provider:
+      issuer: https://sso.${SECRET_DOMAIN}/application/o/kopia/
+      # Both set, so Envoy Gateway does not have to fetch authentik's discovery
+      # document to build this route.
+      authorizationEndpoint: https://sso.${SECRET_DOMAIN}/application/o/authorize/
+      tokenEndpoint: https://sso.${SECRET_DOMAIN}/application/o/token/
+    clientID: kopia
+    clientSecret:
+      name: kopia-oidc
+    redirectURL: https://kopia.${SECRET_DOMAIN}/oauth2/callback
+    # The session is the access token's 12 hours, then a new login.
+    refreshToken: false

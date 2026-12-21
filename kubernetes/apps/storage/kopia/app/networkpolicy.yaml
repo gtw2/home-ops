@@ -1,0 +1,28 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+#
+# Only envoy-internal may connect, because that is where the login is
+# (securitypolicy.yaml). Without this any pod could call kopia.storage and get
+# every app's backups. The kubelet's probes come from the pod's own node, which
+# Cilium always lets in. kopiur's movers mount the repository themselves and do
+# not use this server.
+#
+# Ingress only: egress is untouched.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kopia-ingress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: kopia
+      app.kubernetes.io/controller: kopia
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP

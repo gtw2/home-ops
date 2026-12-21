@@ -1,0 +1,37 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+#
+# code-server is a shell on /config with no login of its own, so only
+# envoy-internal, where the login is (securitypolicy.yaml), may connect to it.
+# Home Assistant has its own login and stays open to everyone on 8123, which
+# envoy-external, homepage and mcp-ha use.
+#
+# This covers the pod's cluster interface only. Cilium does not police the
+# macvlan interface on the IoT VLAN, which is why code-server does not listen
+# there (--bind-addr in helmrelease.yaml).
+#
+# Ingress only: egress is untouched.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: home-assistant-ingress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: home-assistant
+      app.kubernetes.io/controller: home-assistant
+  ingress:
+    - fromEntities:
+        - all
+      toPorts:
+        - ports:
+            - port: "8123"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "12321"
+              protocol: TCP

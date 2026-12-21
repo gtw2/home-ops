@@ -1,0 +1,31 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+#
+# The login for code-server, which has none of its own (--auth none in
+# helmrelease.yaml). networkpolicy.yaml keeps pods from going around it, and
+# --bind-addr keeps the IoT VLAN from doing so.
+#
+# Who may log in is decided in authentik:
+# security/authentik/app/blueprints/hass-code.yaml.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: home-assistant-codeserver-oidc
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: home-assistant-codeserver
+  oidc:
+    provider:
+      issuer: https://sso.${SECRET_DOMAIN}/application/o/hass-code/
+      # Both set, so Envoy Gateway does not have to fetch authentik's discovery
+      # document to build this route.
+      authorizationEndpoint: https://sso.${SECRET_DOMAIN}/application/o/authorize/
+      tokenEndpoint: https://sso.${SECRET_DOMAIN}/application/o/token/
+    clientID: hass-code
+    clientSecret:
+      name: home-assistant-codeserver-oidc
+    redirectURL: https://hass-code.${SECRET_DOMAIN}/oauth2/callback
+    # The session is the access token's 12 hours, then a new login.
+    refreshToken: false
