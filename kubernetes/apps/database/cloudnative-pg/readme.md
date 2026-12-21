@@ -109,9 +109,14 @@ Sub-components:
   `CNPG_IMPORT_USER` (normally the database's owner) and a Secret holding
   that role's password, `CNPG_IMPORT_SECRET` with key `CNPG_IMPORT_SECRET_KEY`;
   `CNPG_IMPORT_HOST` changes the source. Owners and grants aren't copied:
-  everything belongs to the new owner. Stop the app before the cluster is
-  created, so that nothing it writes to the old database afterwards is lost.
-  Remove it with `cnpg/initdb`.
+  everything belongs to the new owner. Anything the app writes to the old
+  database after the dump is lost, so scale its Deployments to 0 just before
+  the change is merged, and keep them there until the Cluster is Ready. A
+  `healthCheckExprs` check on the Cluster's `Ready` condition, with the app's
+  Kustomization depending on the database's, holds the app back until then;
+  its Helm upgrade restores fixed replica counts. An HPA doesn't scale up from
+  0, so scale those Deployments back by hand. Remove the sub-component with
+  `cnpg/initdb`.
 
 Patch the Cluster by kind, not by name, in the app's own `kustomization.yaml`:
 its name is still `${APP}-postgres` when kustomize runs, and the parent
