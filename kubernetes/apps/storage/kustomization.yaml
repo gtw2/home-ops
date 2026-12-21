@@ -8,6 +8,5 @@ components:
 resources:
   - ./garage/ks.yaml
   - ./kopia/ks.yaml
-#  - ./nextcloud/ks.yaml
   - ./ocis/ks.yaml
   - ./snapshot-controller/ks.yaml

@@ -10,9 +10,7 @@
 # it cannot scale anything to 1000, and cannot mass-zero the namespace beyond
 # what a normal stop would do.
 #
-# Requires ValidatingAdmissionPolicy GA (Kubernetes 1.30+); this cluster runs
-# v1.36.4. Note volsync's policy is a *Mutating* policy on v1beta1 — same house
-# pattern, different apiVersion.
+# Requires ValidatingAdmissionPolicy GA (Kubernetes 1.30+).
 #
 # This lives in its own Flux Kustomization (warden-guard) that the warden
 # Kustomization dependsOn with wait: true, so the ceiling is established before
@@ -42,8 +40,7 @@ spec:
     # sends an object with no `replicas` key at all. Reading it directly
     # errors with "no such key", and failurePolicy: Fail turns that error into
     # a denial — which would let warden start servers but never stop them.
-    # Optional field selection with a 0 default is the fix, and matches the
-    # idiom volsync's policy already uses.
+    # Optional field selection with a 0 default is the fix.
     - name: replicas
       expression: "object.spec.?replicas.orValue(0)"
   validations:

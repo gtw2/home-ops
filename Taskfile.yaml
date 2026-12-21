@@ -33,7 +33,6 @@ includes:
   minecraft: .taskfiles/minecraft
   sentinel: .taskfiles/sentinel
   talos: .taskfiles/talos
-  volsync: .taskfiles/volsync
 
 tasks:
 
