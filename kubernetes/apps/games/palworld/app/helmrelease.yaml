@@ -43,7 +43,6 @@ spec:
               SERVER_DESCRIPTION: "BustedRNG Palworld"
               UPDATE_ON_BOOT: true
               BACKUP_ENABLED: false
-              # Offset off the hour so it never coincides with the top-of-hour VolSync snapshot
               AUTO_UPDATE_ENABLED: false
               AUTO_REBOOT_ENABLED: false
               RCON_ENABLED: true

@@ -37,15 +37,6 @@ data:
     traefik: false
   services.yaml: |
     - Storage:
-        # - Proxmox:
-        #     href: https://proxmox.internal:8006
-        #     icon: proxmox.png
-        #     description: Cluster Hypervisor
-        #     widget:
-        #       type: proxmox
-        #       url: https://proxmox.internal:8006
-        #       username: "{{HOMEPAGE_VAR_PROXMOX_USER}}"
-        #       password: "{{HOMEPAGE_VAR_PROXMOX_PASS}}"
         - TrueNAS:
             href: https://nas.internal
             icon: truenas-scale.png
@@ -79,53 +70,6 @@ data:
               type: unifi
               url: https://unifi.internal:443
               key: "{{HOMEPAGE_VAR_UNIFI_KEY}}"
-    # - Observability:
-    #     - Nightscout:
-    #         href: https://nightscout.${SECRET_DOMAIN}
-    #         icon: nightscout.png
-    #         siteMonitor: http://nightscout.default:1337
-    #         widget:
-    #           type: customapi
-    #           url: http://nightscout.default:1337/api/v2/properties
-    #           mappings:
-    #             - field:
-    #                 bgnow:
-    #                   sgvs:
-    #                     0: mgdl
-    #               label: mg/dl
-    #             - field:
-    #                 delta: display
-    #               label: Delta
-    #             - field:
-    #                 bgnow:
-    #                   sgvs:
-    #                     0: direction
-    #               label: Trend
-    #               remap:
-    #                 - value: NONE
-    #                   to: ⇼
-    #                 - value: TripleUp
-    #                   to: ⤊
-    #                 - value: DoubleUp
-    #                   to: ⇈
-    #                 - value: SingleUp
-    #                   to: ↑
-    #                 - value: FortyFiveUp
-    #                   to: ↗
-    #                 - value: Flat
-    #                   to: →
-    #                 - value: FortyFiveDown
-    #                   to: ↘
-    #                 - value: SingleDown
-    #                   to: ↓
-    #                 - value: DoubleDown
-    #                   to: ⇊
-    #                 - value: TripleDown
-    #                   to: ⤋
-    #             - field:
-    #                 bgnow: mills
-    #               label: Last Reading
-    #               format: relativeDate
     - Calendar:
         - Upcoming Releases:
             widget:

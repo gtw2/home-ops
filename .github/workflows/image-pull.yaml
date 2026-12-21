@@ -49,7 +49,7 @@ jobs:
         uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
         with:
           # No `version`: the action installs the flate release matching its
-          # own pin (this SHA resolves to tag v0.8.0), so Renovate's action
+          # own pin (the tag in the comment beside the SHA), so Renovate's action
           # bumps move the CLI too. An explicit version is an input Renovate
           # does not update. A 0.5.0 pin sat here from August while the
           # action moved on, and that flate could not render
