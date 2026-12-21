@@ -13,7 +13,7 @@ spec:
     # Bookworm, which every cluster runs: CloudNativePG's major upgrade needs
     # the same Debian release on both sides, so the next major stays on it.
     - major: 18
-      image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:3ae1bbf4c8773c831772b1bb0417d85b2fdb47d8cd7776fbc14db664b14341f7
+      image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:eae88abddd945909bae3b056b1084cac76c6ac80595dd9a0eccc0f5942694e0c
       extensions:
         # VectorChord as an image volume extension, from the pgsty fork that
         # took over after TensorChord's 1.1.1. Raise the tag first, and the
