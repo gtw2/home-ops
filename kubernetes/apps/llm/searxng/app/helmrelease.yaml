@@ -64,14 +64,28 @@ spec:
                   - DAC_OVERRIDE
     service:
       app:
+        annotations:
+          # The route's own check, on envoy-internal, only confirms there is no
+          # public DNS record. This one confirms that SearXNG answers. The
+          # limiter skips /healthz.
+          gatus.home-operations.com/endpoint: |-
+            group: services
+            url: http://searxng.llm.svc.cluster.local.:8080/healthz
+            conditions: ["[STATUS] == 200"]
         ports:
           http:
             port: *port
     route:
       app:
         hostnames: ["search.${SECRET_DOMAIN}"]
+        # Internal only. SearXNG has no login, and its limiter stops nobody here:
+        # it sees every visitor as Envoy's pod IP, which pass_ip in limiter.toml
+        # allows. Before making this public again, set trusted_proxies to the pod
+        # CIDR there, and X-Forwarded-For on this route as authentik's does: a
+        # malformed header still gets past trusted_proxies alone (tested
+        # 2026-12-22). open-webui uses the Service, not this route.
         parentRefs:
-          - name: envoy-external
+          - name: envoy-internal
             namespace: network
     persistence:
       config:
