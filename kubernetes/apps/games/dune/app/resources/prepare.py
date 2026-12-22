@@ -4,7 +4,7 @@ containers share through /run/dune, an in-memory emptyDir.
 - world.env: this world's identity, and the two secrets its parts share. They
   are derived from the Funcom token, so they stay the same across restarts
   (the gateway registers the brokers' one with Funcom) and need no field of
-  their own in 1Password.
+  their own in 1Password. Also the names of every secret (SECRETS below).
 - tls/: a self-signed certificate for the game broker. Clients talk TLS to it
   but do not check who signed it, as in Funcom's own setup.
 - maps.json, director.ini: the maps this build has and the Director's settings
@@ -26,6 +26,13 @@ import yaml
 
 RUN = pathlib.Path("/run/dune")
 TEMPLATE = "/payload/steam/scripts/setup/templates/world-template.yaml"
+
+# The variables whose values services.sh and maps.py take out of the logs. A
+# new secret only has to be added here.
+SECRETS = [
+    "FLS_TOKEN", "PGPASSWORD", "SERVER_PASSWORD", "ADMIN_PASSWORD",
+    "RMQ_HTTP_TOKEN_AUTH_SECRET", "DUNE_COMMANDS_TOKEN",
+]
 
 
 def host_id(token):
@@ -53,6 +60,7 @@ def main():
         "DUNE_WORLD_ID": world,
         "RMQ_HTTP_TOKEN_AUTH_SECRET": base64.b64encode(derive(token, b"brokers")).decode(),
         "DUNE_COMMANDS_TOKEN": derive(token, b"commands").hex(),
+        "DUNE_SECRETS": " ".join(SECRETS),
     }
     (RUN / "world.env").write_text(
         "".join(f"{key}={shlex.quote(value)}\n" for key, value in env.items())

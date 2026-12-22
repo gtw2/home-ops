@@ -20,12 +20,13 @@ brokers() {
 }
 
 # Runs a service with its secrets taken out of its output, which goes to
-# VictoriaLogs. Our own are removed by value, wherever they turn up: the
+# VictoriaLogs. Our own (prepare.py, SECRETS) are removed by value: the
 # gateway prints the database's URL and the Funcom token, the Director the join
 # password whenever it reports to Funcom. The logins that the Director and the
 # text router make up are only known by the words before them. The Director's
 # travel requests are also copied to /travel, where maps.py waits for them.
 run() {
+  : "${DUNE_SECRETS:?}"
   # /tmp outlives the container, so a restart finds the last one's.
   rm -f /tmp/output
   mkfifo /tmp/output
@@ -39,8 +40,7 @@ run() {
       return out line
     }
     BEGIN {
-      count = split("FLS_TOKEN PGPASSWORD SERVER_PASSWORD ADMIN_PASSWORD " \
-        "RMQ_HTTP_TOKEN_AUTH_SECRET DUNE_COMMANDS_TOKEN", names, " ")
+      count = split(ENVIRON["DUNE_SECRETS"], names, " ")
     }
     /Received travel request/ && travel { print >> travel; close(travel) }
     {

@@ -38,11 +38,6 @@ POLL_SECONDS = 5
 IGW_OFFSET = 100
 STOP_SECONDS = 100
 
-SECRETS = [
-    "FLS_TOKEN", "PGPASSWORD", "SERVER_PASSWORD", "ADMIN_PASSWORD",
-    "RMQ_HTTP_TOKEN_AUTH_SECRET", "DUNE_COMMANDS_TOKEN",
-]
-
 # What Unreal puts before a message: [time][frame][...][...].
 STAMP = re.compile(r"^(\[[^]]*\])+")
 
@@ -142,6 +137,8 @@ class Map:
         self.name, self.port = name, port
         self.used = time.monotonic()
         env = environment
+        # Before the server starts: without the list, nothing should.
+        self.secrets = [env[key] for key in env["DUNE_SECRETS"].split() if env.get(key)]
         self.process = subprocess.Popen(
             [BINARY, "DuneSandbox", name,
              f"-PartitionIndex={partition}",
@@ -166,7 +163,6 @@ class Map:
         the token in them, and this output goes to VictoriaLogs. It also
         repeats itself: 440,000 lines in the seconds it took to stop after its
         broker crashed (local test, 2026-12-22). Repeats are counted instead."""
-        secrets = [environment[key] for key in SECRETS if environment.get(key)]
         last, repeats = None, 0
         for line in self.process.stdout:
             message = STAMP.sub("", line)
@@ -176,7 +172,7 @@ class Map:
             if repeats:
                 print(f"[{self.name}] (repeated {repeats} more times)", flush=True)
             last, repeats = message, 0
-            for secret in secrets:
+            for secret in self.secrets:
                 line = line.replace(secret, "[redacted]")
             print(f"[{self.name}] {line}", end="", flush=True)
 
