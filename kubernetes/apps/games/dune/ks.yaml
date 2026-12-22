@@ -12,9 +12,6 @@ spec:
       app.kubernetes.io/name: *app
   components:
     - ../../../../components/cnpg
-    # First deploy only: remove it once the first base backup exists (the
-    # PostgresInitdbBootstrap alert says when).
-    - ../../../../components/cnpg/initdb
   dependsOn:
     - name: cloudnative-pg-catalog
       namespace: database
