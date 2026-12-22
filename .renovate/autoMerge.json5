@@ -31,7 +31,7 @@
     {
       // Only these two publishers. Other actions used to automerge after 3 days
       // without tests, and some run on the self-hosted runner, which holds a
-      // Talos os:admin credential: a compromised release would have reached it
+      // Talos os:operator credential: a compromised release would have reached it
       // with nobody reading the diff. Their updates now open a PR.
       description: "Auto-merge trusted GitHub Actions",
       matchManagers: ["github-actions"],

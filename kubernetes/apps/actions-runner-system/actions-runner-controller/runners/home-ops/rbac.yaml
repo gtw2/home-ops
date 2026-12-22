@@ -24,8 +24,9 @@ metadata:
 ---
 # os:operator is the smallest Talos role that can pull images. It cannot fetch
 # the kubeconfig, read files or change a node's config, but it can still reboot
-# nodes and take etcd snapshots, so it is not harmless in a hostile job. Roles
-# have to be listed in kubernetesTalosAPIAccess (talos/machineconfig.yaml.j2).
+# nodes, stop their Talos services, capture their network traffic and take etcd
+# snapshots, so it is not harmless in a hostile job. Roles have to be listed in
+# kubernetesTalosAPIAccess (talos/machineconfig.yaml.j2).
 apiVersion: talos.dev/v1alpha1
 kind: ServiceAccount
 metadata:
