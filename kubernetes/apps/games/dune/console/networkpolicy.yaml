@@ -1,9 +1,10 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
 #
-# In: only envoy-internal, so the login page is on the LAN and no other pod can
-# reach it. The kubelet's probes come from the pod's own node, which Cilium
-# always lets in.
+# In: only envoy-internal, because that is where the login is
+# (securitypolicy.yaml). Without this any pod could change or delete the world.
+# The kubelet's probes come from the pod's own node, which Cilium always lets
+# in.
 #
 # Out: DNS, the world's database and the Kubernetes API (rbac.yaml). Nothing on
 # the internet: the console looks for its own updates, lists servers in its

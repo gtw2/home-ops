@@ -12,9 +12,10 @@ the same build.
 
 1. Get a self-hosting token from <https://account.duneawakening.com>.
 2. Create the 1Password item `dune` with `FLS_TOKEN`, `SERVER_PASSWORD`,
-   `ADMIN_PASSWORD` and `CONSOLE_PASSWORD`, the web console's login. It has to
-   exist before the merge: warden's ExternalSecret reads `SERVER_PASSWORD` too,
-   and stops syncing altogether without it.
+   `ADMIN_PASSWORD` and `CONSOLE_OIDC_CLIENT_SECRET`, a long random value for
+   the web console's login. It has to exist before the merge: warden's
+   ExternalSecret reads `SERVER_PASSWORD` too, and authentik's the client
+   secret. Each stops syncing altogether without its field.
 3. Settle `DUNE_WORLD_SUFFIX` in `app/helmrelease.yaml`. It is part of the
    world's identity and must not change afterwards.
 
@@ -115,8 +116,12 @@ It reaches the server in three ways:
   the latest build (`updates.sh`). It has a token for commands to the servers
   too, but not the Funcom token.
 
-Whoever logs in can do anything to the world. It is on `envoy-internal` only,
-has no way to the internet, and no other pod can reach it.
+The login is authentik's, for `authentik Admins` only: Envoy asks for it
+(`console/securitypolicy.yaml`), and the console's own is switched off. Whoever
+logs in can do anything to the world, and the console's log does not say who it
+was. After 12 hours it shows its own sign-in form, which accepts nothing: reload
+the page. It is on `envoy-internal` only, has no way to the internet, and no
+other pod can reach it.
 
 What does not work, although the console has buttons for it:
 
@@ -204,3 +209,7 @@ received, a dump, and the commands it has to refuse. The update check was tried
 against Steam, and the update itself only with a stand-in for the server. Not
 tested: anything with a player on, so items, kicks and vehicles, and deleting a
 base.
+
+Its login, locally on 2026-12-22 with Envoy v1.40.2 and a stand-in for
+authentik: logging in, an expired login, and a broadcast that pages of other
+sites tried to send with the login of an open browser. None got through.

@@ -13,6 +13,7 @@ configMapGenerator:
   - name: authentik-blueprints
     files:
       - ./blueprints/access.yaml
+      - ./blueprints/dune-console.yaml
       - ./blueprints/friends.yaml
       - ./blueprints/groups.yaml
       - ./blueprints/hass-code.yaml

@@ -7,3 +7,4 @@ resources:
   - ./helmrelease.yaml
   - ./networkpolicy.yaml
   - ./rbac.yaml
+  - ./securitypolicy.yaml
