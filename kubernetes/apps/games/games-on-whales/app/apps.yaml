@@ -434,7 +434,7 @@ spec:
           resourceClaimName: wolf-gpu
       containers:
         - name: app
-          image: ghcr.io/games-on-whales/prismlauncher:edge@sha256:caee467583fc921e5d3ceccb0d0f9cdd600c65aa978687a5cc42802aa3e115af
+          image: ghcr.io/games-on-whales/prismlauncher:edge@sha256:e1c48d250966f9354722555edcf62f6ce02eee47f98f8b98a44ee5a7f084be00
           env:
             - name: TZ
               value: ${TIMEZONE}
