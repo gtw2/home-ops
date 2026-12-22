@@ -7,6 +7,8 @@ containers share through /run/dune, an in-memory emptyDir.
   their own in 1Password. Also the names of every secret (SECRETS below).
 - tls/: a self-signed certificate for the game broker. Clients talk TLS to it
   but do not check who signed it, as in Funcom's own setup.
+- /link/world.env: what the web console (../../console) needs to know about the
+  world. The one thing here that leaves the pod.
 - maps.json, director.ini: the maps this build has and the Director's settings
   for them, read from Funcom's template so an update brings its own.
 """
@@ -25,6 +27,7 @@ import sys
 import yaml
 
 RUN = pathlib.Path("/run/dune")
+LINK = pathlib.Path("/link")
 TEMPLATE = "/payload/steam/scripts/setup/templates/world-template.yaml"
 
 # The variables whose values services.sh and maps.py take out of the logs. A
@@ -65,6 +68,24 @@ def main():
     (RUN / "world.env").write_text(
         "".join(f"{key}={shlex.quote(value)}\n" for key, value in env.items())
     )
+
+    # The names are the console's own. The token is what the servers ask of
+    # anyone who sends them commands; the Funcom token stays here.
+    for name in ("broker", "hold", "settings", "state", "steam"):
+        (LINK / name).mkdir(exist_ok=True)
+    # Left by a pod that was killed. No map runs before this one's do.
+    for state in (LINK / "state").iterdir():
+        state.unlink()
+    console = {
+        "BATTLEGROUP_ID": world,
+        "SERVER_TITLE": os.environ["DUNE_WORLD_NAME"],
+        "SERVER_REGION": os.environ["DUNE_REGION"],
+        "SERVER_IP": os.environ["DUNE_EXTERNAL_ADDRESS"],
+        "DUNE_COMMAND_AUTH_TOKEN": env["DUNE_COMMANDS_TOKEN"],
+    }
+    new = LINK / "world.env.new"
+    new.write_text("".join(f"{key}={shlex.quote(value)}\n" for key, value in console.items()))
+    new.replace(LINK / "world.env")
 
     tls = RUN / "tls"
     tls.mkdir(exist_ok=True)

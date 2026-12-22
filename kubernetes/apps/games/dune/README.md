@@ -1,7 +1,8 @@
 # dune: Dune: Awakening
 
 Funcom's self-hosted server (Steam app 4754530), run without Funcom's own
-appliance. Public through towonel, controlled from warden.
+appliance. Public through towonel, controlled from warden and from a web
+console on the LAN, `https://dune-console.<domain>`.
 
 Players find it by name (`DUNE_WORLD_NAME`) under the **Experimental** tab of
 the server browser, and enter the join password. Client and server have to run
@@ -10,9 +11,10 @@ the same build.
 ## Before the first deploy
 
 1. Get a self-hosting token from <https://account.duneawakening.com>.
-2. Create the 1Password item `dune` with `FLS_TOKEN`, `SERVER_PASSWORD` and
-   `ADMIN_PASSWORD`. It has to exist before the merge: warden's ExternalSecret
-   reads `SERVER_PASSWORD` too, and stops syncing altogether without it.
+2. Create the 1Password item `dune` with `FLS_TOKEN`, `SERVER_PASSWORD`,
+   `ADMIN_PASSWORD` and `CONSOLE_PASSWORD`, the web console's login. It has to
+   exist before the merge: warden's ExternalSecret reads `SERVER_PASSWORD` too,
+   and stops syncing altogether without it.
 3. Settle `DUNE_WORLD_SUFFIX` in `app/helmrelease.yaml`. It is part of the
    world's identity and must not change afterwards.
 
@@ -42,11 +44,13 @@ directories of its image over a plain Alpine or Ubuntu.
 | `gateway` | Registers the world with Funcom, which lists it |
 | `survival` | Hagga Basin, always on |
 | `maps` | The Overmap, always on, and the other 36 maps on demand |
+| `updates` | Asks Steam for the latest build when the console wants to know |
 
 | Data | Where | Backup |
 | --- | --- | --- |
 | The world: characters, bases, everything | `dune-postgres` | Barman, `dune/pg17` |
 | Funcom's package and the unpacked images | `dune-payload` (30Gi) | none: downloaded again |
+| The game's settings, and the console's own files | `dune-console` (10Gi, CephFS) | kopiur |
 
 ## Maps on demand
 
@@ -78,20 +82,74 @@ through it too.
 
 ## Settings
 
-The game's settings are the three files in `app/settings`. A change restarts
-the server. They hold the common ones; Funcom's own copies describe them all:
+The game's settings are changed in the console (Maps, Modifiers), for every map
+or for one. They are not in Git: the console keeps them on its volume, in
+`runtime/generated/gameplay-profile.ini`. Saving writes three files per map to
+`link/settings/<map>`, and `maps.py` copies them when that map starts, so a
+change needs a restart of the map. The console offers it when saving.
 
-```sh
-kubectl -n games exec deploy/dune -c maps -- cat /config/funcom/UserServerCustomSettings.ini
-kubectl -n games exec deploy/dune -c maps -- cat /config/funcom/UserEngine.ini
-kubectl -n games exec deploy/dune -c maps -- cat /config/funcom/UserGame.ini
-```
+The console writes them when it starts, too. Until it has, a map gets Funcom's
+own `UserServerCustomSettings.ini`, which has the default values, and `maps.py`
+says so in its log.
+
+The world's name, the join password and the ports are not settings: they stay
+in `app/helmrelease.yaml` and 1Password, and are ignored in the console.
+
+## The console
+
+[dune-awakening-selfhost-docker](https://github.com/Red-Blink/dune-awakening-selfhost-docker)
+runs the whole game in Docker and has a web console. Only the console is used
+here, as it was released. [dune-console](https://github.com/gtw2/dune-console)
+builds the image and replaces the two programs the console works through,
+`docker` and the project's `dune` script. Its README says how, and which files
+the two sides leave each other in `link/`.
+
+It reaches the server in three ways:
+
+- `dune-postgres`, as the world's owner. The console adds tables of its own and
+  a trigger on `dune_exchange_fulfilled_orders`, for its market history.
+- The Kubernetes API, to scale the Deployment `dune` to 0 or 1 and nothing else.
+- `link/` on the console's volume, which the server's pod mounts too. `maps.py`
+  stops and starts single maps from there, the game broker's container runs the
+  console's `rabbitmqctl` commands (`services.sh`), and `updates` asks Steam for
+  the latest build (`updates.sh`). It has a token for commands to the servers
+  too, but not the Funcom token.
+
+Whoever logs in can do anything to the world. It is on `envoy-internal` only,
+has no way to the internet, and no other pod can reach it.
+
+What does not work, although the console has buttons for it:
+
+- Updating the console, reinstalling the game's files, automatic updates, the
+  server's name, mode and token, restoring a backup, ports, memory and swap, map
+  modes, more than one Hagga Basin or Deep Desert, and schedules. They fail with
+  a message. A token pasted there is written to the console's volume and never
+  used, so do not.
+- Recording chat, which needs the broker's management interface.
+- Logs are in Grafana. How much memory maps use, and the number of running maps
+  on the Maps page, stay at 0.
+- "Funcom/FLS: Ready" on the home page says nothing: nobody checks it.
+- Before it deletes anything from the world it takes a dump, in `Backups`.
+  Those are never cleaned up. To restore one, use `pg_restore` by hand; for the
+  whole world, see "Going back".
+
+Restarting one map leaves the others running and the pod in its Service. It took
+98s for Hagga Basin in a local test with nobody on.
+
+Renovate offers new versions of the console here, as a new tag or digest in
+`console/helmrelease.yaml`. By then dune-console's CI has tried them against a
+stand-in for this server. Merging one restarts the console, not the server.
 
 ## Updates
 
-Every start is also an update, so a warden Restart brings the server to
-Funcom's latest build. Do that when Funcom releases one: until then, updated
-clients cannot join. Nothing restarts it by itself.
+Every start is also an update, so a restart brings the server to Funcom's latest
+build. Do that when Funcom releases one: until then, updated clients cannot
+join. Nothing restarts it by itself.
+
+The console shows whether there is a new build (Updates), and Apply Game Update
+restarts the server when there is. It does nothing while Steam cannot be reached,
+since the server could not start again. A warden Restart does the same without
+asking first. Neither warns the players.
 
 ## Restarts nobody asked for
 
@@ -137,4 +195,12 @@ Live since 2026-12-22: ready 4 minutes after the first start, download
 included, and Funcom accepts the world and both maps. The offline tests had
 missed two secrets in the logs, which only show up once Funcom answers.
 
-Not tested: being listed, joining, and memory use with players on.
+Joining works too (2026-12-22). Not tested: memory use with players on.
+
+The console, locally on 2026-12-22 with v1.4.82, the real server and a stand-in
+for the Kubernetes API: opening every page, changing a setting for one map and
+restarting only that one, restarting everything, a broadcast that both maps
+received, a dump, and the commands it has to refuse. The update check was tried
+against Steam, and the update itself only with a stand-in for the server. Not
+tested: anything with a player on, so items, kicks and vehicles, and deleting a
+base.

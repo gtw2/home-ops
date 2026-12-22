@@ -11,9 +11,18 @@ On demand is what Funcom's Kubernetes operators do in its own appliance: the
 Director asks them for a map and queues the player, for up to five minutes,
 until the map's server has registered itself in the database. There is no
 operator here, so services.sh passes on the Director's log line about it.
+
+The web console (../../console) works through files in /link, a volume it
+shares with this pod:
+
+  settings/<map>/*.ini   the game's settings for a map, read when it starts
+  hold/<map>             keep this map down, for as long as the file is there
+  state/<container>      written here: which maps a container runs, as JSON. Named
+                         after its first map, so Survival_1 and Overmap
 """
 
 import argparse
+import json
 import os
 import pathlib
 import re
@@ -29,7 +38,8 @@ import time
 SERVER = pathlib.Path("/home/dune/server")
 BINARY = SERVER / "DuneSandbox/Binaries/Linux/DuneSandboxServer-Linux-Shipping"
 SAVED = SERVER / "DuneSandbox/Saved"
-SETTINGS = pathlib.Path("/config/settings")
+LINK = pathlib.Path("/link")
+FUNCOM = pathlib.Path("/config/funcom")
 TRAVEL_FILE = pathlib.Path("/travel/requests")
 READY = pathlib.Path("/tmp/ready")
 
@@ -37,6 +47,8 @@ POLL_SECONDS = 5
 # Between maps, whose port is this far above the player port.
 IGW_OFFSET = 100
 STOP_SECONDS = 100
+# A console that dies halfway through a restart must not keep a map down.
+HOLD_SECONDS = 900
 
 # What Unreal puts before a message: [time][frame][...][...].
 STAMP = re.compile(r"^(\[[^]]*\])+")
@@ -57,8 +69,6 @@ def load_environment():
         key, _, value = line.partition("=")
         environment[key] = shlex.split(value)[0]
     environment.update(os.environ)
-    # The server keeps its user settings here, and the image is read-only.
-    environment["HOME"] = "/tmp/home"
 
 
 def write_config():
@@ -95,12 +105,44 @@ RequiresAdminPassword=True
 Password_Admin={env["ADMIN_PASSWORD"]}
 """)
 
-    # The game's settings (app/settings). The server reads them from the
-    # user's Unreal folder; Funcom's image links that to Saved/UserSettings.
-    user = pathlib.Path(env["HOME"]) / ".config/Epic/Unreal Engine/Engine/Config"
-    user.mkdir(parents=True, exist_ok=True)
-    for file in SETTINGS.glob("*.ini"):
+
+def write_settings(name):
+    """The game's settings for one map, as the console last saved them. The
+    server reads them from the user's Unreal folder, so each map gets a home
+    of its own. Returns that home."""
+    home = pathlib.Path("/tmp/home") / name
+    user = home / ".config/Epic/Unreal Engine/Engine/Config"
+    shutil.rmtree(user, ignore_errors=True)
+    user.mkdir(parents=True)
+    files = sorted((LINK / "settings" / name).glob("*.ini"))
+    if not files:
+        # The console has never run. Funcom's file has the default values, and
+        # DifficultyLevel=Custom, like what the console writes.
+        log(f"{name}: no settings from the console yet, so Funcom's own")
+        files = sorted(FUNCOM.glob("UserServerCustomSettings.ini"))
+    for file in files:
         shutil.copyfile(file, user / file.name)
+    return str(home)
+
+
+def held(name):
+    try:
+        return time.time() - (LINK / "hold" / name).stat().st_mtime < HOLD_SECONDS
+    except OSError:
+        return False
+
+
+def report(container, running):
+    """For the console, which waits for a map to be gone before it changes the
+    map's data: there from before the first map starts until the last one has
+    stopped. The game does not depend on it, so a failure is only logged."""
+    path = LINK / "state" / container
+    new = path.with_suffix(".new")
+    try:
+        new.write_text(json.dumps({"time": time.time(), "maps": sorted(running)}))
+        new.replace(path)
+    except OSError as error:
+        log(f"console: {error}")
 
 
 def query(sql):
@@ -136,7 +178,8 @@ class Map:
     def __init__(self, name, partition, port):
         self.name, self.port = name, port
         self.used = time.monotonic()
-        env = environment
+        self.deadline = None
+        env = environment | {"HOME": write_settings(name)}
         # Before the server starts: without the list, nothing should.
         self.secrets = [env[key] for key in env["DUNE_SECRETS"].split() if env.get(key)]
         self.process = subprocess.Popen(
@@ -180,8 +223,15 @@ class Map:
         return self.process.poll() is None
 
     def stop(self):
-        if self.running():
+        """Asks once, and kills it if it has not stopped in STOP_SECONDS."""
+        if not self.running():
+            return
+        if self.deadline is None:
+            self.deadline = time.monotonic() + STOP_SECONDS
             self.process.terminate()
+        elif time.monotonic() > self.deadline:
+            log(f"{self.name}: did not stop in time, killing it")
+            self.process.kill()
 
     def wait(self, deadline):
         try:
@@ -248,9 +298,13 @@ def main():
     started = None if stopping.is_set() else brokers()
 
     running, status = {}, 0
+    # Permanent maps that the console stopped, until they are back.
+    restarting = set()
+    container = args.maps[0]
     # Maps the other container runs: a request for one is not ours to serve.
     elsewhere = set(environment.get("DUNE_MAPS_ELSEWHERE", "").split())
     travel = Travel() if args.on_demand else None
+    wanted = set()
 
     def start(name):
         used = {each.port for each in running.values()}
@@ -260,18 +314,30 @@ def main():
             return
         running[name] = Map(name, partitions[name], free[0])
 
-    if not stopping.is_set():
+    def start_permanent():
         for name in args.maps:
-            start(name)
+            if name not in running and not held(name):
+                start(name)
+
+    if not stopping.is_set():
+        report(container, running)
+        start_permanent()
 
     while not stopping.wait(POLL_SECONDS):
         for name, server in list(running.items()):
             if server.running():
+                if server.deadline is None and held(name):
+                    log(f"{name}: stopping it for the console")
+                    if name in args.maps and READY.exists():
+                        restarting.add(name)
+                    server.stop()
+                elif server.deadline is not None:
+                    server.stop()
                 continue
             code = server.process.returncode
             log(f"{name}: exited with {code}")
             del running[name]
-            if name in args.maps:
+            if name in args.maps and server.deadline is None:
                 # Kubernetes restarts the container, with its backoff.
                 status = code or 1
                 stopping.set()
@@ -284,6 +350,8 @@ def main():
             stopping.set()
         if stopping.is_set():
             break
+        start_permanent()
+        report(container, running)
 
         rows = query(
             "select p.map, f.connected_players from dune.world_partition p"
@@ -294,7 +362,10 @@ def main():
         if rows is None:
             continue
         players = {name: int(count) for name, count in rows}
-        if all(name in players for name in args.maps):
+        # Not ready takes the whole pod out of its Service, which would cut off
+        # the players on the other maps. So not for a restart somebody asked for.
+        restarting -= {name for name in players if name in running and not held(name)}
+        if all(name in players or name in restarting for name in args.maps):
             if not READY.exists():
                 log("ready")
                 READY.touch()
@@ -304,7 +375,11 @@ def main():
         if not travel:
             continue
         now = time.monotonic()
-        for name in travel.requests():
+        wanted |= travel.requests()
+        for name in list(wanted):
+            if held(name):
+                continue
+            wanted.remove(name)
             if name in running:
                 running[name].used = now
             elif name in partitions and name not in elsewhere:
@@ -323,6 +398,7 @@ def main():
     deadline = time.monotonic() + STOP_SECONDS
     for server in running.values():
         server.wait(deadline)
+    (LINK / "state" / container).unlink(missing_ok=True)
     return status
 
 

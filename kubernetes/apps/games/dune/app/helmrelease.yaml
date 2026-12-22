@@ -15,8 +15,10 @@
 # - gateway: registers the world with Funcom, which lists it
 # - survival: Hagga Basin, the main map
 # - maps: the Overmap, and every other map while somebody is on it
+# - updates: asks Steam for the latest build when the web console wants to know
 #
-# The world is in dune-postgres (../ks.yaml).
+# The world is in dune-postgres, and the game's settings are in the web console
+# (../console), which shares a volume with this pod.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -52,7 +54,7 @@ spec:
         initContainers:
           # Installs or updates the package, so a restart is an update.
           install:
-            image:
+            image: &steamcmd
               repository: docker.io/cm2network/steamcmd
               tag: steam-trixie@sha256:45f6515d6c4dcde659c9ad6872bdbeacd1bf5c4e7f241829c4d2f28fb5eda581
             command: [bash, /scripts/install.sh]
@@ -247,6 +249,17 @@ spec:
             env: *env
             securityContext: *securityContext
             resources: *serviceResources
+          updates:
+            image: *steamcmd
+            command: [bash, /scripts/updates.sh]
+            # SteamCMD updates itself, so not a read-only root filesystem.
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: [ALL] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
     service:
       app:
         controller: *app
@@ -414,14 +427,18 @@ spec:
               - path: /DuneSandbox
                 subPath: rootfs/server-gateway/DuneSandbox
                 readOnly: true
+            updates:
+              - path: /payload/steam/steamapps
+                subPath: steam/steamapps
+                readOnly: true
             survival: &serverImage
               - *serverUsr
               - *serverSsl
               - path: /home/dune/server
                 subPath: rootfs/server/home/dune/server
                 readOnly: true
-              # Funcom's annotated settings files, to look things up in
-              # (README.md, "Settings").
+              # Funcom's annotated settings files: for maps.py until the
+              # console has written its own, and to look things up in.
               - path: /config/funcom
                 subPath: steam/scripts/setup/config
                 readOnly: true
@@ -533,14 +550,17 @@ spec:
                 subPath: rabbitmq-game.conf
                 readOnly: true
               - *plugins
-      # The game's settings (README.md, "Settings"). Reloader restarts the
-      # server when they change, like any of these ConfigMaps.
-      settings:
-        type: configMap
-        name: dune-settings
+      # Shared with the web console, whose volume it is (../console): the
+      # game's settings, and what the two ask of each other. maps.py,
+      # services.sh and updates.sh say which file does what.
+      link:
+        existingClaim: dune-console
         advancedMounts:
           dune:
-            survival: &settings
-              - path: /config/settings
-                readOnly: true
-            maps: *settings
+            prepare: &link
+              - path: /link
+                subPath: link
+            rmq-game: *link
+            updates: *link
+            survival: *link
+            maps: *link

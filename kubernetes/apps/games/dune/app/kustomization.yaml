@@ -17,6 +17,7 @@ configMapGenerator:
       - ./resources/prepare.py
       - ./resources/services.sh
       - ./resources/unpack.py
+      - ./resources/updates.sh
     options:
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
@@ -25,14 +26,6 @@ configMapGenerator:
       - ./config/enabled_plugins
       - ./config/rabbitmq-admin.conf
       - ./config/rabbitmq-game.conf
-    options:
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-  - name: dune-settings
-    files:
-      - ./settings/UserEngine.ini
-      - ./settings/UserGame.ini
-      - ./settings/UserServerCustomSettings.ini
     options:
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
