@@ -1,0 +1,40 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./externalsecret.yaml
+  - ./helmrelease.yaml
+  - ./pvc.yaml
+# Shell and free text: Flux's postBuild would read their ${...} as its own
+# variables, fail on them in strict mode, and stop the whole apply.
+configMapGenerator:
+  - name: dune-scripts
+    files:
+      - ./resources/database.py
+      - ./resources/install.sh
+      - ./resources/maps.py
+      - ./resources/prepare.py
+      - ./resources/services.sh
+      - ./resources/unpack.py
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+  - name: dune-rabbitmq
+    files:
+      - ./config/enabled_plugins
+      - ./config/rabbitmq-admin.conf
+      - ./config/rabbitmq-game.conf
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+  - name: dune-settings
+    files:
+      - ./settings/UserEngine.ini
+      - ./settings/UserGame.ini
+      - ./settings/UserServerCustomSettings.ini
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+generatorOptions:
+  disableNameSuffixHash: true

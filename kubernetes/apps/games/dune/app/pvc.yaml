@@ -1,0 +1,14 @@
+---
+# Funcom's Steam package (5.2GB) and the images unpacked from it (7.2GB); the
+# rest is room for SteamCMD's update staging. Not backed up: it is downloaded
+# again if lost. The world is in dune-postgres, which has backups of its own.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dune-payload
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 30Gi
+  storageClassName: ceph-block

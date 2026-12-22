@@ -1,0 +1,541 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+#
+# Dune: Awakening, Funcom's self-hosted server. Funcom ships it for its own
+# appliance (a VM with k3s and its operators) as container images inside a
+# Steam package, and its registry does not resolve outside Funcom, so nothing
+# here can pull them. The init containers download the package and unpack the
+# images onto a volume, and each container mounts the directories of its image
+# over a plain base image. README.md has the details.
+#
+# One pod, with everything but the players' ports on localhost:
+# - rmq-admin, rmq-game: the servers' message bus, and the players' one
+# - text-router: chat, and who may log in to the brokers
+# - director: sends players to maps
+# - gateway: registers the world with Funcom, which lists it
+# - survival: Hagga Basin, the main map
+# - maps: the Overmap, and every other map while somebody is on it
+#
+# The world is in dune-postgres (../ks.yaml).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app dune
+spec:
+  interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    defaultPodOptions:
+      # Nothing in the pod talks to the Kubernetes API, and it runs code from
+      # outside. The Director looks for a token and does without.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+      # Hagga Basin took 23s to save and stop with nobody on it (local test,
+      # 2026-12-22). Funcom's own setting; maps.py kills what is left at 100s.
+      terminationGracePeriodSeconds: 120
+    controllers:
+      dune:
+        # Left out of the manifest so a warden Stop survives a Helm upgrade
+        # (Deployments only; see windrose).
+        replicas: null
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          # Installs or updates the package, so a restart is an update.
+          install:
+            image:
+              repository: docker.io/cm2network/steamcmd
+              tag: steam-trixie@sha256:45f6515d6c4dcde659c9ad6872bdbeacd1bf5c4e7f241829c4d2f28fb5eda581
+            command: [bash, /scripts/install.sh]
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: [ALL] }
+            resources:
+              requests:
+                cpu: 500m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+          # Unpacks the images when the build changed. 16s on a fast disk.
+          unpack:
+            dependsOn: install
+            image:
+              repository: docker.io/library/python
+              tag: 3.15.3-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
+            command: [python3, -I, /scripts/unpack.py]
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: [ALL] }
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+          # The world's identity, the brokers' certificate and the Director's
+          # settings, for the containers below.
+          prepare:
+            dependsOn: unpack
+            # Funcom's server image is Ubuntu 24.04, and its /usr goes over
+            # this one's.
+            image: &ubuntu
+              repository: docker.io/library/ubuntu
+              tag: "24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
+            command: [python3, -I, /scripts/prepare.py]
+            env: &env
+              # Part of the world's identity, sh-<HostId>-<suffix>. Never
+              # change it: Funcom and the players' characters know the world
+              # by it.
+              DUNE_WORLD_SUFFIX: kvoqet
+              # What players look for in the server browser.
+              DUNE_WORLD_NAME: BustedRNG
+              # One of Asia, Europe, North America, Oceania, South America.
+              DUNE_REGION: North America
+              # Where clients are told to connect, for every port in the
+              # Service below: the towonel edge. An IP, as the server takes no
+              # name. Everybody goes through the VPS, the LAN included. Keep in
+              # sync with network/towonel/dns if the VPS ever moves.
+              DUNE_EXTERNAL_ADDRESS: 40.160.90.34
+              # Also in config/rabbitmq-game.conf and the Service. Below
+              # 32768: Funcom's services read it as a 16-bit integer.
+              DUNE_RMQ_GAME_PORT: "31982"
+              # Stop a map nobody has been on for this long.
+              DUNE_MAP_IDLE_SECONDS: "900"
+              # Which map requests the maps container leaves alone.
+              DUNE_MAPS_ELSEWHERE: Survival_1
+              POD_IP:
+                valueFrom: { fieldRef: { fieldPath: status.podIP } }
+              FLS_TOKEN:
+                valueFrom: { secretKeyRef: { name: dune-secret, key: FLS_TOKEN } }
+              SERVER_PASSWORD:
+                valueFrom: { secretKeyRef: { name: dune-secret, key: SERVER_PASSWORD } }
+              ADMIN_PASSWORD:
+                valueFrom: { secretKeyRef: { name: dune-secret, key: ADMIN_PASSWORD } }
+              PGHOST:
+                valueFrom: { secretKeyRef: { name: dune-postgres-app, key: host } }
+              PGPORT:
+                valueFrom: { secretKeyRef: { name: dune-postgres-app, key: port } }
+              PGDATABASE:
+                valueFrom: { secretKeyRef: { name: dune-postgres-app, key: dbname } }
+              PGUSER:
+                valueFrom: { secretKeyRef: { name: dune-postgres-app, key: user } }
+              PGPASSWORD:
+                valueFrom: { secretKeyRef: { name: dune-postgres-app, key: password } }
+            securityContext: *securityContext
+            resources: &initResources
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+          # Installs or migrates the game's schema.
+          database:
+            dependsOn: prepare
+            # Funcom's other images are musl-based. Not one with a merged /usr:
+            # /bin, /lib and /usr are mounted over it one by one.
+            image: &alpine
+              repository: docker.io/library/alpine
+              tag: 3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+            command: [python3, /scripts/database.py]
+            env: *env
+            securityContext: *securityContext
+            resources: *initResources
+          # From here on sidecars: up before the containers below, and stopped
+          # after them, since the maps use the brokers while they shut down.
+          # No memory limits on the small services: Funcom sets none.
+          rmq-admin:
+            dependsOn: database
+            image: *alpine
+            command: [sh, /scripts/services.sh, rmq-admin]
+            restartPolicy: Always
+            securityContext: *securityContext
+            resources: &brokerResources
+              # 138MB each with two maps up.
+              requests:
+                cpu: 50m
+                memory: 192Mi
+          rmq-game:
+            dependsOn: rmq-admin
+            image: *alpine
+            command: [sh, /scripts/services.sh, rmq-game]
+            restartPolicy: Always
+            securityContext: *securityContext
+            resources: *brokerResources
+          text-router:
+            dependsOn: rmq-game
+            image: *alpine
+            command: [sh, /scripts/services.sh, text-router]
+            env: *env
+            restartPolicy: Always
+            securityContext: *securityContext
+            resources: &serviceResources
+              # 21MB (gateway) to 43MB (text router) with nobody on.
+              requests:
+                cpu: 20m
+                memory: 64Mi
+        containers:
+          survival:
+            image: *ubuntu
+            command: [python3, -I, -u, /scripts/maps.py]
+            args: ["--ports", "7790", "Survival_1"]
+            env: *env
+            securityContext: *securityContext
+            probes: &probes
+              liveness:
+                enabled: false
+              startup:
+                enabled: false
+              # The map has registered itself in the database, which is when
+              # the Director starts sending players to it.
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: [test, -e, /tmp/ready]
+                  periodSeconds: 10
+            resources:
+              # 10.2GB with nobody on it (local test, 2026-12-22). Funcom
+              # limits it to 12Gi; the rest is room for players.
+              requests:
+                cpu: "2"
+                memory: 10Gi
+              limits:
+                memory: 16Gi
+          maps:
+            image: *ubuntu
+            command: [python3, -I, -u, /scripts/maps.py]
+            # A port per map, so seven at once.
+            args: ["--ports", "7791-7797", "--on-demand", "Overmap"]
+            env: *env
+            securityContext: *securityContext
+            probes: *probes
+            resources:
+              # 0.9GB for the Overmap alone, 2.1GB with Arrakeen (local test,
+              # 2026-12-22). The limit covers every map running at once:
+              # Funcom allows the Deep Desert 15Gi, the polar cap 14Gi and
+              # the others 2 to 6Gi. Over it, all of them are killed.
+              requests:
+                cpu: 500m
+                memory: 2Gi
+              limits:
+                memory: 32Gi
+          director:
+            image: *alpine
+            command: [sh, /scripts/services.sh, director]
+            env: *env
+            securityContext: *securityContext
+            resources: *serviceResources
+          gateway:
+            image: *alpine
+            command: [sh, /scripts/services.sh, gateway]
+            env: *env
+            securityContext: *securityContext
+            resources: *serviceResources
+    service:
+      app:
+        controller: *app
+        type: LoadBalancer
+        annotations:
+          io.cilium/lb-ipam-ips: 10.10.40.147
+          warden.dev/enabled: "true"
+          warden.dev/game: "dune"            # no query protocol: Kubernetes-only state
+          warden.dev/display: "Dune: Awakening"
+          warden.dev/control: "true"
+          warden.dev/channels: "steam-servers"
+          warden.dev/password-env: "JOIN_DUNE"   # join password, spoilered on the panel
+          # Nobody types an address: the world is found by name.
+          warden.dev/address: "BustedRNG, in the server browser's Experimental tab"
+          # No DNS name, for the same reason. Clients are sent to
+          # DUNE_EXTERNAL_ADDRESS on these ports, so each public port has to
+          # be the same number as the server's.
+          towonel.io/tunnel: enable
+          towonel.io/tunnel-ref: network/home-ops
+          towonel.io/dune-rmq.tcp: "true"
+          towonel.io/dune-rmq.public-port: "31982"
+          towonel.io/dune-7790.udp: "true"
+          towonel.io/dune-7790.public-port: "7790"
+          towonel.io/dune-7791.udp: "true"
+          towonel.io/dune-7791.public-port: "7791"
+          towonel.io/dune-7792.udp: "true"
+          towonel.io/dune-7792.public-port: "7792"
+          towonel.io/dune-7793.udp: "true"
+          towonel.io/dune-7793.public-port: "7793"
+          towonel.io/dune-7794.udp: "true"
+          towonel.io/dune-7794.public-port: "7794"
+          towonel.io/dune-7795.udp: "true"
+          towonel.io/dune-7795.public-port: "7795"
+          towonel.io/dune-7796.udp: "true"
+          towonel.io/dune-7796.public-port: "7796"
+          towonel.io/dune-7797.udp: "true"
+          towonel.io/dune-7797.public-port: "7797"
+        ports:
+          # The game broker, over TLS: every client logs in to it first.
+          dune-rmq:
+            port: 31982
+            protocol: TCP
+          # Hagga Basin.
+          dune-7790:
+            port: 7790
+            protocol: UDP
+          # The Overmap and the maps started on demand. Their own traffic
+          # with each other, 100 higher, stays in the pod.
+          dune-7791:
+            port: 7791
+            protocol: UDP
+          dune-7792:
+            port: 7792
+            protocol: UDP
+          dune-7793:
+            port: 7793
+            protocol: UDP
+          dune-7794:
+            port: 7794
+            protocol: UDP
+          dune-7795:
+            port: 7795
+            protocol: UDP
+          dune-7796:
+            port: 7796
+            protocol: UDP
+          dune-7797:
+            port: 7797
+            protocol: UDP
+    persistence:
+      # Funcom's package in steam/, the unpacked images in rootfs/<image>/
+      # (./pvc.yaml). Read-only for everything but the two that write it.
+      payload:
+        existingClaim: dune-payload
+        advancedMounts:
+          dune:
+            install:
+              - path: /payload
+            unpack:
+              - path: /payload
+            prepare:
+              - path: /payload
+                readOnly: true
+              - &serverUsr
+                path: /usr
+                subPath: rootfs/server/usr
+                readOnly: true
+              # The CA certificates, and openssl's configuration.
+              - &serverSsl
+                path: /etc/ssl
+                subPath: rootfs/server/etc/ssl
+                readOnly: true
+            database:
+              - path: /bin
+                subPath: rootfs/server-db-utils/bin
+                readOnly: true
+              - path: /lib
+                subPath: rootfs/server-db-utils/lib
+                readOnly: true
+              - path: /usr
+                subPath: rootfs/server-db-utils/usr
+                readOnly: true
+              - path: /root
+                subPath: rootfs/server-db-utils/root
+                readOnly: true
+            rmq-admin: &rabbitmqImage
+              - path: /bin
+                subPath: rootfs/server-rabbitmq/bin
+                readOnly: true
+              - path: /lib
+                subPath: rootfs/server-rabbitmq/lib
+                readOnly: true
+              - path: /usr
+                subPath: rootfs/server-rabbitmq/usr
+                readOnly: true
+              - path: /opt
+                subPath: rootfs/server-rabbitmq/opt
+                readOnly: true
+            rmq-game: *rabbitmqImage
+            text-router:
+              - path: /bin
+                subPath: rootfs/server-text-router/bin
+                readOnly: true
+              - path: /lib
+                subPath: rootfs/server-text-router/lib
+                readOnly: true
+              - path: /usr
+                subPath: rootfs/server-text-router/usr
+                readOnly: true
+              - path: /Tools
+                subPath: rootfs/server-text-router/Tools
+                readOnly: true
+              - path: /DuneSandbox
+                subPath: rootfs/server-text-router/DuneSandbox
+                readOnly: true
+            director:
+              - path: /bin
+                subPath: rootfs/server-bg-director/bin
+                readOnly: true
+              - path: /lib
+                subPath: rootfs/server-bg-director/lib
+                readOnly: true
+              - path: /usr
+                subPath: rootfs/server-bg-director/usr
+                readOnly: true
+              - path: /Tools
+                subPath: rootfs/server-bg-director/Tools
+                readOnly: true
+              - path: /DuneSandbox
+                subPath: rootfs/server-bg-director/DuneSandbox
+                readOnly: true
+            gateway:
+              - path: /bin
+                subPath: rootfs/server-gateway/bin
+                readOnly: true
+              - path: /lib
+                subPath: rootfs/server-gateway/lib
+                readOnly: true
+              - path: /usr
+                subPath: rootfs/server-gateway/usr
+                readOnly: true
+              - path: /Tools
+                subPath: rootfs/server-gateway/Tools
+                readOnly: true
+              - path: /DuneSandbox
+                subPath: rootfs/server-gateway/DuneSandbox
+                readOnly: true
+            survival: &serverImage
+              - *serverUsr
+              - *serverSsl
+              - path: /home/dune/server
+                subPath: rootfs/server/home/dune/server
+                readOnly: true
+              # Funcom's annotated settings files, to look things up in
+              # (README.md, "Settings").
+              - path: /config/funcom
+                subPath: steam/scripts/setup/config
+                readOnly: true
+            maps: *serverImage
+      # What prepare.py writes for the others, secrets and a private key
+      # included, so in memory. The brokers add an id at each start.
+      run:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 16Mi
+        advancedMounts:
+          dune:
+            prepare:
+              - path: /run/dune
+            database: &run
+              - path: /run/dune
+                readOnly: true
+            rmq-admin:
+              - path: /run/dune
+            rmq-game:
+              - path: /run/dune
+            text-router: *run
+            director:
+              - path: /run/dune
+                readOnly: true
+              - path: /etc/app/conf.d/director.ini
+                subPath: director.ini
+                readOnly: true
+            gateway: *run
+            survival: *run
+            maps: *run
+      # Everything the read-only images want to write: temporary files, the
+      # brokers' queues and the servers' own log files.
+      scratch:
+        type: emptyDir
+        advancedMounts:
+          dune:
+            unpack:
+              - path: /tmp
+                subPath: unpack
+            prepare:
+              - path: /tmp
+                subPath: prepare
+            database:
+              - path: /tmp
+                subPath: database
+            rmq-admin:
+              - path: /tmp
+                subPath: rmq-admin
+            rmq-game:
+              - path: /tmp
+                subPath: rmq-game
+            text-router:
+              - path: /tmp
+                subPath: text-router
+              - path: /Tools/Battlegroups/TextRouter/TextRouter/logs
+                subPath: text-router-logs
+            director:
+              - path: /tmp
+                subPath: director
+              - path: /Tools/Battlegroups/Director/BattlegroupDirector/logs
+                subPath: director-logs
+              # Players' travel requests, which start maps (maps.py).
+              - path: /travel
+                subPath: travel
+            gateway:
+              - path: /tmp
+                subPath: gateway
+              - path: /Tools/Battlegroups/GatewayService/logs
+                subPath: gateway-logs
+            survival:
+              - path: /tmp
+                subPath: survival
+              - path: /home/dune/server/DuneSandbox/Saved
+                subPath: survival-saved
+              - path: /home/dune/server/Engine/Saved
+                subPath: survival-engine
+            maps:
+              - path: /tmp
+                subPath: maps
+              - path: /home/dune/server/DuneSandbox/Saved
+                subPath: maps-saved
+              - path: /home/dune/server/Engine/Saved
+                subPath: maps-engine
+              - path: /travel
+                subPath: travel
+                readOnly: true
+      scripts:
+        type: configMap
+        name: dune-scripts
+        globalMounts:
+          - path: /scripts
+            readOnly: true
+      rabbitmq:
+        type: configMap
+        name: dune-rabbitmq
+        advancedMounts:
+          dune:
+            rmq-admin:
+              - path: /etc/rabbitmq/rabbitmq.conf
+                subPath: rabbitmq-admin.conf
+                readOnly: true
+              - &plugins
+                path: /etc/rabbitmq/enabled_plugins
+                subPath: enabled_plugins
+                readOnly: true
+            rmq-game:
+              - path: /etc/rabbitmq/rabbitmq.conf
+                subPath: rabbitmq-game.conf
+                readOnly: true
+              - *plugins
+      # The game's settings (README.md, "Settings"). Reloader restarts the
+      # server when they change, like any of these ConfigMaps.
+      settings:
+        type: configMap
+        name: dune-settings
+        advancedMounts:
+          dune:
+            survival: &settings
+              - path: /config/settings
+                readOnly: true
+            maps: *settings

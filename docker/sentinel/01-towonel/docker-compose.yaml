@@ -60,6 +60,15 @@ services:
       - "26900:26900/udp" # 7 days to die game, same port on both protocols
       - "26901:26901/udp" # 7 days to die, documented by the game
       - "26902:26902/udp" # 7 days to die game traffic (LiteNetLib)
+      - "31982:31982/tcp" # dune login and chat (RabbitMQ over TLS)
+      - "7790:7790/udp"   # dune Hagga Basin
+      - "7791:7791/udp"   # dune Overmap, and up to 7797 the maps in use
+      - "7792:7792/udp"
+      - "7793:7793/udp"
+      - "7794:7794/udp"
+      - "7795:7795/udp"
+      - "7796:7796/udp"
+      - "7797:7797/udp"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8443/v1/health"]
       interval: 30s

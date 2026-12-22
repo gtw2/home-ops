@@ -12,6 +12,11 @@ spec:
   images:
     # Bookworm, which every cluster runs: CloudNativePG's major upgrade needs
     # the same Debian release on both sides, so the next major stays on it.
+    #
+    # 17 is for dune-postgres alone and stays there: 18 refuses Funcom's
+    # schema (apps/games/dune/ks.yaml). No extension images, as it needs none.
+    - major: 17
+      image: ghcr.io/cloudnative-pg/postgresql:17.12-standard-bookworm@sha256:009d3a3d7acf1f8a19dc67e936632fabc2bdc59750e3d308974a53cd401821b1
     - major: 18
       image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:eae88abddd945909bae3b056b1084cac76c6ac80595dd9a0eccc0f5942694e0c
       extensions:
