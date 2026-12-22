@@ -301,7 +301,7 @@ spec:
           prismlauncher:
             image:
               repository: ghcr.io/games-on-whales/prismlauncher
-              tag: edge@sha256:be2b7a80919d6c4df1773388dc798ab45b4aaf80649921be7d34a9b1bffd0b55
+              tag: edge@sha256:caee467583fc921e5d3ceccb0d0f9cdd600c65aa978687a5cc42802aa3e115af
             command: [/bin/true]
             resources: *prepull
         containers:
