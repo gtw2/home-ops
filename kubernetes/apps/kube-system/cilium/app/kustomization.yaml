@@ -8,3 +8,4 @@ resources:
   - ./infra-egress.yaml
   - ./ocirepository.yaml
   - ./networking.yaml
+  - ./prometheusrule.yaml

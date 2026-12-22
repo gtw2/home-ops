@@ -1,0 +1,40 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cilium-rules
+spec:
+  groups:
+    - name: cilium.rules
+      rules:
+        # A selected node the gateway does not list never connects, so this also
+        # catches the two sides drifting apart (nodeSelector in networking.yaml).
+        # The node label comes from the relabeling the Cilium chart puts on its
+        # ServiceMonitor by default (prometheus.serviceMonitor.relabelings).
+        - alert: CiliumBGPSessionDown
+          expr: |-
+            cilium_bgp_control_plane_session_state == 0
+          for: 5m
+          annotations:
+            summary: >-
+              {{ $labels.node }} has no BGP session with {{ $labels.neighbor }}
+              and announces no Service addresses
+          labels:
+            severity: critical
+
+        # When a node's agent stops, its series disappears instead of going to 0,
+        # and the rule above matches nothing. The nodes are those of the
+        # nodeSelector in networking.yaml. 10m, because a reboot also hides the
+        # series: 2 to 4 minutes at most in the two weeks to 2026-12-22.
+        - alert: CiliumBGPSessionMissing
+          expr: |-
+            kube_node_info{node=~"talos-[1-4]"}
+              unless on (node) cilium_bgp_control_plane_session_state
+          for: 10m
+          annotations:
+            summary: >-
+              {{ $labels.node }} reports no BGP session at all, so its Cilium
+              agent may be down
+          labels:
+            severity: critical
