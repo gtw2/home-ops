@@ -45,8 +45,9 @@ spec:
               TZ: "${TIMEZONE}"
               HOME: /tmp
               ADMIN_BIND_PORT: &port 8088
-              ADMIN_PASSWORD:
-                valueFrom: { secretKeyRef: { name: dune-console-secret, key: CONSOLE_PASSWORD } }
+              # The login is in front of it (securitypolicy.yaml). Whoever gets
+              # here can do anything to the world.
+              ADMIN_AUTH_DISABLED: "1"
               DUNE_DB_HOST:
                 valueFrom: { secretKeyRef: { name: dune-postgres-app, key: host } }
               POSTGRES_PORT:

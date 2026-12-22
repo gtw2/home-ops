@@ -1,0 +1,49 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+#
+# The login for the web console, whose own is switched off (ADMIN_AUTH_DISABLED
+# in helmrelease.yaml). networkpolicy.yaml keeps pods from going around it.
+#
+# Who may log in is decided in authentik:
+# security/authentik/app/blueprints/dune-console.yaml.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: dune-console-oidc
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: dune-console
+  oidc:
+    provider:
+      issuer: https://sso.${SECRET_DOMAIN}/application/o/dune-console/
+      # Both set, so Envoy Gateway does not have to fetch authentik's discovery
+      # document to build this route.
+      authorizationEndpoint: https://sso.${SECRET_DOMAIN}/application/o/authorize/
+      tokenEndpoint: https://sso.${SECRET_DOMAIN}/application/o/token/
+    clientID: dune-console
+    clientSecret:
+      name: dune-console-oidc
+    redirectURL: https://dune-console.${SECRET_DOMAIN}/oauth2/callback
+    # The session is the access token's 12 hours, then a new login.
+    refreshToken: false
+    # What the pages fetch gets a 401 then, and the console says that the login
+    # has expired. Otherwise each poll of an open tab would start a login.
+    denyRedirect:
+      headers:
+        - name: Sec-Fetch-Mode
+          value: cors
+    # Not sent along with what another site's page posts here.
+    cookieConfig:
+      sameSite: Lax
+  # The console checks its CSRF token only with its own login, so this does.
+  # Its pages send x-csrf-token with everything that is not a GET. A page from
+  # elsewhere cannot, without a preflight that ends at the login. That includes
+  # the other apps on this domain, which sameSite does not cover.
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: reads-and-own-pages
+        action: Allow
+        cel: "request.method in ['GET', 'HEAD'] || 'x-csrf-token' in request.headers"
