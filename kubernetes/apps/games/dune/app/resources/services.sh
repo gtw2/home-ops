@@ -77,6 +77,28 @@ run() {
   exit "$code"
 }
 
+# Runs the rabbitmqctl commands the web console asks for (../../console), which
+# is how it sends messages to the servers. A request is a file with the
+# arguments, each ending in a NUL; the reply is the output, with the exit
+# status on the last line.
+console_commands() {
+  # Nobody waits any more for what was asked of an earlier start.
+  rm -f /link/broker/*
+  # rabbitmqctl listens too while it runs: not on the pod's address either.
+  export RABBITMQ_CTL_ERL_ARGS="-kernel inet_dist_use_interface {127,0,0,1}"
+  while sleep 1; do
+    for request in /link/broker/*.request; do
+      [ -e "$request" ] || continue
+      reply="${request%.request}"
+      code=0
+      xargs -0 rabbitmqctl <"$request" >"$reply.new" 2>&1 || code=$?
+      printf '\nexit %s\n' "$code" >>"$reply.new"
+      rm -f "$request"
+      mv "$reply.new" "$reply.reply"
+    done
+  done
+}
+
 broker() { # name, distribution port
   export RABBITMQ_NODENAME="$1@localhost" RABBITMQ_DIST_PORT="$2"
   cat /proc/sys/kernel/random/uuid >"/run/dune/broker-$1"
@@ -88,6 +110,9 @@ broker() { # name, distribution port
   export ERL_EPMD_ADDRESS=127.0.0.1
   export RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS="-kernel inet_dist_use_interface {127,0,0,1}"
   export PATH="/opt/rabbitmq/sbin:/opt/erlang/bin:/opt/openssl/bin:$PATH"
+  if [ "$1" = game ]; then
+    console_commands &
+  fi
   exec rabbitmq-server
 }
 

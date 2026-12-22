@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+#
+# In: only envoy-internal, so the login page is on the LAN and no other pod can
+# reach it. The kubelet's probes come from the pod's own node, which Cilium
+# always lets in.
+#
+# Out: DNS, the world's database and the Kubernetes API (rbac.yaml). Nothing on
+# the internet: the console looks for its own updates, lists servers in its
+# project's directory and fetches translations, and does without here.
+#
+# game-servers-egress (../../network-policy) leaves this pod out: it would
+# allow the internet and every game server.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: dune-console
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: dune-console
+      app.kubernetes.io/controller: dune-console
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "8088"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: games
+            cnpg.io/cluster: dune-postgres
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toEntities:
+        - kube-apiserver

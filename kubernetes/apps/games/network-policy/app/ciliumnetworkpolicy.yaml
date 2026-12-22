@@ -15,9 +15,9 @@
 # before, so the game ports, the towonel agents, Prometheus and warden are
 # untouched.
 #
-# Selected: every app-template pod in the namespace except romm and
-# filebrowser, which are web apps behind the gateways, not game servers, and
-# games-on-whales, which is neither.
+# Selected: every app-template pod in the namespace except romm, filebrowser
+# and dune-console, which are web apps behind the gateways, not game servers,
+# and games-on-whales, which is neither.
 # - romm needs Postgres, dragonfly and Authentik. Its egress has its own
 #   policy, games/romm/app/networkpolicy.yaml.
 # - filebrowser needs nothing in-cluster, but it has no login (FB_NOAUTH)
@@ -25,6 +25,9 @@
 #   The last rule below lets every selected pod reach every other, so
 #   selecting it here would open it to the game servers. Its own egress is
 #   not restricted by this file.
+# - dune-console controls the Dune server and needs its database and the API
+#   server. Both directions have their own policy,
+#   games/dune/console/networkpolicy.yaml.
 # - games-on-whales is a streaming operator, not a game server: it needs the
 #   API server, which this policy does not allow. Its egress is in
 #   games/games-on-whales/app/networkpolicy.yaml. Excluding it here while
@@ -60,6 +63,7 @@ spec:
           - romm
           - filebrowser
           - games-on-whales
+          - dune-console
   egress:
     # DNS. Plain L4, no dns rules: nothing below uses toFQDNs, so there is no
     # reason to put these lookups through the DNS proxy.

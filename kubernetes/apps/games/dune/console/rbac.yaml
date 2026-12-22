@@ -1,0 +1,37 @@
+---
+# What the console may do through the Kubernetes API: start and stop the Dune
+# server, by name, and see whether it is up. No exec, no logs and no Secrets,
+# because RBAC cannot narrow those to one Deployment's pods: they would cover
+# every game server. What it needs from inside the server's pod goes through a
+# shared volume instead (../app/resources/maps.py and services.sh).
+#
+# Unlike warden it has no admission policy to keep replicas at 0 or 1: it can
+# already do anything to this world through the database.
+#
+# The ServiceAccount is created by the HelmRelease.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dune-console
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["dune"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames: ["dune"]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dune-console
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dune-console
+subjects:
+  - kind: ServiceAccount
+    name: dune-console
+    namespace: games
