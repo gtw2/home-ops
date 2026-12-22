@@ -44,6 +44,7 @@ directories of its image over a plain Alpine or Ubuntu.
 | `gateway` | Registers the world with Funcom, which lists it |
 | `survival` | Hagga Basin, always on |
 | `maps` | The Overmap, always on, and the other 36 maps on demand |
+| `updates` | Asks Steam for the latest build when the console wants to know |
 
 | Data | Where | Backup |
 | --- | --- | --- |
@@ -87,8 +88,9 @@ or for one. They are not in Git: the console keeps them on its volume, in
 `link/settings/<map>`, and `maps.py` copies them when that map starts, so a
 change needs a restart of the map. The console offers it when saving.
 
-Without those files a map starts with the game's defaults, and `maps.py` says so
-in its log.
+The console writes them when it starts, too. Until it has, a map gets Funcom's
+own `UserServerCustomSettings.ini`, which has the default values, and `maps.py`
+says so in its log.
 
 The world's name, the join password and the ports are not settings: they stay
 in `app/helmrelease.yaml` and 1Password, and are ignored in the console.
@@ -106,7 +108,7 @@ It reaches the server in three ways:
 
 - `dune-postgres`, as the world's owner. The console adds tables of its own and
   a trigger on `dune_exchange_fulfilled_orders`, for its market history.
-- The Kubernetes API, to scale the Deployment `dune` and nothing else.
+- The Kubernetes API, to scale the Deployment `dune` to 0 or 1 and nothing else.
 - `link/` on the console's volume, which the server's pod mounts too. `maps.py`
   stops and starts single maps from there, the game broker's container runs the
   console's `rabbitmqctl` commands (`services.sh`), and `updates` asks Steam for

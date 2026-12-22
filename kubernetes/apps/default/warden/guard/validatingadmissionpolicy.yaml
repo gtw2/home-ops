@@ -1,10 +1,13 @@
 # =============================================================================
-# ValidatingAdmissionPolicy: cap the control bot to replicas 0/1  (Option C)
+# ValidatingAdmissionPolicy: cap the control bots to replicas 0/1  (Option C)
 #
 # The bot's RBAC grants namespace-wide `deployments/scale` in `games` (so adding
 # a controllable game needs no RBAC edit — just an annotation). This policy is
 # the safety bound: it lets THIS ServiceAccount set replicas only to 0 or 1, and
 # only in the `games` namespace. Admins / Flux / anyone else are unaffected.
+#
+# The Dune web console (games/dune/console) is bounded the same way. Its Role is
+# for one Deployment, but two of that server on one database would ruin the world.
 #
 # Result: even a fully compromised bot pod can only toggle games workloads 0↔1 —
 # it cannot scale anything to 1000, and cannot mass-zero the namespace beyond
@@ -31,10 +34,13 @@ spec:
         operations:  ["UPDATE"]
         resources:   ["deployments/scale", "statefulsets/scale"]
   matchConditions:
-    # Only constrain OUR bot's ServiceAccount — everyone else scales freely.
-    - name: only-control-bot
+    # Only constrain OUR ServiceAccounts — everyone else scales freely.
+    - name: only-control-bots
       expression: >-
-        request.userInfo.username == 'system:serviceaccount:default:warden'
+        request.userInfo.username in [
+          'system:serviceaccount:default:warden',
+          'system:serviceaccount:games:dune-console'
+        ]
   variables:
     # `replicas` is omitempty on autoscaling/v1 Scale, so scaling to ZERO
     # sends an object with no `replicas` key at all. Reading it directly
@@ -47,7 +53,7 @@ spec:
     # On a /scale update the request object is an autoscaling/v1 Scale.
     - expression: "variables.replicas == 0 || variables.replicas == 1"
       reason: Forbidden
-      message: "warden may only scale workloads to 0 or 1 replicas."
+      message: "warden and the Dune console may only scale workloads to 0 or 1 replicas."
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/refs/heads/master/v1.34.0/validatingadmissionpolicybinding-admissionregistration-v1.json
 apiVersion: admissionregistration.k8s.io/v1

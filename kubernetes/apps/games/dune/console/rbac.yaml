@@ -5,8 +5,9 @@
 # every game server. What it needs from inside the server's pod goes through a
 # shared volume instead (../app/resources/maps.py and services.sh).
 #
-# Unlike warden it has no admission policy to keep replicas at 0 or 1: it can
-# already do anything to this world through the database.
+# RBAC cannot narrow the number of replicas either, and two servers on one world
+# would ruin it. warden's admission policy keeps it at 0 or 1 for this
+# ServiceAccount too (default/warden/guard).
 #
 # The ServiceAccount is created by the HelmRelease.
 apiVersion: rbac.authorization.k8s.io/v1

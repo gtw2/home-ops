@@ -437,8 +437,8 @@ spec:
               - path: /home/dune/server
                 subPath: rootfs/server/home/dune/server
                 readOnly: true
-              # Funcom's annotated settings files, to look things up in
-              # (README.md, "Settings").
+              # Funcom's annotated settings files: for maps.py until the
+              # console has written its own, and to look things up in.
               - path: /config/funcom
                 subPath: steam/scripts/setup/config
                 readOnly: true

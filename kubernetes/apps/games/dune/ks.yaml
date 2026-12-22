@@ -65,6 +65,9 @@ spec:
       namespace: external-secrets
     - name: rook-ceph-cluster
       namespace: rook-ceph
+    # Before the Role it bounds (console/rbac.yaml).
+    - name: warden-guard
+      namespace: default
   path: ./kubernetes/apps/games/dune/console
   prune: true
   sourceRef:

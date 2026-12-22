@@ -17,7 +17,8 @@ shares with this pod:
 
   settings/<map>/*.ini   the game's settings for a map, read when it starts
   hold/<map>             keep this map down, for as long as the file is there
-  state/<map>            written here: which maps are running, as JSON
+  state/<container>      written here: which maps a container runs, as JSON. Named
+                         after its first map, so Survival_1 and Overmap
 """
 
 import argparse
@@ -38,6 +39,7 @@ SERVER = pathlib.Path("/home/dune/server")
 BINARY = SERVER / "DuneSandbox/Binaries/Linux/DuneSandboxServer-Linux-Shipping"
 SAVED = SERVER / "DuneSandbox/Saved"
 LINK = pathlib.Path("/link")
+FUNCOM = pathlib.Path("/config/funcom")
 TRAVEL_FILE = pathlib.Path("/travel/requests")
 READY = pathlib.Path("/tmp/ready")
 
@@ -113,10 +115,13 @@ def write_settings(name):
     shutil.rmtree(user, ignore_errors=True)
     user.mkdir(parents=True)
     files = sorted((LINK / "settings" / name).glob("*.ini"))
+    if not files:
+        # The console has never run. Funcom's file has the default values, and
+        # DifficultyLevel=Custom, like what the console writes.
+        log(f"{name}: no settings from the console yet, so Funcom's own")
+        files = sorted(FUNCOM.glob("UserServerCustomSettings.ini"))
     for file in files:
         shutil.copyfile(file, user / file.name)
-    if not files:
-        log(f"{name}: no settings from the console, so the game's defaults apply")
     return str(home)
 
 
