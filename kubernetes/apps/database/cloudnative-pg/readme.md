@@ -26,6 +26,7 @@ backups, so each Cluster sets `cnpg.io/skipEmptyWalArchiveCheck: enabled`.
 | `litellm-postgres`   | `llm`            | `litellm-postgres`   | `litellm/pg18`               |
 | `grafana-postgres`   | `observability`  | `grafana-postgres`   | `grafana/pg18`               |
 | `minecraft-postgres` | `games`          | `minecraft-postgres` | `minecraft/pg18`             |
+| `dune-postgres`      | `games`          | `dune-postgres`      | `dune/pg17`                  |
 | `openwebui-postgres` | `llm`            | `openwebui-postgres` | `openwebui/pg18`             |
 | `prowlarr-postgres`  | `downloads`      | `prowlarr-postgres`  | `prowlarr/pg18`              |
 | `radarr-postgres`    | `downloads`      | `radarr-postgres`    | `radarr/pg18`                |
