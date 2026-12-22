@@ -64,6 +64,14 @@ spec:
                   - DAC_OVERRIDE
     service:
       app:
+        annotations:
+          # The route's own check, on envoy-internal, only confirms there is no
+          # public DNS record. This one confirms that SearXNG answers. The
+          # limiter skips /healthz.
+          gatus.home-operations.com/endpoint: |-
+            group: services
+            url: http://searxng.llm.svc.cluster.local.:8080/healthz
+            conditions: ["[STATUS] == 200"]
         ports:
           http:
             port: *port
