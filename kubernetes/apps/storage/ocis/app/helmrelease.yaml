@@ -103,12 +103,18 @@ spec:
               # - scan error, e.g. clamav down: retried with backoff, 14
               #   times over about 22h, then the upload is aborted. Uploads
               #   wait for clamav; they are never released unscanned.
+              #   From 9.0.0 a scan that takes over 5 minutes also counts as
+              #   an error (ANTIVIRUS_CLAMAV_SCAN_TIMEOUT).
               # - larger than ANTIVIRUS_MAX_SCAN_SIZE: released unscanned.
               #   Kept under clamd's StreamMaxLength (1024M, clamd.conf),
               #   since a longer stream is an error and so ends in abort.
               # Only new uploads are scanned, not files already stored.
               OCIS_ADD_RUN_SERVICES: antivirus
               POSTPROCESSING_STEPS: virusscan
+              # Where the antivirus service downloads each upload from. The
+              # default is https, which fails every scan here: PROXY_TLS is
+              # off, so the proxy only speaks http.
+              STORAGE_USERS_DATA_GATEWAY_URL: http://localhost:9200/data
               ANTIVIRUS_SCANNER_TYPE: clamav
               ANTIVIRUS_CLAMAV_SOCKET: tcp://clamav.storage.svc.cluster.local:3310
               ANTIVIRUS_INFECTED_FILE_HANDLING: delete
