@@ -28,3 +28,18 @@ spec:
     redirectURL: https://kopia.${SECRET_DOMAIN}/oauth2/callback
     # The session is the access token's 12 hours, then a new login.
     refreshToken: false
+    # Not sent along with what another site's page posts here.
+    cookieConfig:
+      sameSite: Lax
+  # Commands only from Kopia's own pages: browsers say where one comes from.
+  # Kopia checks a CSRF token for what its pages do, but not for its control
+  # API, so a page from elsewhere could shut it down (local test on 0.23.1,
+  # 2026-12-22). That includes the other apps on this domain, which sameSite
+  # does not cover. GET and HEAD still work from any page of theirs, but it
+  # cannot see the answer.
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: reads-and-own-pages
+        action: Allow
+        cel: "request.method in ['GET', 'HEAD'] || request.headers['origin'] == 'https://kopia.${SECRET_DOMAIN}'"

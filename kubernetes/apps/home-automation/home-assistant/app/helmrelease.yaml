@@ -126,6 +126,13 @@ spec:
           - backendRefs:
               - name: "{{ .Release.Name }}"
                 port: *codeserverPort
+            filters:
+              # No other page may show it in a frame, to have it clicked on.
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: X-Frame-Options
+                      value: SAMEORIGIN
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"

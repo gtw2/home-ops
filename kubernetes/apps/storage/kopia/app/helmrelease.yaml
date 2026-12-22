@@ -71,6 +71,17 @@ spec:
         parentRefs:
           - name: envoy-internal
             namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
+            filters:
+              # No other page may show it in a frame, to have it clicked on.
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: X-Frame-Options
+                      value: SAMEORIGIN
         annotations:
           gethomepage.dev/enabled: "true"
           gethomepage.dev/group: Storage

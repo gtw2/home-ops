@@ -29,3 +29,19 @@ spec:
     redirectURL: https://hass-code.${SECRET_DOMAIN}/oauth2/callback
     # The session is the access token's 12 hours, then a new login.
     refreshToken: false
+    # Not sent along with what another site's page posts here.
+    cookieConfig:
+      sameSite: Lax
+  # Commands only from code-server's own pages: browsers say where one comes
+  # from. code-server checks that itself for the shell, but not for what it
+  # passes on to other ports of the pod (/proxy/<port>), so a page from
+  # elsewhere could reach Home Assistant from localhost (local test on 4.151.0,
+  # 2026-12-22). That includes the other apps on this domain, which sameSite
+  # does not cover. GET and HEAD still work from any page of theirs, also to
+  # those ports, but it cannot see the answer.
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: reads-and-own-pages
+        action: Allow
+        cel: "request.method in ['GET', 'HEAD'] || request.headers['origin'] == 'https://hass-code.${SECRET_DOMAIN}'"
