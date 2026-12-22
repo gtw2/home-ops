@@ -70,8 +70,14 @@ spec:
     route:
       app:
         hostnames: ["search.${SECRET_DOMAIN}"]
+        # Internal only. SearXNG has no login, and its limiter stops nobody here:
+        # it sees every visitor as Envoy's pod IP, which pass_ip in limiter.toml
+        # allows. Before making this public again, set trusted_proxies to the pod
+        # CIDR there, and X-Forwarded-For on this route as authentik's does: a
+        # malformed header still gets past trusted_proxies alone (tested
+        # 2026-12-22). open-webui uses the Service, not this route.
         parentRefs:
-          - name: envoy-external
+          - name: envoy-internal
             namespace: network
     persistence:
       config:
