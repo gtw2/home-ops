@@ -60,11 +60,12 @@ metadata:
   name: l3-bgp-cluster-config
 spec:
   # The nodes the gateway lists as neighbours in its own BGP config, which is
-  # uploaded in UniFi and not in this repo: keep the two in sync. framework and
+  # uploaded in UniFi and not in this repo: keep the two in sync, and
+  # CiliumBGPSessionMissing in prometheusrule.yaml with them. framework and
   # tower are not among them. Their taints keep every LoadBalancer Service's
   # pods away, so they have nothing of their own to announce. One with
   # externalTrafficPolicy: Local and pods only there would need its node added
-  # on both sides.
+  # in all three places.
   nodeSelector:
     matchExpressions:
       - key: kubernetes.io/hostname
