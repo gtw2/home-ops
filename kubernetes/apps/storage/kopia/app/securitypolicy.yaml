@@ -35,7 +35,8 @@ spec:
   # Kopia checks a CSRF token for what its pages do, but not for its control
   # API, so a page from elsewhere could shut it down (local test on 0.23.1,
   # 2026-12-22). That includes the other apps on this domain, which sameSite
-  # does not cover.
+  # does not cover. GET and HEAD still work from any page of theirs, but it
+  # cannot see the answer.
   authorization:
     defaultAction: Deny
     rules:

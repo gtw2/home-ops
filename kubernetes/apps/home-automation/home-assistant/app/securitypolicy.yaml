@@ -37,7 +37,8 @@ spec:
   # passes on to other ports of the pod (/proxy/<port>), so a page from
   # elsewhere could reach Home Assistant from localhost (local test on 4.151.0,
   # 2026-12-22). That includes the other apps on this domain, which sameSite
-  # does not cover.
+  # does not cover. GET and HEAD still work from any page of theirs, also to
+  # those ports, but it cannot see the answer.
   authorization:
     defaultAction: Deny
     rules:
