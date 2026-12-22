@@ -19,9 +19,6 @@ the same build.
 The merge also publishes nine ports on the VPS, so doco-cd recreates
 towonel-hub there and every tunnel drops for a moment.
 
-After the first base backup, the `PostgresInitdbBootstrap` alert asks for the
-`cnpg/initdb` component to be removed from `ks.yaml`, in a second change.
-
 ## How it starts
 
 Funcom ships the server as container images inside a Steam package, for a VM
@@ -136,5 +133,8 @@ network: the rendered pod from an empty database, both permanent maps, travel
 to a map on demand, losing the database and a broker, a clean stop, and
 that no secret reaches the logs.
 
-Not tested, because it takes a real token: registering with Funcom, being
-listed, joining, and memory use with players on.
+Live since 2026-12-22: ready 4 minutes after the first start, download
+included, and Funcom accepts the world and both maps. The offline tests had
+missed two secrets in the logs, which only show up once Funcom answers.
+
+Not tested: being listed, joining, and memory use with players on.

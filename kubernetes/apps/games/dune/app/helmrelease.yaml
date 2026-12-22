@@ -179,7 +179,7 @@ spec:
             restartPolicy: Always
             securityContext: *securityContext
             resources: &serviceResources
-              # 21MB (gateway) to 43MB (text router) with nobody on.
+              # 20Mi (gateway) and 40Mi (text router) with nobody on.
               requests:
                 cpu: 20m
                 memory: 64Mi
@@ -235,7 +235,12 @@ spec:
             command: [sh, /scripts/services.sh, director]
             env: *env
             securityContext: *securityContext
-            resources: *serviceResources
+            resources:
+              # 185Mi with nobody on (live, 2026-12-22). Offline tests had it
+              # at 32MB: it does most of its work once it reaches Funcom.
+              requests:
+                cpu: 50m
+                memory: 256Mi
           gateway:
             image: *alpine
             command: [sh, /scripts/services.sh, gateway]
