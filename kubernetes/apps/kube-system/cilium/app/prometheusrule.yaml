@@ -1,0 +1,22 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cilium-rules
+spec:
+  groups:
+    - name: cilium.rules
+      rules:
+        # A selected node the gateway does not list never connects, so this also
+        # catches the two sides drifting apart (nodeSelector in networking.yaml).
+        - alert: CiliumBGPSessionDown
+          expr: |-
+            cilium_bgp_control_plane_session_state == 0
+          for: 5m
+          annotations:
+            summary: >-
+              {{ $labels.node }} has no BGP session with {{ $labels.neighbor }}
+              and announces no Service addresses
+          labels:
+            severity: critical
