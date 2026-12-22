@@ -136,15 +136,18 @@ machine:
   features:
 {% if controlPlane %}
     # A talos.dev ServiceAccount in any listed namespace may request any listed
-    # role; Talos does not pair them. os:admin is for the runners
-    # (actions-runner-system) and tuppr (system-upgrade); os:reader for
-    # talos-mcp in llm. Kubernetes RBAC on serviceaccounts.talos.dev is what
-    # keeps llm from asking for os:admin: no service account there can create
-    # one (checked 2026-12-01 with `kubectl auth can-i`), only Flux.
+    # role; Talos does not pair them. os:admin is for tuppr (system-upgrade),
+    # os:operator for the runners (actions-runner-system), which only pull
+    # images, and os:reader for talos-mcp in llm. Kubernetes RBAC on
+    # serviceaccounts.talos.dev is what keeps llm and the runners from asking
+    # for os:admin: no service account in either namespace can create one
+    # (checked with `kubectl auth can-i`, llm 2026-12-01, the runners
+    # 2026-12-21), only Flux.
     kubernetesTalosAPIAccess:
       enabled: true
       allowedRoles:
         - os:admin
+        - os:operator
         - os:reader
       allowedKubernetesNamespaces:
         - actions-runner-system
