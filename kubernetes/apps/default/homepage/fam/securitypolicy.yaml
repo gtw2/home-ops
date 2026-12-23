@@ -1,0 +1,39 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+#
+# The login for the family page, which has none of its own. networkpolicy.yaml
+# keeps pods from going around it.
+#
+# Who may log in is decided in authentik:
+# security/authentik/app/blueprints/homepage-fam.yaml.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: homepage-fam-oidc
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: homepage-fam
+  oidc:
+    provider:
+      issuer: https://sso.${SECRET_DOMAIN}/application/o/homepage-fam/
+      # Both set, so Envoy Gateway does not have to fetch authentik's discovery
+      # document to build this route.
+      authorizationEndpoint: https://sso.${SECRET_DOMAIN}/application/o/authorize/
+      tokenEndpoint: https://sso.${SECRET_DOMAIN}/application/o/token/
+    clientID: homepage-fam
+    clientSecret:
+      name: homepage-fam-oidc
+    redirectURL: https://fam.${SECRET_DOMAIN}/oauth2/callback
+    # The session is the access token's 7 days, then a new login.
+    refreshToken: false
+    cookieConfig:
+      sameSite: Lax
+  # Reads only: the page never sends anything else.
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: reads
+        action: Allow
+        cel: "request.method in ['GET', 'HEAD']"
