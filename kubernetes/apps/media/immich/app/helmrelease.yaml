@@ -43,7 +43,8 @@ spec:
       server:
         strategy: RollingUpdate
         annotations:
-          secret.reloader.stakater.com/reload: immich-app-secret,immich-postgres-app
+          # immich-config-secret is the config file, read only at startup.
+          secret.reloader.stakater.com/reload: immich-app-secret,immich-config-secret,immich-postgres-app
           configmap.reloader.stakater.com/reload: immich-configmap
         pod:
           enableServiceLinks: false

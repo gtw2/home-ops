@@ -81,10 +81,9 @@ spec:
             app.kubernetes.io/name: envoy
             app.kubernetes.io/component: proxy
 
-    # notifications.smtp: the relay set in the ExternalSecret, on port 587
-    # (STARTTLS). Port 587 only, to anything outside the private, CGNAT,
-    # link-local and multicast ranges.
-    # The server's other outbound calls (v3.4.2) don't need the internet:
+    # notifications.smtp: the relay in the network namespace, by its container
+    # port. There is no rule for the internet, because the server's other
+    # outbound calls (v3.4.2) don't need it:
     # - The map style and tiles (tiles.immich.cloud) are fetched by the
     #   browser, and reverse geocoding uses the bundled /build/geodata.
     # - The version check is off (newVersionCheck in immich-config.yaml).
@@ -92,21 +91,14 @@ spec:
     # - Workflow plugins can make HTTP requests to the hosts their manifest
     #   allows. None are configured (0 workflows); one that calls out needs
     #   its own rule here.
-    # Pods and nodes are not covered by a CIDR rule at all while
-    # policy-cidr-match-mode is unset, so this grants nothing inside the
-    # cluster.
-    - toCIDRSet:
-        - cidr: 0.0.0.0/0
-          except:
-            - 10.0.0.0/8
-            - 100.64.0.0/10
-            - 169.254.0.0/16
-            - 172.16.0.0/12
-            - 192.168.0.0/16
-            - 224.0.0.0/3
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            app.kubernetes.io/name: smtp-relay
+            app.kubernetes.io/controller: smtp-relay
       toPorts:
         - ports:
-            - port: "587"
+            - port: "2525"
               protocol: TCP
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
