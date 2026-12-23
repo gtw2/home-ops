@@ -15,7 +15,7 @@
 # Node contract, set by Talos (machineconfig, not this repo's kubernetes/):
 # - extensions nvidia-open-gpu-kernel-modules-production and
 #   nvidia-container-toolkit-production, which put the userspace driver under
-#   /usr/local and register containerd's `nvidia` runtime handler;
+#   /usr/local (no runtime handler is needed, see ./runtimeclass.yaml);
 # - label node.kubernetes.io/gpu-vendor=nvidia (NodeRestriction allows the
 #   node.kubernetes.io/ prefix; see docs/talos.md);
 # - taint nvidia.com/gpu=present:NoSchedule, which this chart already

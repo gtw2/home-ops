@@ -1,19 +1,27 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/node.k8s.io/runtimeclass_v1.json
 #
-# containerd's `nvidia` handler, registered by the Talos
-# nvidia-container-toolkit extension. The reference Talos + NVIDIA DRA setup
-# this follows (rothgar/homelab-flux, RTX 3060) found the driver's CDI
-# injection needs it on Talos, and runs every GPU pod under it.
+# What a pod names to run on the GPU node: the scheduling block, merged into
+# every pod of this class. The GPU itself comes from the pod's DRA claim, whose
+# CDI spec containerd applies under any handler.
 #
-# The scheduling block is merged into every pod that names this class, so such
-# a pod can only land where the handler exists. On any other node it would
-# fail at sandbox creation with "no runtime for nvidia is configured".
+# The handler is plain runc. Until Talos 1.15 the nvidia-container-toolkit
+# extension also registered an `nvidia` handler, which this class used. 1.15
+# ships only the driver's libraries and tools, so there a pod on that handler
+# fails with `no runtime for "nvidia" is configured`. It added nothing here:
+# measured on 1.14.8 (2026-12-23), a pod gets the same driver files and
+# NVIDIA_* environment under both, and NVML, EGL, Vulkan, NVENC and CUDA work.
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
 metadata:
   name: nvidia
-handler: nvidia
+  annotations:
+    # handler is immutable, so Flux has to delete and recreate the object to
+    # change it. Running pods keep the handler they started with. Temporary:
+    # remove it once the live class reports runc, or the next edit to an
+    # immutable field replaces the object instead of failing.
+    kustomize.toolkit.fluxcd.io/force: enabled
+handler: runc
 scheduling:
   nodeSelector:
     node.kubernetes.io/gpu-vendor: nvidia

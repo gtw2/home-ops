@@ -27,10 +27,9 @@ spec:
       tag: 2.2.0@sha256:f15ad30a2f0176bfe4a16f1218c9a4a1e42fbf962ed701b0ad7b1250148ef5f9
     # GPU access through DRA (./resourceclaimtemplate.yaml), the only path a
     # GPU takes to a pod here. The chart's README says to leave the runtime
-    # class empty under DRA. This cluster sets it anyway: on Talos the
-    # driver's CDI injection needs the `nvidia` handler
-    # (kube-system/nvidia-gpu-dra-driver/app/runtimeclass.yaml), and the class
-    # also brings the GPU node's nodeSelector and toleration with it.
+    # class empty under DRA. This cluster sets it anyway, as on every pod that
+    # uses the card: it brings the GPU node's nodeSelector and toleration
+    # (kube-system/nvidia-gpu-dra-driver/app/runtimeclass.yaml).
     runtimeClassName: nvidia
     resourceClaims:
       - name: gpu
