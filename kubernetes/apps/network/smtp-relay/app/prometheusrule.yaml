@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: smtp-relay-rules
+spec:
+  groups:
+    - name: smtp-relay.rules
+      rules:
+        # A refusal by the provider (a changed password, a sender it does not
+        # accept), an outage, or a client with the wrong sender. The counter
+        # does not exist until the first failure and then starts at 1, which
+        # increase() cannot see, hence the second half.
+        - alert: SMTPRelayMailFailed
+          expr: |-
+            increase(maddy_smtp_failed_commands{command=~"MAIL|RCPT|DATA"}[15m]) > 0
+              or
+            (maddy_smtp_failed_commands{command=~"MAIL|RCPT|DATA"}
+              unless maddy_smtp_failed_commands{command=~"MAIL|RCPT|DATA"} offset 15m)
+          annotations:
+            summary: >-
+              smtp-relay could not send a message (SMTP {{ $labels.smtp_code }} at {{ $labels.command }}).
+              The reason is in the pod's log
+          labels:
+            severity: warning

@@ -1,0 +1,76 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+#
+# The relay asks for no login, so this list is what stops anything else in the
+# cluster or on the LAN from sending mail as us. A new client needs a rule here.
+#
+# Out, it needs DNS and the mail provider: port 587, outside the private,
+# CGNAT, link-local and multicast ranges.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: smtp-relay
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: smtp-relay
+      app.kubernetes.io/controller: smtp-relay
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: security
+            app.kubernetes.io/name: authentik
+        - matchLabels:
+            io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: immich
+            app.kubernetes.io/controller: server
+        - matchLabels:
+            io.kubernetes.pod.namespace: storage
+            app.kubernetes.io/name: ocis
+            app.kubernetes.io/controller: ocis
+      toPorts: &smtp
+        - ports:
+            - port: "2525"
+              protocol: TCP
+
+    # nas and tank, for TrueNAS alerts. They come in through the NodePort,
+    # which keeps their address (helmrelease.yaml).
+    - fromCIDR:
+        - 10.10.40.4/32
+        - 10.10.40.5/32
+      toPorts: *smtp
+
+    # The ServiceMonitor.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports:
+            - port: "9749"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 224.0.0.0/3
+      toPorts:
+        - ports:
+            - port: "587"
+              protocol: TCP
