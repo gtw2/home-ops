@@ -1,0 +1,133 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: smtp-relay
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  interval: 1h
+  values:
+    controllers:
+      smtp-relay:
+        replicas: 2
+        strategy: RollingUpdate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/foxcpp/maddy
+              tag: 0.9.8@sha256:f2396d08bad7cc3e2ec76422530a6310644ac03d435093991150486a791b08a2
+            envFrom:
+              - secretRef:
+                  name: smtp-relay-secret
+            probes:
+              liveness:
+                enabled: true
+              readiness:
+                enabled: true
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                memory: 128Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: smtp-relay
+    service:
+      app:
+        primary: true
+        forceRename: smtp-relay
+        # A NodePort, not a LoadBalancer, because the clients outside the
+        # cluster are nas and tank. They sit on the nodes' own subnet, and
+        # LoadBalancer addresses are only announced to the gateway over BGP, so
+        # a host on that subnet looks for one with ARP and nothing answers.
+        # unifi-dns points the name at the nodes that run a relay pod (Local
+        # below), which also keeps the client's address for networkpolicy.yaml.
+        type: NodePort
+        annotations:
+          external-dns.alpha.kubernetes.io/hostname: smtp-relay.${SECRET_DOMAIN}
+          external-dns.alpha.kubernetes.io/access: private
+        externalTrafficPolicy: Local
+        ports:
+          smtp:
+            port: 25
+            targetPort: 2525
+            nodePort: 30025
+      metrics:
+        ports:
+          metrics:
+            port: 9749
+    serviceMonitor:
+      app:
+        service:
+          identifier: metrics
+        endpoints:
+          - port: metrics
+    configMaps:
+      config:
+        data:
+          # No queue. The message goes to the provider while the client waits,
+          # so a refusal or an outage comes back to the client as an error it
+          # can log or retry. A queue would accept the message first, and then
+          # lose it with the pod or after the last retry without telling anyone.
+          #
+          # Listens without TLS or a login: networkpolicy.yaml decides who may
+          # connect. The timeouts are well under maddy's defaults (5m, 5m, 12m),
+          # which are longer than clients wait. The provider refuses a From
+          # address the account does not own, so only that sender is let in.
+          maddy.conf: |
+            state_dir /tmp/state
+            runtime_dir /tmp/run
+            hostname smtp-relay.${SECRET_DOMAIN}
+            tls off
+            openmetrics tcp://0.0.0.0:9749 { }
+
+            target.smtp provider {
+                targets tcp://{env:SMTP_HOST}:{env:SMTP_PORT}
+                starttls yes
+                auth plain {env:SMTP_EMAIL} {env:SMTP_PASSWORD}
+                connect_timeout 10s
+                command_timeout 20s
+                submission_timeout 1m
+            }
+
+            smtp tcp://0.0.0.0:2525 {
+                dmarc no
+                source {env:SMTP_SENDER} {
+                    deliver_to &provider
+                }
+                default_source {
+                    reject 550 5.7.1 "Sender address not allowed by smtp-relay"
+                }
+            }
+    persistence:
+      config:
+        type: configMap
+        identifier: config
+        globalMounts:
+          - path: /data/maddy.conf
+            subPath: maddy.conf
+            readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
