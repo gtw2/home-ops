@@ -82,12 +82,6 @@ spec:
                   set:
                     - name: X-Frame-Options
                       value: SAMEORIGIN
-        annotations:
-          gethomepage.dev/enabled: "true"
-          gethomepage.dev/group: Storage
-          gethomepage.dev/name: Kopia
-          gethomepage.dev/icon: kopia.png
-          gethomepage.dev/description: Backup repository
     configMaps:
       config:
         data:

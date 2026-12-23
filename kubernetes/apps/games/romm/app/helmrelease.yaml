@@ -169,11 +169,11 @@ spec:
         annotations:
           external-dns.alpha.kubernetes.io/target: external.${SECRET_DOMAIN}
           gethomepage.dev/enabled: "true"
-          gethomepage.dev/description: Rom emulator
-          gethomepage.dev/group: Media
+          gethomepage.dev/description: Retro games
+          gethomepage.dev/group: Everyday
           gethomepage.dev/icon: sh-romm.png
-          gethomepage.dev/name: Romm
-          gethomepage.dev/weight: "35"
+          gethomepage.dev/name: RomM
+          gethomepage.dev/weight: "60"
           gethomepage.dev/widget.type: romm
           gethomepage.dev/widget.url: http://romm.games:8080
           # RomM 5.5 put /api/stats behind the roms.read scope; unauthenticated,

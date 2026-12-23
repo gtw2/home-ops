@@ -114,8 +114,10 @@ spec:
             gethomepage.dev/enabled: "true"
             gethomepage.dev/icon: sh-prometheus.png
             gethomepage.dev/name: Prometheus
-            gethomepage.dev/group: Observability
+            gethomepage.dev/group: Status
             gethomepage.dev/app: prometheus
+            gethomepage.dev/description: Metrics
+            gethomepage.dev/weight: "400"
             gethomepage.dev/widget.type: prometheus
             gethomepage.dev/widget.url: http://kube-prometheus-stack-prometheus.observability:9090
       prometheusSpec:

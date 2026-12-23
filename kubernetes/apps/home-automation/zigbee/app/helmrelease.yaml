@@ -91,10 +91,11 @@ spec:
             namespace: network
         annotations:
           gethomepage.dev/enabled: "true"
-          gethomepage.dev/group: Home Automation
+          gethomepage.dev/group: Consoles
           gethomepage.dev/name: Zigbee2MQTT
           gethomepage.dev/icon: zigbee2mqtt.png
-          gethomepage.dev/description: Zigbee device gateway
+          gethomepage.dev/description: Zigbee devices
+          gethomepage.dev/weight: "10"
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"

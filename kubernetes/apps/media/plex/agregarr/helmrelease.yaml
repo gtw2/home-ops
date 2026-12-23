@@ -76,8 +76,9 @@ spec:
           gethomepage.dev/enabled: "true"
           gethomepage.dev/group: Plex Tools
           gethomepage.dev/name: Agregarr
-          gethomepage.dev/icon: mdi-calendar-multiselect
-          gethomepage.dev/description: Arr calendar & request aggregator
+          gethomepage.dev/icon: sh-agregarr.png
+          gethomepage.dev/description: Plex collections
+          gethomepage.dev/weight: "20"
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"

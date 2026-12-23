@@ -7,40 +7,146 @@ metadata:
     app.kubernetes.io/name: homepage
 data:
   bookmarks.yaml: |
-    - Communicate:
-        - Discord:
-            - icon: discord.png
-              href: https://discord.com/app
-    - Streams:
+    - Links:
         - YouTube:
             - icon: youtube.png
               href: https://youtube.com/feed/subscriptions
         - Twitch:
-            - icon: twitch.svg
+            - icon: twitch.png
               href: https://www.twitch.tv/directory/following
-    - Utility:
-        - 1Pass:
-            - icon: passwork.svg
+        - Discord:
+            - icon: discord.png
+              href: https://discord.com/app
+        - 1Password:
+            - icon: sh-1password-light.png
               href: https://my.1password.com/home
-    - Git:
-        - kubesearch:
-            - icon: kubernetes-dashboard.png
-              href: https://kubesearch.dev
         - home-ops:
-            - icon: sh-github.png
+            - icon: sh-github-light.png
               href: https://github.com/gtw2/home-ops
+        - kubesearch:
+            - icon: kubernetes.png
+              href: https://kubesearch.dev
   docker.yaml: ""
   kubernetes.yaml: |
     mode: cluster
     gateway: true
     ingress: false
     traefik: false
+  # Most tiles come from gethomepage.dev annotations on the apps' routes. Here
+  # are the ones that have no route, or need something an annotation cannot say
+  # (a list, as in prometheusmetric's metrics).
   services.yaml: |
+    - Status:
+        - Alerts:
+            href: https://alertmanager.${SECRET_DOMAIN}
+            icon: alertmanager.png
+            description: Alertmanager
+            namespace: observability
+            app: alertmanager
+            widget:
+              type: prometheusmetric
+              url: http://kube-prometheus-stack-prometheus.observability:9090
+              metrics:
+                - label: Critical
+                  query: count(ALERTS{alertstate="firing",severity="critical"}) or vector(0)
+                - label: Warning
+                  query: count(ALERTS{alertstate="firing",severity="warning"}) or vector(0)
+        - Backups:
+            href: https://kopia.${SECRET_DOMAIN}
+            icon: kopia.png
+            description: Kopia
+            namespace: storage
+            app: kopia
+            widget:
+              type: prometheusmetric
+              url: http://kube-prometheus-stack-prometheus.observability:9090
+              metrics:
+                - label: Failing
+                  query: count(kopiur_snapshot_consecutive_failures > 0) or vector(0)
+                # The app whose last good backup is the furthest back.
+                - label: Oldest
+                  query: max(time() - kopiur_policy_last_backup_success_timestamp_seconds)
+                  format:
+                    type: duration
+        - Ceph:
+            href: https://rook.${SECRET_DOMAIN}
+            icon: ceph.png
+            description: Cluster storage
+            namespace: rook-ceph
+            app: rook-ceph-mgr
+            podSelector: app=rook-ceph-mgr
+            widget:
+              type: prometheusmetric
+              url: http://kube-prometheus-stack-prometheus.observability:9090
+              metrics:
+                - label: OSDs up
+                  query: sum(ceph_osd_up)
+                - label: OSDs down
+                  query: count(ceph_osd_up == 0) or vector(0)
+                - label: Used
+                  query: ceph_cluster_total_used_bytes / ceph_cluster_total_bytes * 100
+                  format:
+                    type: percent
+    - Network:
+        - UniFi:
+            href: https://unifi.internal
+            icon: unifi.png
+            description: Home network
+            widget:
+              type: unifi
+              url: https://unifi.internal:443
+              key: "{{HOMEPAGE_VAR_UNIFI_KEY}}"
+        - Cloudflare:
+            href: https://dash.cloudflare.com
+            icon: cloudflare-zero-trust.png
+            description: Tunnel
+            widget:
+              type: cloudflared
+              accountid: "{{HOMEPAGE_VAR_CLOUDFLARED_ACCOUNTID}}"
+              tunnelid: "{{HOMEPAGE_VAR_CLOUDFLARED_TUNNELID}}"
+              key: "{{HOMEPAGE_VAR_CLOUDFLARED_API_TOKEN}}"
     - Storage:
-        - TrueNAS:
+        - tank:
+            href: https://tank.internal
+            icon: truenas-scale.png
+            description: Main NAS
+            # Not the truenas widget: pods may not reach tank
+            # (kube-system/cilium/app/infra-egress.yaml), and that widget
+            # takes homepage down with the NAS (see nas below). Prometheus
+            # already watches tank and its iDRAC, and Maintainerr knows the
+            # media share's free space from Radarr.
+            widgets:
+              - type: customapi
+                url: http://maintainerr.media:6246/api/storage-metrics
+                refreshInterval: 300000
+                mappings:
+                  - field: totals.freeSpace
+                    label: Media free
+                    format: bytes
+                  - field: totals.totalSpace
+                    label: Media size
+                    format: bytes
+              - type: prometheusmetric
+                url: http://kube-prometheus-stack-prometheus.observability:9090
+                metrics:
+                  - label: NFS up (24h)
+                    query: avg_over_time(probe_success{instance="tank.internal:2049"}[24h]) * 100
+                    format:
+                      type: percent
+                  - label: Power
+                    query: ipmi_dcmi_power_consumption_watts{instance="idrac.internal"}
+                    format:
+                      type: number
+                      suffix: " W"
+                  - label: Inlet
+                    query: ipmi_temperature_celsius{instance="idrac.internal",name="Inlet Temp"}
+                    format:
+                      type: number
+                      suffix: " °C"
+        - nas:
             href: https://nas.internal
             icon: truenas-scale.png
-            description: Backup Network Attached Storage
+            description: Backup NAS
             # If nas goes down, the widget's request to 10.10.40.4:443 times
             # out, homepage does not catch the error, and the process exits
             # (16 restarts by 2026-12-09). Comment the widget out while it is
@@ -51,41 +157,29 @@ data:
               url: https://nas.internal
               key: "{{HOMEPAGE_VAR_TRUENAS_KEY}}"
               enablePools: true
-
-    - Network:
-        - Cloudflared:
-            href: https://dash.cloudflare.com
-            icon: cloudflare-zero-trust.png
-            description: Cloudflare Dashboard
-            widget:
-              type: cloudflared
-              accountid: "{{HOMEPAGE_VAR_CLOUDFLARED_ACCOUNTID}}"
-              tunnelid: "{{HOMEPAGE_VAR_CLOUDFLARED_TUNNELID}}"
-              key: "{{HOMEPAGE_VAR_CLOUDFLARED_API_TOKEN}}"
-        - Unifi:
-            href: https://unifi.internal
-            icon: unifi.png
-            description: Home Network Portal
-            widget:
-              type: unifi
-              url: https://unifi.internal:443
-              key: "{{HOMEPAGE_VAR_UNIFI_KEY}}"
+    - Consoles:
+        # The operator builds LiteLLM's route, with no way to annotate it.
+        - LiteLLM:
+            href: https://litellm.${SECRET_DOMAIN}/ui
+            icon: sh-litellm.png
+            description: Model gateway
+            namespace: llm
+            app: litellm
     - Calendar:
         - Upcoming Releases:
             widget:
               type: calendar
-              view: monthly # optional - possible values monthly, agenda
-              maxEvents: 20 # optional - defaults to 10
-              integrations: # optional
-                - type: sonarr # active widget type that is currently enabled on homepage - possible values: radarr, sonarr>
-                  service_group: Downloads # group name where widget exists
-                  service_name: Sonarr # service name for that widget
-                - type: radarr # active widget type that is currently enabled on homepage - possible values: radarr, sonarr>
-                  service_group: Downloads # group name where widget exists
-                  service_name: Radarr # service name for that widget
-                # - type: readarr # active widget type that is currently enabled on homepage - possible values: radarr, sonar>
-                #   service_group: Downloads # group name where widget exists
-                #   service_name: Readarr # service name for that widget
+              firstDayInWeek: sunday
+              view: monthly
+              maxEvents: 20
+              # Both name a tile that has the widget, by group and name.
+              integrations:
+                - type: sonarr
+                  service_group: Downloads
+                  service_name: Sonarr
+                - type: radarr
+                  service_group: Downloads
+                  service_name: Radarr
 
   settings.yaml: |
     instanceName: internal
@@ -94,57 +188,63 @@ data:
     color: slate
     background:
       image: https://images.unsplash.com/photo-1541296434114-65d3360d5772?q=80&w=2670&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D?auto=format&fit=crop&w=2560&q=80
-      brightness: 50
-      cardBlur: xl
+      # Dims the image. Not brightness: with that set, cardBlur does nothing.
+      opacity: 35
+    cardBlur: md
+    statusStyle: dot
+    useEqualHeights: true
+    disableUpdateCheck: true
     target: _blank
     layout:
-      # --- Home tab: day-to-day apps ---
-      Home:
+      # --- Home: what the household uses. Nothing for running the cluster
+      #     goes here: a family page outside the LAN is to show the same
+      #     tiles, so every app here has to be on envoy-external. ---
+      Everyday:
         tab: Home
         style: row
-        columns: 3
+        columns: 4
         icon: mdi-home-analytics
-      Media:
+      Links:
         tab: Home
-        style: row
-        columns: 3
-        icon: mdi-projector-screen
-      # --- Services tab: column-style groups masonry-pack side-by-side
-      #     (see maxGroupColumns; keeps tall/short tiles tight, no ragged grid) ---
-      Network:
-        tab: Services
-        style: column
-        icon: mdi-server
-      Storage:
-        tab: Services
-        style: column
-        icon: mdi-nas
-      Observability:
-        tab: Services
-        style: column
-        icon: mdi-chart-line
-      Home Automation:
-        tab: Services
-        style: column
-        icon: mdi-home-automation
-      # --- Schedule tab: less-critical / informational ---
-      Plex Tools:
-        tab: Schedule
-        style: row
-        columns: 3
-        icon: mdi-toolbox
+        header: false
+        iconsOnly: true
+      # --- Media: getting it, keeping it tidy, what is coming ---
       Downloads:
-        tab: Schedule
-        style: column
+        tab: Media
+        style: row
+        columns: 3
         icon: mdi-download-circle
+      Plex Tools:
+        tab: Media
+        style: column
+        icon: mdi-toolbox
       Calendar:
-        tab: Schedule
+        tab: Media
         style: column
         icon: mdi-calendar
+      # --- Admin: health first, then four columns side by side ---
+      Status:
+        tab: Admin
+        style: row
+        columns: 4
+        icon: mdi-heart-pulse
+      Network:
+        tab: Admin
+        style: column
+        icon: mdi-lan
+      Storage:
+        tab: Admin
+        style: column
+        icon: mdi-nas
+      Cluster:
+        tab: Admin
+        style: column
+        icon: mdi-kubernetes
+      Consoles:
+        tab: Admin
+        style: column
+        icon: mdi-console
   widgets.yaml: |
-    - unifi_console:
-        url: https://unifi.internal:443
-        key: "{{HOMEPAGE_VAR_UNIFI_KEY}}"
     - kubernetes:
         cluster:
           cpu: true
@@ -159,7 +259,7 @@ data:
           showLabel: true
     - search:
         provider: ["custom"]
-        url: http://search.${SECRET_DOMAIN}/search?q=
+        url: https://search.${SECRET_DOMAIN}/search?q=
         focus: false
         target: _blank
     - openmeteo:

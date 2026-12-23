@@ -61,9 +61,8 @@ spec:
           gethomepage.dev/group: Plex Tools
           gethomepage.dev/name: Maintainerr
           gethomepage.dev/icon: maintainerr.png
-          gethomepage.dev/description: Media collection & rule management
-          # gethomepage.dev/widget.type: maintainerr
-          # gethomepage.dev/widget.url: http://maintainerr.media:6246
+          gethomepage.dev/description: Removes watched media by rule
+          gethomepage.dev/weight: "10"
     service:
       app:
         ports:

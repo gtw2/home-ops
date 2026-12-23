@@ -129,10 +129,10 @@ spec:
             gethomepage.dev/enabled: "true"
             gethomepage.dev/icon: authentik.png
             gethomepage.dev/name: Authentik
-            gethomepage.dev/weight: "20"
-            gethomepage.dev/group: Home
+            gethomepage.dev/weight: "300"
+            gethomepage.dev/group: Network
             gethomepage.dev/app: authentik
-            gethomepage.dev/description: OIDC User Management
+            gethomepage.dev/description: Logins
             gethomepage.dev/widget.type: authentik
             gethomepage.dev/widget.url: http://authentik-server.security
             gethomepage.dev/widget.key: "{{HOMEPAGE_VAR_AUTHENTIK_TOKEN}}"

@@ -112,6 +112,13 @@ spec:
             port: *port
     route:
       app:
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: Consoles
+          gethomepage.dev/name: Matter
+          gethomepage.dev/icon: sh-matter-light.png
+          gethomepage.dev/description: Matter devices
+          gethomepage.dev/weight: "20"
         hostnames: ["{{ .Release.Name }}.${SECRET_DOMAIN}"]
         parentRefs:
           - name: envoy-internal

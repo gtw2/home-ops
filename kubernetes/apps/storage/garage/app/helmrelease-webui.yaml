@@ -77,9 +77,10 @@ spec:
           gethomepage.dev/enabled: "true"
           gethomepage.dev/group: Storage
           gethomepage.dev/name: Garage
-          gethomepage.dev/icon: mdi-warehouse
-          gethomepage.dev/description: S3-compatible object storage
+          gethomepage.dev/icon: sh-garage.png
+          gethomepage.dev/description: S3 storage
           gethomepage.dev/pod-selector: app.kubernetes.io/name=garage-webui
+          gethomepage.dev/weight: "300"
         hostnames:
           - garage.${SECRET_DOMAIN}
         parentRefs:

@@ -95,6 +95,13 @@ spec:
             port: *port
     route:
       app:
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: Consoles
+          gethomepage.dev/name: Dune console
+          gethomepage.dev/icon: mdi-sword-cross
+          gethomepage.dev/description: Game server admin
+          gethomepage.dev/weight: "40"
         hostnames: ["{{ .Release.Name }}.${SECRET_DOMAIN}"]
         parentRefs:
           - name: envoy-internal

@@ -219,11 +219,11 @@ spec:
       app:
         annotations:
           gethomepage.dev/enabled: "true"
-          gethomepage.dev/description: Interact with your AI models
-          gethomepage.dev/group: Home
+          gethomepage.dev/description: AI chat
+          gethomepage.dev/group: Everyday
           gethomepage.dev/icon: sh-open-webui.svg
           gethomepage.dev/name: Open WebUI
-          gethomepage.dev/weight: "40"
+          gethomepage.dev/weight: "70"
           gethomepage.dev/app: open-webui
         hostnames: ["chat.${SECRET_DOMAIN}"]
         parentRefs:
