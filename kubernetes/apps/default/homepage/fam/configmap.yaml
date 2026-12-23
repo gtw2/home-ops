@@ -1,0 +1,115 @@
+---
+# The family page: the Home tab of the internal dashboard (../app), for people
+# outside the LAN.
+#
+# Every tile is written out here instead of discovered from the routes'
+# annotations. Discovery shows an annotated route on every instance unless the
+# route says otherwise, so the next admin app would turn up on this page. It
+# also needs a token for the cluster. No widgets either: they need the apps'
+# API keys, and this pod is to hold none.
+#
+# An app added here has to be on envoy-external, and needs a rule in
+# networkpolicy.yaml for its status dot.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage-fam-config
+data:
+  bookmarks.yaml: |
+    - Links:
+        - YouTube:
+            - icon: youtube.png
+              href: https://youtube.com/feed/subscriptions
+        - Twitch:
+            - icon: twitch.png
+              href: https://www.twitch.tv/directory/following
+        - Discord:
+            - icon: discord.png
+              href: https://discord.com/app
+        - 1Password:
+            - icon: sh-1password-light.png
+              href: https://my.1password.com/home
+  services.yaml: |
+    - Everyday:
+        - Home Assistant:
+            href: https://home-assistant.${SECRET_DOMAIN}
+            icon: sh-home-assistant.png
+            description: Smart home
+            siteMonitor: http://home-assistant.home-automation:8123
+        - Plex:
+            href: https://plex.${SECRET_DOMAIN}
+            icon: sh-plex.png
+            description: Movies and TV
+            # Plex answers / with 401 without a login.
+            siteMonitor: http://plex.media:32400/identity
+        - Seerr:
+            href: https://seerr.${SECRET_DOMAIN}
+            icon: sh-seerr.png
+            description: Request movies and TV
+            siteMonitor: http://seerr.media
+        - Immich:
+            href: https://photos.${SECRET_DOMAIN}
+            icon: sh-immich.png
+            description: Photos and videos
+            siteMonitor: http://immich-server.media:2283
+        - ownCloud:
+            href: https://cloud.${SECRET_DOMAIN}
+            icon: sh-owncloud-light.png
+            description: Files
+            siteMonitor: http://ocis.storage:9200
+        - RomM:
+            href: https://romm.${SECRET_DOMAIN}
+            icon: sh-romm.png
+            description: Retro games
+            siteMonitor: http://romm.games:8080
+        - Open WebUI:
+            href: https://chat.${SECRET_DOMAIN}
+            icon: sh-open-webui.svg
+            description: AI chat
+            siteMonitor: http://open-webui.llm:8080
+        - Gatus:
+            href: https://status.${SECRET_DOMAIN}
+            icon: sh-gatus.png
+            description: Is something down?
+            siteMonitor: http://gatus.observability
+  settings.yaml: |
+    title: Home
+    theme: dark
+    color: slate
+    background:
+      image: https://images.unsplash.com/photo-1541296434114-65d3360d5772?q=80&w=2670&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D?auto=format&fit=crop&w=2560&q=80
+      # Not brightness: see ../app/configmap.yaml.
+      opacity: 35
+    cardBlur: md
+    target: _blank
+    statusStyle: dot
+    disableCollapse: true
+    disableIndexing: true
+    disableUpdateCheck: true
+    hideVersion: true
+    layout:
+      Everyday:
+        header: false
+        style: row
+        columns: 4
+      Links:
+        header: false
+        iconsOnly: true
+  widgets.yaml: |
+    - greeting:
+        text_size: xl
+        text: Welcome home
+    - datetime:
+        text_size: l
+        format:
+          dateStyle: long
+          timeStyle: short
+          hour12: true
+  # homepage writes a default for each file that is missing, and the root
+  # filesystem is read-only, so they all have to be here.
+  kubernetes.yaml: |
+    mode: disabled
+  docker.yaml: ""
+  proxmox.yaml: ""
+  custom.css: ""
+  custom.js: ""

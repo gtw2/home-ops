@@ -17,6 +17,7 @@ configMapGenerator:
       - ./blueprints/friends.yaml
       - ./blueprints/groups.yaml
       - ./blueprints/hass-code.yaml
+      - ./blueprints/homepage-fam.yaml
       - ./blueprints/kopia.yaml
       - ./blueprints/litellm.yaml
       - ./blueprints/open-webui.yaml

@@ -61,14 +61,16 @@ re-wired on the app side.
 | `access.yaml` | bindings for the applications that have no blueprint yet |
 | `friends.yaml` | the friends invitation flow |
 | `open-webui.yaml`, `litellm.yaml` | provider, application and bindings, adopted from the live instance |
-| `kopia.yaml`, `hass-code.yaml`, `dune-console.yaml` | provider, application and bindings for apps with no login of their own, where Envoy does the login |
+| `kopia.yaml`, `hass-code.yaml`, `dune-console.yaml`, `homepage-fam.yaml` | provider, application and bindings for apps with no login of their own, where Envoy does the login |
 
 **Who gets in.** Until `access.yaml`, no application had a policy binding, so
 every active user could log in everywhere. Now every application admits
 `authentik Admins` and `authentik Users`, which covers every account that
 existed on 2026-10-22. Open WebUI also admits `friends`, and nothing else does.
 Kopia, hass-code and dune-console are the exception: they admit
-`authentik Admins` only.
+`authentik Admins` only. The family page (`homepage-fam`) admits
+`authentik Admins` and `authentik Family`. That group opens nothing but the
+page, so someone in it needs `authentik Users` as well to use the apps there.
 So the rule is: household goes in `authentik Users`, friends go in `friends`,
 and never both.
 
