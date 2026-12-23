@@ -526,6 +526,11 @@ From upstream, the reference and the Fenrir source, not yet seen here:
 - **Gamepads need a workaround** under this Fenrir build. See "Gamepads"
   above for what it changes and how to revert it.
 
+- **The Steam App always locks the pointer** (`GAMESCOPE_MODE` in
+  `app/apps.yaml`), because Dune: Awakening's camera otherwise stops at the
+  screen edge. Gamescope then treats all motion as relative, so direct touch
+  from a phone may land off target. Use Moonlight's trackpad mode there. The
+  Apps that run under Sway are not affected.
 - **One live session per Profile.** Resuming a Profile's stream from a second
   device crashes wolf, which then crash-loops. Quit on one device before
   starting on another. To recover, restart wolf-agent and delete the Lobby.
