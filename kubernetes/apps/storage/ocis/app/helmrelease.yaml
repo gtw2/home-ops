@@ -169,10 +169,10 @@ spec:
             namespace: network
         annotations:
           gethomepage.dev/enabled: "true"
-          gethomepage.dev/icon: owncloud.svg
-          gethomepage.dev/name: OwnCloud Infinite Scale
-          gethomepage.dev/description: Cloud native file provider
-          gethomepage.dev/group: Home
+          gethomepage.dev/icon: sh-owncloud-light.png
+          gethomepage.dev/name: ownCloud
+          gethomepage.dev/description: Files
+          gethomepage.dev/group: Everyday
           gethomepage.dev/weight: "50"
 
     persistence:

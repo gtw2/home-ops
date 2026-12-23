@@ -26,6 +26,13 @@ spec:
       existingSecret: konflate-webhook-token-secret
     httpRoute:
       enabled: true
+      annotations:
+        gethomepage.dev/enabled: "true"
+        gethomepage.dev/group: Cluster
+        gethomepage.dev/name: Konflate
+        gethomepage.dev/icon: konflate.png
+        gethomepage.dev/description: PR diffs
+        gethomepage.dev/weight: "30"
       parentRefs:
         - name: envoy-external
           namespace: network

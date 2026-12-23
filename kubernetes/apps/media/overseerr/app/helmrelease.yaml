@@ -75,13 +75,13 @@ spec:
           gatus.home-operations.com/endpoint: |-
             conditions: ["[STATUS] == 200"]
           gethomepage.dev/enabled: "true"
-          gethomepage.dev/group: Media
-          gethomepage.dev/name: Overseerr
-          gethomepage.dev/weight: "20"
-          gethomepage.dev/icon: sh-overseerr.png
-          gethomepage.dev/description: Media Request Management
-          gethomepage.dev/widget.type: overseerr
-          gethomepage.dev/widget.url: https://requests.${SECRET_DOMAIN}
+          gethomepage.dev/group: Everyday
+          gethomepage.dev/name: Seerr
+          gethomepage.dev/weight: "30"
+          gethomepage.dev/icon: sh-seerr.png
+          gethomepage.dev/description: Request movies and TV
+          gethomepage.dev/widget.type: seerr
+          gethomepage.dev/widget.url: http://seerr.media
           gethomepage.dev/widget.key: "{{`{{HOMEPAGE_VAR_OVERSEERR_TOKEN}}`}}"
         hostnames:
           - "{{ .Release.Name }}.${SECRET_DOMAIN}"

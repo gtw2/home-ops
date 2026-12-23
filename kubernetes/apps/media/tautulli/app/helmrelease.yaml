@@ -78,8 +78,9 @@ spec:
           gethomepage.dev/enabled: "true"
           gethomepage.dev/icon: sh-tautulli.png
           gethomepage.dev/name: Tautulli
-          gethomepage.dev/group: Calendar
-          gethomepage.dev/weight: "50"
+          gethomepage.dev/group: Downloads
+          gethomepage.dev/weight: "60"
+          gethomepage.dev/description: Plex activity
           gethomepage.dev/widget.type: tautulli
           gethomepage.dev/widget.url: http://tautulli.media:80
           gethomepage.dev/widget.key: "{{ `{{HOMEPAGE_VAR_TAUTULLI_KEY}}` }}"

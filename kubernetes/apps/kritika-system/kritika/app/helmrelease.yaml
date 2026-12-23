@@ -320,6 +320,15 @@ spec:
       egressPorts: [443, 4000, 8080]
     httpRoute:
       enabled: true
+      annotations:
+        gethomepage.dev/enabled: "true"
+        gethomepage.dev/group: Cluster
+        gethomepage.dev/name: kritika
+        gethomepage.dev/icon: mdi-source-pull
+        gethomepage.dev/description: PR reviews
+        gethomepage.dev/weight: "40"
+        # Not the review runners, which carry the same name label.
+        gethomepage.dev/pod-selector: app.kubernetes.io/name=kritika,app.kubernetes.io/component=server
       parentRefs:
         - name: envoy-external
           namespace: network

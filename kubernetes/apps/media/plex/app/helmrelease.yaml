@@ -96,8 +96,9 @@ spec:
           gethomepage.dev/enabled: "true"
           gethomepage.dev/icon: sh-plex.png
           gethomepage.dev/name: Plex
-          gethomepage.dev/group: Media
-          gethomepage.dev/weight: "10"
+          gethomepage.dev/group: Everyday
+          gethomepage.dev/weight: "20"
+          gethomepage.dev/description: Movies and TV
           gethomepage.dev/widget.type: plex
           gethomepage.dev/widget.url: http://plex.media:32400
           gethomepage.dev/widget.key: "{{ `{{HOMEPAGE_VAR_PLEX_KEY}}` }}"

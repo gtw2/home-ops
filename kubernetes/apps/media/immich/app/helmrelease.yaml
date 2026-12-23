@@ -236,10 +236,11 @@ spec:
                 port: *port
         annotations:
           gethomepage.dev/enabled: "true"
-          gethomepage.dev/group: Media
+          gethomepage.dev/group: Everyday
           gethomepage.dev/name: Immich
           gethomepage.dev/icon: sh-immich.png
-          gethomepage.dev/weight: "30"
+          gethomepage.dev/weight: "40"
+          gethomepage.dev/description: Photos and videos
           gethomepage.dev/widget.type: immich
           gethomepage.dev/widget.url: http://immich-server.media:2283
           gethomepage.dev/widget.key: "{{`{{HOMEPAGE_VAR_IMMICH_TOKEN}}`}}"

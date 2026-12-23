@@ -99,11 +99,12 @@ spec:
           gatus.home-operations.com/endpoint: |-
             conditions: ["[STATUS] == 200"]
           gethomepage.dev/enabled: "true"
-          gethomepage.dev/group: Home
-          gethomepage.dev/name: Home-Assistant
+          gethomepage.dev/group: Everyday
+          gethomepage.dev/name: Home Assistant
           gethomepage.dev/weight: "10"
           gethomepage.dev/icon: sh-home-assistant.png
           gethomepage.dev/app: home-assistant
+          gethomepage.dev/description: Smart home
           gethomepage.dev/widget.type: homeassistant
           gethomepage.dev/widget.url: http://home-assistant.home-automation:8123
           gethomepage.dev/widget.key: "{{`{{HOMEPAGE_VAR_HASS_TOKEN}}`}}"
@@ -118,6 +119,14 @@ spec:
               - name: "{{ .Release.Name }}"
                 port: *port
       codeserver:
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: Consoles
+          gethomepage.dev/name: HA code editor
+          gethomepage.dev/icon: sh-visual-studio-code.png
+          gethomepage.dev/description: Home Assistant config
+          gethomepage.dev/weight: "30"
+          gethomepage.dev/app: home-assistant
         hostnames: ["hass-code.${SECRET_DOMAIN}"]
         parentRefs:
           - name: envoy-internal

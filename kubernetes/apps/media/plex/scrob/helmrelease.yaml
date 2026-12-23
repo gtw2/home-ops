@@ -102,8 +102,9 @@ spec:
           gethomepage.dev/enabled: "true"
           gethomepage.dev/group: Plex Tools
           gethomepage.dev/name: Scrob
-          gethomepage.dev/icon: mdi-music-note
-          gethomepage.dev/description: Plex scrobble dashboard
+          gethomepage.dev/icon: sh-scrob.png
+          gethomepage.dev/description: Watch history and ratings
+          gethomepage.dev/weight: "30"
     service:
       app:
         ports:
