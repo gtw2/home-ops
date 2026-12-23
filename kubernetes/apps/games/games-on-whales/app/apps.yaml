@@ -312,7 +312,8 @@ spec:
 # - Greg's own library, steam-data-greg-steam-0, so mods land beside his games
 #   and his Steam login is already there. That ties this App to the greg
 #   Profile, the only one that lists it (profile.yaml);
-# - Gale's launcher and Sway snippet, from ./resources.
+# - Gale's launcher and Sway snippet, from ./resources;
+# - Firefox, also from ./resources, for sign-ins such as Gale's with Discord.
 apiVersion: direwolf.games-on-whales.github.io/v1alpha1
 kind: App
 metadata:
@@ -392,6 +393,32 @@ spec:
               mountPath: /etc/sway/config.d/90-gale.conf
               subPath: 90-gale.conf
               readOnly: true
+            - name: gale
+              mountPath: /usr/share/applications/gale-link.desktop
+              subPath: gale-link.desktop
+              readOnly: true
+            - name: firefox
+              mountPath: /opt/firefox/firefox
+              subPath: firefox.sh
+              readOnly: true
+            - name: firefox
+              mountPath: /etc/sway/config.d/90-firefox.conf
+              subPath: 90-firefox.conf
+              readOnly: true
+            # In the image's paths rather than the home directory, which the
+            # Steam and poe2 Apps share and which have no /opt/firefox.
+            - name: firefox
+              mountPath: /usr/share/applications/firefox.desktop
+              subPath: firefox.desktop
+              readOnly: true
+            - name: firefox
+              mountPath: /etc/xdg/mimeapps.list
+              subPath: mimeapps.list
+              readOnly: true
+            - name: firefox
+              mountPath: /etc/firefox/policies/policies.json
+              subPath: firefox-policies.json
+              readOnly: true
       volumes:
         # The Steam App's PVC for the greg Profile, as in the poe2 App. Don't
         # run this App beside Steam or poe2: that would put two Steam clients
@@ -414,6 +441,10 @@ spec:
         - name: gale
           configMap:
             name: games-on-whales-gale
+            defaultMode: 0755
+        - name: firefox
+          configMap:
+            name: games-on-whales-firefox
             defaultMode: 0755
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/app_v1alpha1.json

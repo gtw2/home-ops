@@ -1,0 +1,6 @@
+[Default Applications]
+text/html=firefox.desktop
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+x-scheme-handler/gale=gale-link.desktop
+x-scheme-handler/ror2mm=gale-link.desktop

@@ -29,7 +29,19 @@ configMapGenerator:
   - name: games-on-whales-gale
     files:
       - ./resources/90-gale.conf
+      - ./resources/gale-link.desktop
       - ./resources/gale.sh
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+  # A shell script, as above.
+  - name: games-on-whales-firefox
+    files:
+      - ./resources/90-firefox.conf
+      - ./resources/firefox-policies.json
+      - ./resources/firefox.desktop
+      - ./resources/firefox.sh
+      - ./resources/mimeapps.list
     options:
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
