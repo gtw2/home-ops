@@ -37,6 +37,14 @@ spec:
               value: ${TIMEZONE}
             - name: RUN_GAMESCOPE
               value: "1"
+            # -b is the image's default. By itself, Gamescope locks the pointer
+            # only while a game both hides its cursor and confines it. Dune:
+            # Awakening hides it without a confinement Gamescope sees, so the
+            # camera stopped turning once the pointer reached the screen edge
+            # (measured 2026-12-22, Gamescope 3.16.1). This locks it always, and
+            # Gamescope draws the cursor itself in menus.
+            - name: GAMESCOPE_MODE
+              value: "-b --force-grab-cursor"
             # The same two NVIDIA settings wolf needs, for the same reasons
             # (see GBM_BACKENDS_PATH in helmrelease.yaml).
             - name: NVIDIA_DRIVER_CAPABILITIES
