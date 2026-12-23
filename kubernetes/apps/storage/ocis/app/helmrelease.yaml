@@ -35,7 +35,7 @@ spec:
           init-config:
             image:
               repository: docker.io/owncloud/ocis
-              tag: 9.0.0@sha256:daa995fa67f6ad7183184b9d279bd1fb3ec91852451fe1b4958233ed76a212da
+              tag: 9.0.0@sha256:a99b71d8a23ccb6270280fdd2d28386e8f4f56691f1e5310637c3889085c0255
             command:
               - /bin/sh
               - -c
@@ -57,7 +57,7 @@ spec:
           ocis:
             image:
               repository: docker.io/owncloud/ocis
-              tag: 9.0.0@sha256:daa995fa67f6ad7183184b9d279bd1fb3ec91852451fe1b4958233ed76a212da
+              tag: 9.0.0@sha256:a99b71d8a23ccb6270280fdd2d28386e8f4f56691f1e5310637c3889085c0255
             env:
               DEMO_USERS: false
               # Emails about shares and spaces, through network/smtp-relay. It
