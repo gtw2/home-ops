@@ -71,10 +71,13 @@ notifications:
     enabled: true
     from: "{{ .SMTP_SENDER }}"
     transport:
-      host: "{{ .SMTP_HOST }}"
-      username: "{{ .SMTP_EMAIL }}"
-      password: "{{ .SMTP_PASSWORD }}"
-      port: 587
+      # The relay holds the provider's login and accepts only the sender above.
+      # The login is blank, not left out: what this file leaves out, Immich
+      # takes from its database.
+      host: smtp-relay.network.svc.cluster.local
+      port: 25
+      username: ""
+      password: ""
 
 storageTemplate:
   enabled: true

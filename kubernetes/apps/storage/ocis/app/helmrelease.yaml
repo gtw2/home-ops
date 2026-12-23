@@ -60,7 +60,14 @@ spec:
               tag: 9.0.0@sha256:daa995fa67f6ad7183184b9d279bd1fb3ec91852451fe1b4958233ed76a212da
             env:
               DEMO_USERS: false
-              NOTIFICATIONS_SMTP_AUTHENTICATION: "auto"
+              # Emails about shares and spaces, through network/smtp-relay. It
+              # holds the login and accepts only NOTIFICATIONS_SMTP_SENDER
+              # (externalsecret.yaml). The service that sends them is in
+              # OCIS_ADD_RUN_SERVICES below.
+              NOTIFICATIONS_SMTP_HOST: smtp-relay.network.svc.cluster.local
+              NOTIFICATIONS_SMTP_PORT: "25"
+              NOTIFICATIONS_SMTP_AUTHENTICATION: none
+              NOTIFICATIONS_SMTP_ENCRYPTION: none
               OCIS_ASYNC_UPLOADS: true
               OCIS_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD: "false"
               OCIS_SHARING_PUBLIC_WRITEABLE_SHARE_MUST_HAVE_PASSWORD: "true"
@@ -97,8 +104,9 @@ spec:
               # Virus scanning. With async uploads (above) every upload passes
               # through postprocessing before anyone can see it or sync it;
               # virusscan adds a scan by clamav (../clamav) as a step.
-              # ocis does not start the antivirus service by default, hence
-              # OCIS_ADD_RUN_SERVICES. Behaviour read from the v8.2.4 source:
+              # ocis does not start the antivirus service by default, nor
+              # notifications, hence OCIS_ADD_RUN_SERVICES. Behaviour read from
+              # the v8.2.4 source:
               # - infected: the file is deleted.
               # - scan error, e.g. clamav down: retried with backoff, 14
               #   times over about 22h, then the upload is aborted. Uploads
@@ -109,7 +117,7 @@ spec:
               #   Kept under clamd's StreamMaxLength (1024M, clamd.conf),
               #   since a longer stream is an error and so ends in abort.
               # Only new uploads are scanned, not files already stored.
-              OCIS_ADD_RUN_SERVICES: antivirus
+              OCIS_ADD_RUN_SERVICES: antivirus,notifications
               POSTPROCESSING_STEPS: virusscan
               # Where the antivirus service downloads each upload from. The
               # default is https, which fails every scan here: PROXY_TLS is

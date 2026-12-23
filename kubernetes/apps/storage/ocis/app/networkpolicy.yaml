@@ -69,18 +69,14 @@ spec:
             app.kubernetes.io/name: envoy
             app.kubernetes.io/component: proxy
 
-    # The internet, for the notifications SMTP server (a public host, port
-    # 587). Everything except the private, CGNAT, link-local and multicast
-    # ranges, the same set the game servers use in games/network-policy, which
-    # is what keeps the LAN out of reach. Pods and nodes are not covered by a
-    # CIDR rule at all while policy-cidr-match-mode is unset, so this grants
-    # nothing inside the cluster.
-    - toCIDRSet:
-        - cidr: 0.0.0.0/0
-          except:
-            - 10.0.0.0/8
-            - 100.64.0.0/10
-            - 169.254.0.0/16
-            - 172.16.0.0/12
-            - 192.168.0.0/16
-            - 224.0.0.0/3
+    # NOTIFICATIONS_SMTP_HOST, by the relay's container port. ocis has no rule
+    # for the internet: the mail server was its only use for one.
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            app.kubernetes.io/name: smtp-relay
+            app.kubernetes.io/controller: smtp-relay
+      toPorts:
+        - ports:
+            - port: "2525"
+              protocol: TCP
