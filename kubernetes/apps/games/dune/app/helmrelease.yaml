@@ -92,7 +92,7 @@ spec:
             # this one's.
             image: &ubuntu
               repository: docker.io/library/ubuntu
-              tag: "24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
+              tag: "27.04@sha256:b64697216c22662a1a233b17efe743e2776cc7f2f01dfa708741ecff17e263a1"
             command: [python3, -I, /scripts/prepare.py]
             env: &env
               # Part of the world's identity, sh-<HostId>-<suffix>. Never
