@@ -17,7 +17,9 @@ metadata:
   name: nvidia
   annotations:
     # handler is immutable, so Flux has to delete and recreate the object to
-    # change it. Running pods keep the handler they started with.
+    # change it. Running pods keep the handler they started with. Temporary:
+    # remove it once the live class reports runc, or the next edit to an
+    # immutable field replaces the object instead of failing.
     kustomize.toolkit.fluxcd.io/force: enabled
 handler: runc
 scheduling:
