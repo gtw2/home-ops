@@ -22,8 +22,11 @@ spec:
     defaultPodOptions:
       automountServiceAccountToken: false
       runtimeClassName: nvidia
-      # Restated from the runtime class, which the DaemonSet controller does
-      # not read: without them it would try to place a pod on every node.
+      # Restated from the runtime class, and needed: the class is merged into a
+      # pod when it is created, but the DaemonSet controller picks the nodes
+      # before that, from this template alone (NodeShouldRunDaemonPod). Without
+      # these it would skip the tainted tower and create pods, never
+      # schedulable, for the untainted nodes.
       nodeSelector:
         node.kubernetes.io/gpu-vendor: nvidia
       tolerations:
