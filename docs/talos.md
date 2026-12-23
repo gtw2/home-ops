@@ -229,7 +229,8 @@ joins only after the workstation has moved to other hardware. Its values in
    workstation's 10G port today: Production native, MTU 9000. Another port
    needs Production as its native VLAN; p23 and p25 are native Servers. Plug
    it into the UPS, and check that ups-main can carry a gaming session of
-   about 500W (the 3090 alone is allowed 370W).
+   about 500W. The 3090 alone is allowed 370W until
+   `kube-system/nvidia-power-limit` caps it.
 5. **Wipe the Lexar, then boot the installer.** Do it once the workstation
    has moved and nothing on the Lexar is needed: Talos provisions
    `local-hostpath` only on free space and will not overwrite partitions.

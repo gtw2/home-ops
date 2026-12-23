@@ -1,0 +1,103 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+#
+# Caps the tower's RTX 3090, so that ups-main (1050W) can carry it together
+# with the rest of the rack. Talos has no setting for this, and the card
+# forgets its limit when the node reboots.
+#
+# Layout from joryirving/home-ops. Two things differ: the driver comes from a
+# DRA claim instead of the nvidia container runtime, which Talos 1.15 drops
+# (../../nvidia-gpu-dra-driver/app/runtimeclass.yaml), and the limit is
+# checked again every 15s instead of being set once.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: nvidia-power-limit
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      runtimeClassName: nvidia
+      # Restated from the runtime class, and needed: the class is merged into a
+      # pod when it is created, but the DaemonSet controller picks the nodes
+      # before that, from this template alone (NodeShouldRunDaemonPod). Without
+      # these it would skip the tainted tower and create pods, never
+      # schedulable, for the untainted nodes.
+      nodeSelector:
+        node.kubernetes.io/gpu-vendor: nvidia
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      resourceClaims:
+        - name: gpu
+          resourceClaimTemplateName: nvidia-power-limit
+    controllers:
+      nvidia-power-limit:
+        type: daemonset
+        containers:
+          app:
+            image:
+              repository: docker.io/library/ubuntu
+              tag: 24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+            env:
+              # Whole watts. The card's default is 370, its range 100-380.
+              #
+              # Trialled from 2026-12-19 to 2026-12-23, against the ten days
+              # before at 370:
+              #
+              #                                    370W        250W
+              #   ups-main load, highest           117%         96%
+              #   ups-main load, streaming avg      78%         61%
+              #   minutes at 100% load or more       23           0
+              #   GPU temperature, highest          82C         73C
+              #   Strata decode, short prompt   221 tok/s   191 tok/s
+              #   Strata, 4 streams together    251 tok/s   238 tok/s
+              #
+              # Games lost a little performance. Only 24 streaming minutes of
+              # the trial had the GPU at 50% or more, so a long, heavy game
+              # could still load the UPS further than this.
+              POWER_LIMIT_WATTS: "250"
+            command:
+              - /bin/sh
+              - -c
+              # Any failing nvidia-smi ends the container, so a limit that is
+              # not in place shows up as a restarting pod. On SIGTERM the card
+              # gets its default back, so removing this app removes the cap.
+              # $${...} keeps Flux from substituting it.
+              - |
+                set -eu
+                get() { nvidia-smi --query-gpu="power.$1" --format=csv,noheader,nounits; }
+                restore() {
+                  default=$(get default_limit)
+                  nvidia-smi -pl "$${default%%.*}"
+                  exit 0
+                }
+                trap restore TERM INT
+                while :; do
+                  limit=$(get limit)
+                  if [ "$${limit%%.*}" != "$POWER_LIMIT_WATTS" ]; then
+                    nvidia-smi -pl "$POWER_LIMIT_WATTS"
+                  fi
+                  sleep 15 & wait $!
+                done
+            resources:
+              claims:
+                - name: gpu
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+            # Setting the limit takes root and CAP_SYS_ADMIN, nothing more.
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                add: [SYS_ADMIN]
+                drop: [ALL]
+              readOnlyRootFilesystem: true
+              runAsUser: 0

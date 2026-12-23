@@ -17,5 +17,20 @@ resources:
   - ./metrics-server/ks.yaml
   - ./multus/ks.yaml
   - ./nvidia-gpu-dra-driver/ks.yaml
+  - ./nvidia-power-limit/ks.yaml
   - ./reloader/ks.yaml
   - ./spegel/ks.yaml
+patches:
+  # nvidia-power-limit's claim is an admin-access one, which Kubernetes allows
+  # only in a Namespace that opts in. The Namespace comes from
+  # components/common, where it is named `not-used` until kustomize's namespace
+  # transformer renames it, so the patch targets that name (as
+  # llm/kustomization.yaml does).
+  - target:
+      kind: Namespace
+      name: not-used
+    patch: |-
+      - op: add
+        path: /metadata/labels
+        value:
+          resource.kubernetes.io/admin-access: "true"
