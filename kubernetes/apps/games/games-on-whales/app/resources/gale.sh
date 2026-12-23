@@ -29,4 +29,5 @@ fi
 # start and runs from there, as Exiled Exchange 2 does in the poe2 App.
 export APPIMAGE_EXTRACT_AND_RUN=1
 
-exec "$app"
+# A link, when gale-link.desktop starts this.
+exec "$app" "$@"

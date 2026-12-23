@@ -415,7 +415,7 @@ Two Apps for modded games. Neither has streamed yet.
 
 | App | Title | Runs | Storage |
 | --- | --- | --- | --- |
-| `steam-mods` | Steam (mods) | Steam's desktop library under Sway, with [Gale](https://github.com/Kesomannen/gale) beside it | Greg's Steam library, so `greg` only |
+| `steam-mods` | Steam (mods) | Steam's desktop library under Sway, with [Gale](https://github.com/Kesomannen/gale) beside it and Firefox for sign-ins | Greg's Steam library, so `greg` only |
 | `prism` | Prism Launcher | [Prism Launcher](https://prismlauncher.org), for Minecraft | its own volume per Profile, `prism-data-<profile>-prism-0` |
 
 ### Steam (mods)
@@ -426,8 +426,8 @@ windows share the screen; Greg's own library; and a launcher from
 Exile 2, which would put two Steam clients on one home directory.
 
 Steam opens to its desktop library, not Big Picture, with Gale tiled beside
-it. Alt+Enter opens a terminal (kitty), Alt+F toggles fullscreen on the
-focused window, and Alt+F4 closes it.
+it. Alt+Enter opens a terminal (kitty), Alt+B opens Firefox, Alt+F toggles
+fullscreen on the focused window, and Alt+F4 closes it.
 
 **Gale.** `gale.sh` downloads the pinned AppImage (1.24.0, checked against
 GitHub's sha256) on the first launch, keeps it at
@@ -435,6 +435,29 @@ GitHub's sha256) on the first launch, keeps it at
 since the pod has no FUSE. Gale's own data, its profiles and their mods, is
 in `~/.local/share/com.kesomannen.gale` on the same volume. Its profile codes
 work in r2modman too, so a mod set can be shared either way.
+
+**Firefox, for sign-ins.** Gale's profile sync signs in with Discord in a
+browser, and some mods can only be downloaded from one. `firefox.sh` installs
+the pinned release (162.0.2, checked against Mozilla's sha256) as the session
+starts, to `~/.local/share/firefox-app/` on the library volume; after that
+Firefox updates itself. Its profile, with any saved logins, is on the same
+volume, in `~/.config/mozilla`. Policies turn off telemetry and studies.
+
+1. Open Firefox once with Alt+B and get past its welcome screen. Gale gives a
+   sign-in one minute, and that screen covers the page.
+2. In Gale, click Sync off > Sign in with Discord, and log in.
+3. When Firefox asks to open the link with "Gale link", click Open Link. That
+   hands the login to the running Gale. If the minute ran out ("Auth callback
+   timed out"), click Sign in with Discord again.
+
+The same link handler takes `ror2mm://` links, which Thunderstore's install
+buttons use. Firefox runs in the same privileged container as Steam, with the
+same open network access ("Gamepads", `app/networkpolicy.yaml`), so keep it
+for mod sites and sign-ins rather than general browsing.
+
+Tested 2026-12-22 in this image on a workstation, with a stand-in for Gale's
+login server: Gale's button, Firefox, and the link back all worked. Not yet
+tested: Discord's own login page, or Firefox on the 3090.
 
 **Valheim through Gale.** Valheim runs natively, so BepInEx has to be
 preloaded into it (Doorstop, through `LD_PRELOAD`). The script that does it
