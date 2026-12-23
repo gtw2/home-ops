@@ -11,16 +11,14 @@
 # fails with `no runtime for "nvidia" is configured`. It added nothing here:
 # measured on 1.14.8 (2026-12-23), a pod gets the same driver files and
 # NVIDIA_* environment under both, and NVML, EGL, Vulkan, NVENC and CUDA work.
+#
+# handler is immutable. To change it, annotate the class with
+# kustomize.toolkit.fluxcd.io/force: enabled for that one change, so Flux
+# recreates it. Running pods keep the handler they started with.
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
 metadata:
   name: nvidia
-  annotations:
-    # handler is immutable, so Flux has to delete and recreate the object to
-    # change it. Running pods keep the handler they started with. Temporary:
-    # remove it once the live class reports runc, or the next edit to an
-    # immutable field replaces the object instead of failing.
-    kustomize.toolkit.fluxcd.io/force: enabled
 handler: runc
 scheduling:
   nodeSelector:
