@@ -159,6 +159,13 @@ spec:
                   storage: 50Gi
     prometheus-node-exporter:
       fullnameOverride: node-exporter
+      extraArgs:
+        # Load and memory of the Framework's AMD GPU (node_drm_*), off by
+        # default. The collector reads only sysfs, so unlike a GPU exporter it
+        # needs no DRA claim, which would lock llama-strix out of the GPU
+        # (llm/llmkube/app/resourceclaim.yaml). It skips cards that are not AMD.
+        # The hwmon collector, on by default, has power, temperature and clock.
+        - --collector.drm
       prometheus: &prometheus
         monitor:
           enabled: true

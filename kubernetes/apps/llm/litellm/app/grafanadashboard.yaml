@@ -3,7 +3,7 @@
 # a peer repo rather than an upstream, so these are vendored snapshots and are
 # expected to be edited here rather than tracked.
 #
-# Two adaptations were applied at import (see the dashboard/ JSONs):
+# Adaptations (see the dashboard/ JSONs), the first two applied at import:
 #   - every prometheus datasource template variable was repointed at this
 #     cluster's datasource, named "prometheus". The originals carried saved
 #     selections of "Prometheus" and "prometheus-main", which do not exist
@@ -15,6 +15,8 @@
 #     time, and LogsQL is not LogQL, so repointing them would not have made
 #     them work. It runs VictoriaLogs now (datasource uid victorialogs), so
 #     they can be brought back from the source dashboard.
+#   - llama-server gained a "GPU (AMD)" row: load, memory, power and
+#     temperature of the Framework's GPU, all from node-exporter.
 #
 # instanceSelector is grafana.internal/instance, which is what this repo's
 # Grafana matches on. The source repo uses "dashboards: grafana" - copying that
@@ -25,9 +27,9 @@
 #                   them here. The amd-gpu-dra-driver does scheduling, not
 #                   telemetry. Worth revisiting behind an AMD device metrics
 #                   exporter, at which point this becomes the most useful
-#                   dashboard of the set. GPU memory itself is no longer
-#                   invisible: since the carve-out went to 512MiB, drm-exporter
-#                   reports it as drm_memory_*_bytes{pool="smem"}.
+#                   dashboard of the set. The basics are in llama-server's
+#                   GPU row. Since the carve-out went to 512MiB, the model's
+#                   memory is node_drm_memory_gtt_used_bytes, not VRAM.
 #   llm-nvidia-node, vllm
 #                   no NVIDIA hardware and no vLLM deployment.
 #   litellm-economics, litellm-selfhosted

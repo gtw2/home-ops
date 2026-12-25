@@ -4,8 +4,8 @@
 # How the exporter reaches the 3090. An admin-access claim sees every NVIDIA
 # GPU on the node without being counted as using it, so it never competes
 # with wolf's games/wolf-gpu claim or a future LLM claim for the card. The
-# observability Namespace already carries resource.kubernetes.io/admin-access
-# for drm-exporter's AMD claim (../../kustomization.yaml).
+# observability Namespace carries resource.kubernetes.io/admin-access for this
+# claim (../../kustomization.yaml).
 apiVersion: resource.k8s.io/v1
 kind: ResourceClaimTemplate
 metadata:

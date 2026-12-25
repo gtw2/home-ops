@@ -7,7 +7,7 @@ metadata:
 spec:
   # The claim needs the gpu.nvidia.com DeviceClass, which the driver in
   # kube-system creates. Without it the ResourceClaimTemplate is accepted but
-  # never allocates and the pod stays Pending (as for drm-exporter).
+  # never allocates and the pod stays Pending.
   dependsOn:
     - name: nvidia-gpu-dra-driver
       namespace: kube-system
