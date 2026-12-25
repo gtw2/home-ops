@@ -17,6 +17,13 @@ spec:
             # GPU in this node". The reference implementation also sets
             # adminAccess for shared access. Nothing else here shares the
             # Framework's GPU, so this claim does without it.
+            #
+            # Nothing else can share it either. Since v1.1.0 the driver refuses
+            # a GPU that is already prepared for another claim, and it makes no
+            # exception for admin-access claims (ROCm/k8s-gpu-dra-driver#134).
+            # drm-exporter's monitoring claim kept llama-strix from starting
+            # that way on 2026-12-24, so this GPU's metrics now come from
+            # node-exporter, which needs no claim.
             allocationMode: All
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/resource.k8s.io/resourceclaimtemplate_v1.json

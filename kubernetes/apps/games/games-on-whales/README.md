@@ -124,9 +124,9 @@ Talos profile.
   `RuntimeClass/nvidia` adds the toleration to any pod that uses it.
 
 node-exporter, smartctl-exporter, the log collector and spegel tolerate any
-`NoSchedule` taint, so they run on the node. The Ceph CSI node plugins and
-drm-exporter tolerate only the Framework's `llm-workload` taint, so they do
-not. Nothing here mounts Ceph, so that is fine for this app.
+`NoSchedule` taint, so they run on the node. The Ceph CSI node plugins
+tolerate only the Framework's `llm-workload` taint, so they do not. Nothing
+here mounts Ceph, so that is fine for this app.
 
 ## Enabling
 

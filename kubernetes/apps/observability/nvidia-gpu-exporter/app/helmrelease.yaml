@@ -4,7 +4,7 @@
 # Metrics for the RTX 3090 on tower: utilisation (3D, NVENC, NVDEC), VRAM,
 # power, temperature, fans, clocks and throttle reasons, plus NVENC session
 # count, FPS and latency, which is what a Moonlight stream costs the card.
-# drm-exporter next door covers only Intel and AMD.
+# node-exporter's drm collector covers only AMD (../../kube-prometheus-stack).
 #
 # nvidia_gpu_exporter rather than NVIDIA's dcgm-exporter: it reads NVML
 # in-process with a single static binary, and the Fenrir reference setup this
