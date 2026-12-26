@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# Additions to authentik's own login and sign-up flows. The flows themselves
+# stay upstream's (default/ in the authentik image); this only adds stages.
+version: 1
+metadata:
+  name: login
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Authentication flow
+      required: false
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Source enrollment flow
+      required: false
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - TOTP MFA setup flow
+      required: false
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - WebAuthn MFA setup flow
+      required: false
+
+  # Admins need a second factor to log in with a password.
+  #
+  # Upstream's stage at order 30 asks for one only if the account has one, and
+  # lets it through otherwise. This one follows it, and makes an admin without
+  # a second factor set one up before the login finishes. Nobody else sees it.
+  #
+  # Logging in through Google skips this: that is another flow, and there the
+  # second factor is Google's.
+  #
+  # Locked out? `ak create_recovery_key 10 <user>` in the worker pod prints a
+  # link that logs in without any of this.
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    id: admin-mfa-setup
+    identifiers:
+      name: admin-mfa-setup
+    attrs:
+      not_configured_action: configure
+      device_classes:
+        - static
+        - totp
+        - webauthn
+      configuration_stages:
+        - !Find [authentik_stages_authenticator_webauthn.authenticatorwebauthnstage, [name, default-authenticator-webauthn-setup]]
+        - !Find [authentik_stages_authenticator_totp.authenticatortotpstage, [name, default-authenticator-totp-setup]]
+  - model: authentik_policies_expression.expressionpolicy
+    id: admin-without-mfa
+    identifiers:
+      name: admin-without-mfa
+    attrs:
+      expression: |
+        user = request.context["flow_plan"].context["pending_user"]
+        return user.is_superuser and not ak_user_has_authenticator(user)
+  - model: authentik_flows.flowstagebinding
+    id: admin-mfa-setup-binding
+    identifiers:
+      target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+      stage: !KeyOf admin-mfa-setup
+      order: 31
+    attrs:
+      # Who is logging in is only known once the flow gets here.
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf admin-mfa-setup-binding
+      policy: !KeyOf admin-without-mfa
+      order: 0
+    attrs:
+      # If the policy itself breaks, ask rather than let an admin through.
+      failure_result: true
+
+  # Nobody signs up through Google. This flow used to leave a stranger with an
+  # inactive account in authentik Users, one click away from household access.
+  # Accounts that are already linked log in through another flow. New people
+  # get an invitation (README.md).
+  - model: authentik_stages_deny.denystage
+    id: google-signup-closed
+    identifiers:
+      name: google-signup-closed
+    attrs:
+      deny_message: This account is not linked to anyone here. Ask for an invitation.
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !Find [authentik_flows.flow, [slug, default-source-enrollment]]
+      stage: !KeyOf google-signup-closed
+      order: -10

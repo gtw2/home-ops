@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# ownCloud's desktop client: OIDC provider, application and who may log in.
+#
+# Adopted from the live provider (read 2026-12-26). What changed is
+# redirect_uris and grant_types, both explained below.
+version: 1
+metadata:
+  name: ocis-desktop
+entries:
+  - model: authentik_core.group
+    id: admins
+    state: created
+    identifiers:
+      name: authentik Admins
+  - model: authentik_core.group
+    id: users
+    state: created
+    identifiers:
+      name: authentik Users
+
+  - model: authentik_providers_oauth2.oauth2provider
+    id: provider
+    identifiers:
+      client_id: xdXOt13JKxym1B1QcEncf2XDkLAexMBFwiT9j6EfhhHFJhs2KM9jbjTmf8JBXE69
+    attrs:
+      name: OCIS-Desktop-OIDC
+      client_type: confidential
+      # Not a secret, so not in 1Password: ownCloud ships this pair in every
+      # desktop client (owncloud/client, src/libsync/theme.cpp).
+      client_secret: UBntmLjC2yYCeHwsyj73Uwo9TAaecAetRwMw0xYcvNL9yRdLSUi0hUAHfvCHFeFh
+      # The client keeps its session with a refresh token (offline_access).
+      grant_types:
+        - authorization_code
+        - refresh_token
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      # The client listens on a random local port, so this has to be a regex.
+      # Only a port and a path may follow the host. Do not loosen it to ".*".
+      redirect_uris:
+        - matching_mode: regex
+          url: http://(127\.0\.0\.1|localhost)(:\d+)?(/.*)?
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-offline_access]]
+
+  - model: authentik_core.application
+    id: app
+    identifiers:
+      slug: ocis-desktop
+    attrs:
+      name: OCIS Desktop
+      provider: !KeyOf provider
+      policy_engine_mode: any
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf app
+      group: !KeyOf admins
+    attrs:
+      order: 0
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf app
+      group: !KeyOf users
+    attrs:
+      order: 10

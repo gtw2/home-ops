@@ -88,6 +88,15 @@ spec:
       disable_update_check: true
       web:
         base_url: https://sso.${SECRET_DOMAIN}
+      # No outposts of its own to deploy, so do not look for a cluster to
+      # deploy them in (see serviceAccount below).
+      outposts:
+        discover: false
+    # The chart's role lets the worker read and write every Secret and
+    # Deployment in this namespace, cluster-secrets included. Only outposts
+    # that authentik deploys itself need it, and there are none.
+    serviceAccount:
+      create: false
     # Configuration as code: see blueprints/README.md.
     blueprints:
       configMaps:

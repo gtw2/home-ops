@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# Objects that were made by hand and are no longer used. authentik deletes
+# them, also after a restore from a backup that still had them, so an entry
+# can go once the backups from before 2026-12-27 have expired.
+version: 1
+metadata:
+  name: retired
+entries:
+  # Neither app runs in the cluster any more.
+  - model: authentik_core.application
+    state: absent
+    identifiers:
+      slug: nextcloud
+  - model: authentik_providers_oauth2.oauth2provider
+    state: absent
+    identifiers:
+      name: Nextcloud OIDC
+  - model: authentik_core.application
+    state: absent
+    identifiers:
+      slug: sparky
+  - model: authentik_providers_oauth2.oauth2provider
+    state: absent
+    identifiers:
+      name: Sparky-OIDC
+
+  # Had no application and no outpost.
+  - model: authentik_providers_proxy.proxyprovider
+    state: absent
+    identifiers:
+      name: Home forward auth
+
+  # authentik's own access to this cluster, for outposts it would deploy
+  # itself. There are none, and the role behind it is gone (serviceAccount and
+  # outposts.discover in ../helmrelease.yaml).
+  - model: authentik_outposts.kubernetesserviceconnection
+    state: absent
+    identifiers:
+      name: Local Kubernetes Cluster

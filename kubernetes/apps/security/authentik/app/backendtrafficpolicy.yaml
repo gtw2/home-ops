@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/backendtrafficpolicy_v1alpha1.json
+#
+# Slows down password guessing. authentik has no limit per client: its lockout
+# locks the account until an admin unlocks it, so a stranger could lock out
+# anyone whose name they know.
+#
+# Every step of a login, sign-up or password reset is a POST to the flow
+# executor, and a login takes one to four. Each client address gets 60 an hour
+# from each of the two Envoy replicas, then 429 until the hour is over. Opening
+# apps with a running session is a GET and does not count.
+#
+# IPv6 needs its own rule, because Cloudflare passes on IPv6 clients too. Those
+# can change address at will, so this is a brake and not a lock.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: authentik-login-limit
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: authentik-server
+  # Keep what the Gateway's own policy sets (network/envoy-gateway).
+  mergeType: StrategicMerge
+  rateLimit:
+    local:
+      rules:
+        - clientSelectors:
+            - methods:
+                - value: POST
+              path:
+                type: PathPrefix
+                value: /api/v3/flows/executor/
+              sourceCIDR:
+                type: Distinct
+                value: 0.0.0.0/0
+          limit:
+            requests: 60
+            unit: Hour
+        - clientSelectors:
+            - methods:
+                - value: POST
+              path:
+                type: PathPrefix
+                value: /api/v3/flows/executor/
+              sourceCIDR:
+                type: Distinct
+                value: "::/0"
+          limit:
+            requests: 60
+            unit: Hour
