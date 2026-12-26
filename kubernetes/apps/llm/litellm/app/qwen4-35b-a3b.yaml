@@ -55,7 +55,7 @@ spec:
   # The cuda image, CUDA 12.8.1, not cuda13: that one is built on 13.5, newer
   # than the 13.2 the tower's 595.112.07 driver supports, and a GeForce card
   # cannot use the forward-compat libraries (llm/README.md, "The 3090").
-  image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13709@sha256:c2a5213104868a3620e65d19d7610433783f59bdd08595425d9b7b3f47acf631
+  image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13719@sha256:06dc57316cfadf981ea168cc95758600125ec78b33ee6fe7617889b843daf809
   # The same as wolf and the session pods
   # (games/games-on-whales/app/helmrelease.yaml).
   runtimeClassName: nvidia
