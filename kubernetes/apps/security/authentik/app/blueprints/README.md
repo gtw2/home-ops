@@ -88,7 +88,8 @@ first. Add `blueprints.goauthentik.io/instantiate: "false"` to the metadata
 labels to ship a file without applying it. The inventory scripts used for
 `open-webui.yaml` and `litellm.yaml` printed, per OAuth2 provider: flows,
 signing key, `sub_mode`, `issuer_mode`, redirect URIs and property mappings.
-Copy those exactly, and never change `sub_mode` on a live provider.
+Copy those exactly, and never change `sub_mode` on a live provider. They did
+not print `grant_types`, so write that list by hand (see Conventions).
 
 ## Not yet here
 
