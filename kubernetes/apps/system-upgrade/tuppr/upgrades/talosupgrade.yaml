@@ -8,15 +8,15 @@ spec:
   talos:
     # renovate: datasource=docker depName=ghcr.io/siderolabs/installer-base
     version: v1.15.0
-  # Talos 1.15 goes out in stages: talos-4 first (since 2026-12-23), a worker
-  # on the same MS-01 hardware as the control plane, then the control plane,
-  # the Framework and the tower. Drop this selector once every node runs 1.15:
-  # until then no other node gets a Talos update from tuppr.
+  # Talos 1.15 goes out in stages: the four MS-01s first (talos-4 since
+  # 2026-12-23, the control plane since 2026-12-25), then the Framework, and
+  # the tower last. Drop this selector once every node runs 1.15: until then
+  # the tower gets no Talos update from tuppr.
   nodeSelector:
     matchExpressions:
       - key: kubernetes.io/hostname
         operator: In
-        values: ["talos-1", "talos-2", "talos-3", "talos-4"]
+        values: ["framework", "talos-1", "talos-2", "talos-3", "talos-4"]
   policy:
     rebootMode: powercycle
   healthChecks:
