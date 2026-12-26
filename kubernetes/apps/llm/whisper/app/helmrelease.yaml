@@ -31,7 +31,7 @@ spec:
               repository: ghcr.io/ggml-org/whisper.cpp
               # No release tags: only main and main-<commit>. On main, Renovate
               # offers each new build as a digest update.
-              tag: main@sha256:993d4102f90c02a099e33a346eebab59f8410ffc4a6793abdf135416ab769d47
+              tag: main@sha256:6b700de0c4b5b6eaa91f80e01f60f2348332c17c0477c53f1c9b9627c8c37d7a
             command:
               - bash
               - -c
@@ -57,7 +57,7 @@ spec:
             # because registration happens before the flag is read.
             image:
               repository: ghcr.io/ggml-org/whisper.cpp
-              tag: main@sha256:993d4102f90c02a099e33a346eebab59f8410ffc4a6793abdf135416ab769d47
+              tag: main@sha256:6b700de0c4b5b6eaa91f80e01f60f2348332c17c0477c53f1c9b9627c8c37d7a
             # ENTRYPOINT is ["bash","-c"], and PATH already carries
             # /app/build/bin from the image.
             args:
