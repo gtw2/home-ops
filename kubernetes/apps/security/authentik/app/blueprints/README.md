@@ -48,8 +48,10 @@ re-wired on the app side.
 - **Leave out what you have not read from the live instance.** An attribute that
   is absent keeps the live value on update and takes the default on create.
   `sub_mode` is the dangerous one: change it and every user's subject changes.
-- **Set `grant_types` on a new provider.** The default is an empty list, and
-  authentik then refuses every login. Leave it out when adopting a live one.
+- **Set `grant_types` on every provider,** adopted ones too. The default is an
+  empty list, and authentik then refuses every login: a live provider hides a
+  missing list, a rebuild does not. `authorization_code` is enough unless the
+  app asks for `offline_access`, which also needs `refresh_token`.
 - **`${SECRET_DOMAIN}` works.** Flux substitutes the ConfigMap like any
   other manifest.
 
