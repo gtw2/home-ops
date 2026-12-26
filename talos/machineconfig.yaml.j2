@@ -132,6 +132,14 @@ machine:
       - 'SUBSYSTEM=="input", ATTR{name}=="Wolf *virtual*", MODE="0666"'
       - 'SUBSYSTEMS=="input", ATTRS{name}=="Wolf *virtual*", MODE="0666"'
       - 'KERNEL=="hidraw*", ATTRS{uevent}=="*HID_NAME=Wolf *virtual*", MODE="0666"'
+      # Not part of the gamepad workaround: these two stay. They create the
+      # NVIDIA device nodes when the modules load. The driver extension shipped
+      # them as 15-nvidia-device.rules until Talos 1.15 (siderolabs/extensions
+      # e9498f6ad). Nothing else on the node creates /dev/nvidia-uvm, and every
+      # GPU claim's CDI spec lists it, so without it no GPU container starts:
+      # `failed to stat CDI host device "/dev/nvidia-uvm"` (2026-12-25).
+      - 'ACTION=="add", DEVPATH=="/bus/pci/drivers/nvidia", RUN+="/usr/local/bin/nvidia-modprobe -c 0"'
+      - 'ACTION=="add", DEVPATH=="/module/nvidia_uvm", SUBSYSTEM=="module", RUN+="/usr/local/bin/nvidia-modprobe -c 0 -u"'
 {% endif %}
   features:
 {% if controlPlane %}
