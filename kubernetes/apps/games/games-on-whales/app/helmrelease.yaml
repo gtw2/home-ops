@@ -258,8 +258,12 @@ spec:
                   initialDelaySeconds: 5
                   periodSeconds: 10
             resources:
+              # The CPU request is a weight, not what wolf uses: 0.54 cores at
+              # most in the two weeks to 2026-12-26 (2-minute average). Every
+              # stream goes through it, so it should not wait behind games that
+              # request up to 6 (apps.yaml).
               requests:
-                cpu: 1
+                cpu: 4
                 memory: 1Gi
               limits:
                 memory: 4Gi
