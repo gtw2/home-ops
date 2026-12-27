@@ -148,6 +148,11 @@ spec:
             gethomepage.dev/widget.version: "2"
     worker:
       replicas: 2
+      # Named on purpose: with no name here the chart drops the field, and
+      # Kubernetes then refills it from the Deployment's deprecated
+      # serviceAccount field, so an upgrade keeps pointing at the account that
+      # serviceAccount.create: false deletes.
+      serviceAccountName: default
       # autoscaling:
       #   enabled: true
       #   minReplicas: 1
