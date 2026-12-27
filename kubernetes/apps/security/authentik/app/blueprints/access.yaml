@@ -58,19 +58,9 @@ entries:
     identifiers: {target: !Find [authentik_core.application, [slug, kritika]], group: !KeyOf users}
 
   - <<: *admins
-    identifiers: {target: !Find [authentik_core.application, [slug, nextcloud]], group: !KeyOf admins}
-  - <<: *users
-    identifiers: {target: !Find [authentik_core.application, [slug, nextcloud]], group: !KeyOf users}
-
-  - <<: *admins
     identifiers: {target: !Find [authentik_core.application, [slug, ocis-android]], group: !KeyOf admins}
   - <<: *users
     identifiers: {target: !Find [authentik_core.application, [slug, ocis-android]], group: !KeyOf users}
-
-  - <<: *admins
-    identifiers: {target: !Find [authentik_core.application, [slug, ocis-desktop]], group: !KeyOf admins}
-  - <<: *users
-    identifiers: {target: !Find [authentik_core.application, [slug, ocis-desktop]], group: !KeyOf users}
 
   - <<: *admins
     identifiers: {target: !Find [authentik_core.application, [slug, ocis-ios]], group: !KeyOf admins}
@@ -91,8 +81,3 @@ entries:
     identifiers: {target: !Find [authentik_core.application, [slug, scrob]], group: !KeyOf admins}
   - <<: *users
     identifiers: {target: !Find [authentik_core.application, [slug, scrob]], group: !KeyOf users}
-
-  - <<: *admins
-    identifiers: {target: !Find [authentik_core.application, [slug, sparky]], group: !KeyOf admins}
-  - <<: *users
-    identifiers: {target: !Find [authentik_core.application, [slug, sparky]], group: !KeyOf users}

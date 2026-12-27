@@ -13,9 +13,9 @@ version: 1
 metadata:
   name: groups
 entries:
-  # The household. Both enrollment-invitation and the google source's
-  # enrollment put new users here, and access.yaml lets this group into every
-  # application, so this group has to stay household only.
+  # The household. enrollment-invitation puts new users here, and access.yaml
+  # lets this group into every application, so this group has to stay household
+  # only.
   - model: authentik_core.group
     identifiers:
       name: authentik Users

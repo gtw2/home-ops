@@ -62,13 +62,17 @@ re-wired on the app side.
 | `groups.yaml` | every non-system group, without members |
 | `access.yaml` | bindings for the applications that have no blueprint yet |
 | `friends.yaml` | the friends invitation flow |
-| `open-webui.yaml`, `litellm.yaml` | provider, application and bindings, adopted from the live instance |
+| `open-webui.yaml`, `litellm.yaml`, `ocis-desktop.yaml` | provider, application and bindings, adopted from the live instance |
+| `login.yaml` | second factor for admins, and no sign-up through Google |
+| `retired.yaml` | hand-made objects that are no longer used, deleted |
 | `kopia.yaml`, `hass-code.yaml`, `dune-console.yaml`, `homepage-fam.yaml` | provider, application and bindings for apps with no login of their own, where Envoy does the login |
 
 **Who gets in.** Until `access.yaml`, no application had a policy binding, so
 every active user could log in everywhere. Now every application admits
 `authentik Admins` and `authentik Users`, which covers every account that
 existed on 2026-10-22. Open WebUI also admits `friends`, and nothing else does.
+Some friends are also in `ocisUser` or `rommViewer`, which `ocis-web` and RomM
+admit. Those two bindings were made by hand, so a rebuild would lose them.
 Kopia, hass-code and dune-console are the exception: they admit
 `authentik Admins` only. The family page (`homepage-fam`) admits
 `authentik Admins` and `authentik Family`. That group opens nothing but the
@@ -101,21 +105,17 @@ When you port one, move its bindings into its own file.
 | grafana | |
 | immich | explicit consent, `authentication_flow` set, an `app.immich://` redirect |
 | kritika | `client_id` is literally `kritika`, not a 1Password value |
-| nextcloud | |
-| ocis-web, -desktop, -android, -ios | web is a public client; desktop uses regex redirects; the mobile ones take `offline_access` |
-| romm | uses the custom `OAuth Mapping: OpenID 'email-custom'` (`email_verified: True`) instead of the default email scope |
-| scrob, sparky | |
+| ocis-web, -android, -ios | web is a public client; the mobile ones take `offline_access`; `ocis-web` also admits the group `ocisUser` |
+| romm | uses the custom `OAuth Mapping: OpenID 'email-custom'` (`email_verified: True`) instead of the default email scope; also admits the group `rommViewer` |
+| scrob | |
 
 Also still in the UI: the brand, the `default-authentication-flow` with its
 MFA stage, the `google` source, and the `enrollment`, `enrollment-invitation`
 and `default-recovery` flows.
 
 Seen in the 2026-10-22 inventory and left alone:
-- **`Home forward auth`** is a proxy provider with no application and no
-  outpost. It's unused, so it can be deleted.
-- **The `google` source** enrolls through `default-source-enrollment`, whose
-  write stage creates users *inactive* in `authentik Users`. So a stranger who
-  signs in with Google gets an account that can't log in until someone
-  activates it. Activating one gives it household access.
+- **The `google` source** used to enroll strangers as *inactive* users in
+  `authentik Users`. `login.yaml` closed that on 2026-12-26; accounts that are
+  already linked still log in.
 - **`default/flow-default-authenticator-webauthn-setup.yaml`** reports
   `error` status.
