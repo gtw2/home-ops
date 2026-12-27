@@ -237,12 +237,19 @@ One step at a time, each with a check before the next.
    `- name: <pairing>` (an object, like `apps`) and commit.
    Flux owns the Profile, so a `kubectl edit` does not stick.
 3. A new person gets a new Profile: copy `greg`, rename it, and list their
-   Apps. Leave out `poe2` and `steam-mods`, which mount Greg's own library.
+   Apps. Leave out `poe2` and `steam-mods`, which mount Greg's own library,
+   and `steam-matt`, which mounts Matt's.
    Their Steam library is created on their first launch. Each library is
    sized at 400Gi on the 4TB disk (not enforced), so plan on up to nine
    people. Each Prism Launcher volume adds 20Gi, so nine people with both
    come to about 3,780GiB, a little more than the disk's ~3,700GiB: plan on
    eight if everyone plays Minecraft too.
+
+   The Steam App is sized for Greg: it requests 6 CPUs and has no CPU limit,
+   so a game compiling shaders can use the whole node. To keep someone else's
+   games from slowing his stream, let them launch `steam` once, which creates
+   their library, then give them a copy of `steam-matt` with its own name and
+   `id` and their PVC as the `claimName`, and list that instead.
 
 ### Remote players
 

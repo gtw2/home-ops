@@ -79,8 +79,12 @@ spec:
             appArmorProfile:
               type: Unconfined
           resources:
+            # The CPU request is the session's weight when the node is busy,
+            # not a cap: 6 against the 2 a remote player gets (steam-matt).
+            # Greg's Steam sessions peaked at 18.7 cores in the two weeks to
+            # 2026-12-26 (2-minute average).
             requests:
-              cpu: 2
+              cpu: 6
               memory: 4Gi
               devic.es/uinput: "1"
             limits:
@@ -243,8 +247,9 @@ spec:
             appArmorProfile:
               type: Unconfined
           resources:
+            # The CPU request is 6 for the reason in the Steam App.
             requests:
-              cpu: 2
+              cpu: 6
               memory: 4Gi
               devic.es/uinput: "1"
             limits:
@@ -364,8 +369,9 @@ spec:
             appArmorProfile:
               type: Unconfined
           resources:
+            # The CPU request is 6 for the reason in the Steam App.
             requests:
-              cpu: 2
+              cpu: 6
               memory: 4Gi
               devic.es/uinput: "1"
             limits:
@@ -520,3 +526,104 @@ spec:
         resources:
           requests:
             storage: 20Gi
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/app_v1alpha1.json
+#
+# Steam for Matt, who plays remotely. The Steam App above with two differences:
+# - a CPU limit, so that a game of his compiling shaders cannot take the whole
+#   node from someone else's stream (see its resources below);
+# - his own library by name, steam-data-matt-steam-0, rather than a template.
+#   The Steam App made that PVC on his first launch, and a template here would
+#   start an empty one. That ties this App to the matt Profile, the only one
+#   that lists it (profile.yaml).
+apiVersion: direwolf.games-on-whales.github.io/v1alpha1
+kind: App
+metadata:
+  name: steam-matt
+spec:
+  id: 6
+  title: Steam
+  isHDRSupported: false
+  appAssetWebP: UklGRhwBAABXRUJQVlA4IBABAADQHACdASosAZABPm02mUmkIqKhICgAgA2JaW7hd2EbQAnsA99snIe+2Yy09snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPekAAD+/9O4f/1K366KRn9B8NO3tyIAAAAAAAAAAAAAAAAAA
+  deviceClassName: default-wolf
+  template:
+    spec:
+      # Also merges the GPU node's nodeSelector and toleration into the pod
+      # (kube-system/nvidia-gpu-dra-driver/app/runtimeclass.yaml).
+      runtimeClassName: nvidia
+      resourceClaims:
+        - name: gpu
+          resourceClaimName: wolf-gpu
+      containers:
+        - name: app
+          image: ghcr.io/games-on-whales/steam:edge@sha256:1c2aec22d0c27b2e490d2ad314d56634a1e8592edc033da66df48d0ee8b089b0
+          env:
+            - name: TZ
+              value: ${TIMEZONE}
+            - name: RUN_GAMESCOPE
+              value: "1"
+            # As in the Steam App: always lock the pointer.
+            - name: GAMESCOPE_MODE
+              value: "-b --force-grab-cursor"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: all
+            - name: GBM_BACKENDS_PATH
+              value: /usr/lib/gbm
+            # gamepad-workaround, as in the Steam App. README.md, "Gamepads".
+            - name: SDL_JOYSTICK_DISABLE_UDEV
+              value: "1"
+          # As the Steam App, for the same reasons.
+          securityContext:
+            capabilities:
+              add: [SYS_ADMIN, SYS_NICE, SYS_PTRACE, NET_RAW, MKNOD, NET_ADMIN]
+            # gamepad-workaround, as in the Steam App. README.md, "Gamepads".
+            privileged: true
+            seccompProfile:
+              type: Unconfined
+            appArmorProfile:
+              type: Unconfined
+          resources:
+            # A third of the Steam App's CPU request, so Greg's game wins when
+            # both want the CPU. The limit is 8 of the node's 20 threads;
+            # Matt's first evening peaked at 6.8 (2-minute average,
+            # 2026-12-26). It should mostly slow first launches, while shaders
+            # compile. If his games stutter, raise it.
+            requests:
+              cpu: 2
+              memory: 4Gi
+              devic.es/uinput: "1"
+            limits:
+              cpu: 8
+              memory: 16Gi
+              devic.es/uinput: "1"
+            claims:
+              - name: gpu
+          volumeMounts:
+            - name: steam-data
+              mountPath: /home/retro
+            - name: dshm
+              mountPath: /dev/shm
+            - name: egl-vendor
+              mountPath: /usr/share/glvnd/egl_vendor.d/10_nvidia.json
+              subPath: 10_nvidia.json
+              readOnly: true
+            # gamepad-workaround, as in the Steam App. README.md, "Gamepads".
+            - name: host-input
+              mountPath: /dev/input
+      volumes:
+        # The Profile owns it, so this App never creates or deletes it.
+        - name: steam-data
+          persistentVolumeClaim:
+            claimName: steam-data-matt-steam-0
+        # gamepad-workaround, as in the Steam App.
+        - name: host-input
+          hostPath:
+            path: /dev/input
+            type: Directory
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 4Gi
+        - name: egl-vendor
+          configMap:
+            name: games-on-whales-egl-vendor

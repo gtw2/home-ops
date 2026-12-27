@@ -41,7 +41,9 @@ spec:
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/profile_v1alpha1.json
 #
-# Matt, a remote player. Steam and Test Ball only, to start with.
+# Matt, a remote player. Steam and Test Ball only, to start with. His Steam is
+# steam-matt, which caps its CPU and mounts this Profile's own library
+# (apps.yaml).
 apiVersion: direwolf.games-on-whales.github.io/v1alpha1
 kind: Profile
 metadata:
@@ -50,7 +52,7 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   apps:
-    - name: steam
+    - name: steam-matt
     - name: testball
   pairings:
     # Matt's AYN Thor (Android), over WireGuard (192.168.200.4, user "Matt"),
