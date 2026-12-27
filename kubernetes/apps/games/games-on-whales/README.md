@@ -298,8 +298,8 @@ a workaround is in place. Every piece carries the comment
    taken from wolf's `85-wolf.rules` make wolf's virtual devices readable by
    Steam's non-root user. The kernel creates them root-only (`0600`); the rules
    set `0666`.
-2. **The Steam App**, and the Path of Exile 2 and Steam (mods) Apps copied
-   from it (`app/apps.yaml`):
+2. **The Steam App**, and the Path of Exile 2, Steam (mods) and `steam-matt`
+   Apps copied from it (`app/apps.yaml`):
    - `privileged: true`, the only way a pod can open devices that appear after
      it started;
    - the node's live `/dev/input`, mounted over the pod's own;
@@ -336,7 +336,8 @@ or its `pkg/dra/cdi.go`. Then:
 1. Remove every `gamepad-workaround` piece (`git grep -n gamepad-workaround`)
    and merge. Reverting the commit that added the workaround
    (`git log -S gamepad-workaround` finds it) covers Talos and the Steam App,
-   but the Path of Exile 2 and Steam (mods) Apps copied the App pieces later.
+   but the Path of Exile 2, Steam (mods) and `steam-matt` Apps copied the App
+   pieces later.
 2. Run `task talos:apply-node NODE=tower`. The udev rule is Talos config, which
    Flux does not apply.
 3. Relaunch Steam, and check that a pad still works with the unprivileged pod.
@@ -541,6 +542,12 @@ From upstream, the reference and the Fenrir source, not yet seen here:
 - **One live session per Profile.** Resuming a Profile's stream from a second
   device crashes wolf, which then crash-loops. Quit on one device before
   starting on another. To recover, restart wolf-agent and delete the Lobby.
+- **CPU requests limit how many can play at once.** With the model off the
+  card, the node has about 15.8 CPUs left for sessions (2026-12-26). Greg's
+  Steam Apps and `steam` request 6 each, `steam-matt` 2, so two at 6 leave
+  room for one at 2, not for a third at 6. A launch that does not fit stays
+  Pending (`Insufficient cpu`) and Moonlight shows an error. Give more people
+  a capped App like `steam-matt`, or lower `requests.cpu`.
 - **Moonlight "Resume" fails, and repeated launch/cancel can return HTTP 500**
   for a while: the client-side API rate limit runs dry. The fixes are open
   upstream as [#67](https://github.com/games-on-whales/fenrir/pull/67) and
