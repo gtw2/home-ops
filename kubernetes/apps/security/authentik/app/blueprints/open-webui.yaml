@@ -39,6 +39,11 @@ entries:
       name: Open-WebUI OIDC
       client_type: confidential
       client_secret: !Env BLUEPRINT_OPEN_WEBUI_CLIENT_SECRET
+      # Written out for a rebuild: a new provider allows no grant type, and
+      # authentik then refuses every login (kopia.yaml). Open WebUI uses the code
+      # flow and does not ask for offline_access, so it needs no other.
+      grant_types:
+        - authorization_code
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
       invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
       signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]

@@ -3,7 +3,8 @@
 #
 # Keep pods away from the hosts that run the house rather than the cluster:
 # the R730XD's iDRAC (10.10.40.2), the NAS boxes (nas 10.10.40.4, tank
-# 10.10.40.5) and the Management VLAN (10.10.5.0/24). A pod that gets
+# 10.10.40.5), the Management VLAN (10.10.5.0/24) and the UniFi gateway's
+# admin ports (pods-deny-gateway, at the end). A pod that gets
 # compromised through an app can otherwise reach their web UIs, SSH, IPMI
 # (whose RAKP handshake hands out a crackable password hash) and NUT, from an
 # address those hosts trust: pod traffic leaves its node with the node's IP.
@@ -28,6 +29,12 @@
 #   nut-exporter           tank, upsd 3493 and ping
 #   blackbox-exporter-lan  ping to all three, tank NFS 2049 (lan probes)
 #   homepage               nas web UI (its TrueNAS widget)
+# and for the gateway, read the same way on 2026-12-26:
+#   homepage               its UniFi widget
+#   unifi-dns              DNS records (external-dns)
+#   unifi-network          the toolhive MCP server
+#   unpoller               metrics, on 10.10.40.1
+#   blackbox-exporter-lan  ping only, which the gateway rule leaves alone
 # The exemptions match on labels alone, not namespace: a selector can only
 # combine expressions with AND. Labels are set by the manifests here, and a
 # pod cannot relabel itself without API access.
@@ -113,3 +120,58 @@ spec:
   egressDeny:
     - toCIDR:
         - 10.10.5.0/24
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
+#
+# The UniFi gateway serves its admin UI and API on its address in every VLAN,
+# so all of them are listed (10.10.5.1 is in pods-deny-management). A new
+# UniFi network needs its gateway address added here.
+#
+# Every TCP port except 53 is denied, not just the ones open today (80, 443,
+# 6789, 8080, 8443, 8843, 8880 and BGP's 179). 53 stays open because the
+# gateway is the LAN's resolver and DNS falls back to TCP. The BGP sessions
+# are the Cilium agents' own, on the host network, which this does not select.
+# UDP and ping stay open: Home Assistant and matter-server send UDP to
+# 192.168.20.1 (device discovery).
+#
+# Only covers traffic Cilium carries. A pod with a Multus interface (Home
+# Assistant on the IoT VLAN) also reaches that VLAN's gateway address directly.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: pods-deny-gateway
+spec:
+  enableDefaultDeny:
+    egress: false
+    ingress: false
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values: ["homepage", "unpoller"]
+      - key: app.kubernetes.io/instance
+        operator: NotIn
+        values: ["unifi-dns"]
+      # toolhive sets no app.kubernetes.io labels on the server's own pod.
+      - key: toolhive-name
+        operator: NotIn
+        values: ["unifi-network"]
+  egressDeny:
+    - toCIDR:
+        - 10.10.40.1/32    # Production
+        - 192.168.1.1/32   # Default
+        - 192.168.10.1/32  # Wifi
+        - 192.168.20.1/32  # IoT
+        - 192.168.50.1/32  # Cameras
+        - 192.168.69.1/32  # Guest
+        - 192.168.90.1/32  # VPN
+        - 192.168.100.1/32 # Servers
+        - 192.168.200.1/32 # WireGuard
+      toPorts:
+        - ports:
+            - port: "1"
+              endPort: 52
+              protocol: TCP
+            - port: "54"
+              endPort: 65535
+              protocol: TCP
