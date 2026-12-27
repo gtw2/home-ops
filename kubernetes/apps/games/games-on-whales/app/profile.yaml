@@ -38,3 +38,21 @@ spec:
     # mobile-sky, the ROG Ally on Bazzite, over Wifi (192.168.10.139, user
     # "Greg"), 2026-12-20.
     - name: de6d290f81003e4bfdfabbb5b32c2ad0e9de78a21e8e6395721b0b35cde7f324
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/profile_v1alpha1.json
+#
+# Matt, a remote player. Steam and Test Ball only, to start with.
+apiVersion: direwolf.games-on-whales.github.io/v1alpha1
+kind: Profile
+metadata:
+  name: matt
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  apps:
+    - name: steam
+    - name: testball
+  pairings:
+    # Matt's AYN Thor (Android), over WireGuard (192.168.200.4, user "Matt"),
+    # 2026-12-26.
+    - name: 33814832b92e0230c9f2fde68ecd235f1b09c10e1fb7475f63ea2cee81541f5d
