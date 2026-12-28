@@ -13,12 +13,7 @@ spec:
   service:
     port: 4000
     type: ClusterIP
-  route:
-    hostnames: ["litellm.${SECRET_DOMAIN}"]
-    parentRefs:
-      - name: envoy-external
-        namespace: network
-        sectionName: https
+  # No spec.route: httproute.yaml has the routes, and says why.
   env:
     # Spend logs, virtual keys and the UI's session state live in
     # litellm-postgres, litellm's own CloudNativePG cluster (components/cnpg),

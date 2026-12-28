@@ -158,7 +158,8 @@ data:
               key: "{{HOMEPAGE_VAR_TRUENAS_KEY}}"
               enablePools: true
     - Consoles:
-        # The operator builds LiteLLM's route, with no way to annotate it.
+        # By hand from when LiteLLM's operator built its route, with no way to
+        # annotate it. The page opens only from home or the VPN.
         - LiteLLM:
             href: https://litellm.${SECRET_DOMAIN}/ui
             icon: sh-litellm.png

@@ -29,6 +29,14 @@ app that consumes them, reconciled by that app's own Kustomization.
 
 `client -> litellm.${SECRET_DOMAIN} (envoy-external) -> LiteLLMProxy -> llama-strix InferenceService -> Strix Halo iGPU (DRA)`
 
+From the internet only the model API answers: `/v1/chat/completions`,
+`/v1/completions`, `/v1/responses`, `/v1/messages` and `/v1/models`, each with a
+key. The admin UI and every other path return 403 unless the client is at home
+or on the VPN (`litellm/app/httproute.yaml`). Set a coding tool up as "OpenAI
+compatible" with the base URL `https://litellm.${SECRET_DOMAIN}/v1`, or as
+Anthropic with `https://litellm.${SECRET_DOMAIN}`. A tool's own "LiteLLM" preset
+may ask for `/v1/model/info`, which is not public.
+
 Clients ask for a model by its real name (`qwen3.8-flash-next`,
 `jina-reranker-v2-base-multilingual`); every name the proxy serves is a
 hand-written `LiteLLMModel`. The Services behind them keep hardware or role
@@ -263,8 +271,5 @@ served but deprecated, and `v1beta1` is the storage version for every kind here.
 
 ## Known follow-ups
 
-- The operator-generated HTTPRoute takes no annotations, so litellm has no
-  homepage or gatus entry yet — both would need a hand-written route or a
-  homepage config entry.
 - No `PrometheusRule` or Grafana dashboards yet; the chart ships dashboards
   (`grafana.dashboards.enabled`) if wanted.
