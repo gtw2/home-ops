@@ -102,6 +102,12 @@ spec:
               mountPath: /usr/share/glvnd/egl_vendor.d/10_nvidia.json
               subPath: 10_nvidia.json
               readOnly: true
+            # Moves games that ignore PULSE_SINK to this session's sink.
+            # README.md, "Audio".
+            - name: audio-sink
+              mountPath: /etc/cont-init.d/40-audio-sink.sh
+              subPath: audio-sink.sh
+              readOnly: true
             # gamepad-workaround. The node's live /dev/input, so a pad wolf
             # creates mid-session appears here. README.md, "Gamepads".
             - name: host-input
@@ -119,6 +125,9 @@ spec:
         - name: egl-vendor
           configMap:
             name: games-on-whales-egl-vendor
+        - name: audio-sink
+          configMap:
+            name: games-on-whales-audio-sink
   # One library per Profile: the PVC is steam-data-<profile>-steam-0, and the
   # operator makes the Profile its owner. On the GPU node's own NVMe, because a
   # session pod can only run there anyway, so Ceph's "survives a reschedule"
@@ -266,6 +275,11 @@ spec:
               mountPath: /usr/share/glvnd/egl_vendor.d/10_nvidia.json
               subPath: 10_nvidia.json
               readOnly: true
+            # As in the Steam App. README.md, "Audio".
+            - name: audio-sink
+              mountPath: /etc/cont-init.d/40-audio-sink.sh
+              subPath: audio-sink.sh
+              readOnly: true
             # gamepad-workaround, as in the Steam App. README.md, "Gamepads".
             - name: host-input
               mountPath: /dev/input
@@ -302,6 +316,9 @@ spec:
         - name: egl-vendor
           configMap:
             name: games-on-whales-egl-vendor
+        - name: audio-sink
+          configMap:
+            name: games-on-whales-audio-sink
         - name: exiled-exchange-2
           configMap:
             name: games-on-whales-exiled-exchange-2
@@ -388,6 +405,11 @@ spec:
               mountPath: /usr/share/glvnd/egl_vendor.d/10_nvidia.json
               subPath: 10_nvidia.json
               readOnly: true
+            # As in the Steam App. README.md, "Audio".
+            - name: audio-sink
+              mountPath: /etc/cont-init.d/40-audio-sink.sh
+              subPath: audio-sink.sh
+              readOnly: true
             # gamepad-workaround, as in the Steam App. README.md, "Gamepads".
             - name: host-input
               mountPath: /dev/input
@@ -444,6 +466,9 @@ spec:
         - name: egl-vendor
           configMap:
             name: games-on-whales-egl-vendor
+        - name: audio-sink
+          configMap:
+            name: games-on-whales-audio-sink
         - name: gale
           configMap:
             name: games-on-whales-gale
@@ -607,6 +632,11 @@ spec:
               mountPath: /usr/share/glvnd/egl_vendor.d/10_nvidia.json
               subPath: 10_nvidia.json
               readOnly: true
+            # As in the Steam App. README.md, "Audio".
+            - name: audio-sink
+              mountPath: /etc/cont-init.d/40-audio-sink.sh
+              subPath: audio-sink.sh
+              readOnly: true
             # gamepad-workaround, as in the Steam App. README.md, "Gamepads".
             - name: host-input
               mountPath: /dev/input
@@ -627,3 +657,6 @@ spec:
         - name: egl-vendor
           configMap:
             name: games-on-whales-egl-vendor
+        - name: audio-sink
+          configMap:
+            name: games-on-whales-audio-sink

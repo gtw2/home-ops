@@ -17,6 +17,13 @@ configMapGenerator:
       - 10_nvidia.json=./resources/10_nvidia.json
   # A shell script: Flux's postBuild would read its ${version} and friends as
   # its own variables, fail on them in strict mode, and stop the whole apply.
+  - name: games-on-whales-audio-sink
+    files:
+      - ./resources/audio-sink.sh
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+  # A shell script, as above.
   - name: games-on-whales-exiled-exchange-2
     files:
       - ./resources/90-exiled-exchange-2.conf
