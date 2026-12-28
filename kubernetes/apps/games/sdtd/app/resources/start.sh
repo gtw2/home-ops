@@ -131,12 +131,13 @@ if [ "${SDTD_BEPINEX:-false}" = true ]; then
 fi
 
 # Runs the game until it exits, with any extra arguments. Its log goes
-# through sed, which keeps a copy of the line it quits on when Epic refuses.
+# through sed, which keeps a copy of the line it quits on when Epic refuses:
+# it exits 0 then, as after a normal shutdown.
 refused=/tmp/epic-refused
 run() {
   exec {log}> >(
     unset LD_PRELOAD LD_LIBRARY_PATH
-    exec sed -u "/Failed initializing cross platform user/w $refused"
+    exec sed -u "/Error starting dedicated server: Failed initializing cross platform user/w $refused"
   )
   logger=$!
   ./7DaysToDieServer.x86_64 -logfile /dev/stdout -quit -batchmode -nographics \
