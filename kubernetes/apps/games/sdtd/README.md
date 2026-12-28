@@ -21,7 +21,7 @@ to the latest build of its branch.
 | Volume | Holds | Backup |
 | --- | --- | --- |
 | `sdtd-install` (100Gi) | Steam branches, sources' cache, the server folder | none: downloaded again |
-| `sdtd-data` (20Gi) | `UserDataFolder`: saves, generated worlds, `serveradmin.xml` | kopiur, as `sdtd-data@games:/data` |
+| `sdtd-data` (20Gi) | `UserDataFolder`: saves, generated worlds, `serveradmin.xml`; the server's Epic ID, in `epic/` | kopiur, as `sdtd-data@games:/data` |
 
 `sdtd-install` is laid out as:
 
@@ -285,6 +285,27 @@ traffic). UDP 26900 was bound always on v1.4 and v2.6, but on V3.5.0 only at
 `ServerVisibility` 1. v2.6 also binds UDP 11000, which the game doesn't
 document; it isn't forwarded.
 
+## Epic sign-in
+
+The game signs in to Epic Online Services on every start, and quits if it
+can't. A server without an ID asks Epic for one. Epic's library keeps it in
+`epic/.eos_sdk` on the data volume (`XDG_DATA_HOME`) and looks there first, so
+a restart needs no new one. Don't delete `epic/` to fix a sign-in: the server
+would be new to Epic again.
+
+Epic refuses new servers at times: every start on 2026-12-28, with `Failed
+creating DeviceId: OperationWillRetry` and `NoLoginTicket` in the log.
+`start.sh` then runs the game again without Epic, and logs `start: Epic
+refused the sign-in`. The next start tries Epic again. While it runs without
+Epic:
+- only Steam players can join. With crossplay off (`ServerAllowCrossplay`,
+  the game's default) console players can't join in either mode.
+- players keep their characters. The server files them under the Epic ID each
+  player's game sends, in both modes (V3.5.0's code; not tried by joining).
+- nothing checks that Epic ID, so a player with the join password and a
+  changed game could pose as another. Steam IDs are still checked: name
+  admins by those ("Admin").
+
 ## warden
 
 warden can Start and Stop the server and shows its state from Kubernetes.
@@ -307,8 +328,9 @@ telnet 127.0.0.1 8081      # then: help, lp (list players), saveworld, ...
 telnet properties. With a password the game listens on every address, and
 the shutdown would then have to log in.
 
-To make someone an admin, run `admin add <player> 0` from the console. The
-player is a name or entity id while they're online, or `Steam_<steamid64>`.
+To make someone an admin, run `admin add Steam_<steamid64> 0` from the
+console. A name or entity id also works while they're online, but stores
+their Epic ID, which isn't always checked ("Epic sign-in").
 The game writes it to `serveradmin.xml` in the data volume.
 
 ## Checked locally on 2026-12-19
@@ -367,3 +389,11 @@ The test volume was btrfs, where copies are reflinks. So `mods` took 1-4s
 there; on Ceph it is a real copy of 7-10GB, once per change.
 
 Not checked locally: a player joining, the towonel path, and kopiur.
+
+**Epic sign-in**, 2026-12-28, V3.5.0 (build 27247313), while Epic refused
+every start:
+- `start.sh` ran the game again without Epic, and "StartGame done" came 28s
+  after the first start. SIGTERM then saved the world and exited within 2s.
+- A trace showed the game look for its ID in
+  `epic/.eos_sdk/keychain/<product>/device_id/credential`. It writing one
+  there, and signing in with it again, waits for Epic to give one.

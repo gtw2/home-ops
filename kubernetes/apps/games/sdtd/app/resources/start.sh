@@ -114,6 +114,9 @@ while IFS= read -r name; do
   esac
 done < <(printf '%s\n' "${!value[@]}" | sort)
 
+# Where Epic's library keeps the server's ID (helmrelease.yaml).
+mkdir -p "$XDG_DATA_HOME"
+
 cd "$server"
 export LD_LIBRARY_PATH=.
 # BepInEx (Undead Legacy ships it) loads through Doorstop, preloaded into the
@@ -126,9 +129,23 @@ if [ "${SDTD_BEPINEX:-false}" = true ]; then
   export LD_LIBRARY_PATH=$server/doorstop_libs:$LD_LIBRARY_PATH
   export LD_PRELOAD=libdoorstop_x64.so
 fi
-./7DaysToDieServer.x86_64 -logfile /dev/stdout -quit -batchmode -nographics \
-  -dedicated -configfile="$config" &
-pid=$!
+
+# Runs the game until it exits, with any extra arguments. Its log goes
+# through sed, which keeps a copy of the line it quits on when Epic refuses:
+# it exits 0 then, as after a normal shutdown.
+refused=/tmp/epic-refused
+run() {
+  exec {log}> >(
+    unset LD_PRELOAD LD_LIBRARY_PATH
+    exec sed -u "/Error starting dedicated server: Failed initializing cross platform user/w $refused"
+  )
+  logger=$!
+  ./7DaysToDieServer.x86_64 -logfile /dev/stdout -quit -batchmode -nographics \
+    -dedicated -configfile="$config" "$@" >&"$log" 2>&1 &
+  pid=$!
+  exec {log}>&-
+  wait "$pid"
+}
 
 # The telnet console listens on loopback only while TelnetPassword is empty,
 # which is how this file leaves it. `shutdown` saves before it exits;
@@ -141,8 +158,22 @@ stop() {
     kill -TERM "$pid"
   fi
   wait "$pid" || true
+  wait "$logger" || true
   exit 0
 }
 trap stop TERM INT
 
-wait "$pid"
+code=0
+run || code=$?
+wait "$logger" || true
+# Epic refuses new servers at times (every start on 2026-12-28), and the game
+# then quits rather than wait. Run without Epic instead of crash looping. The
+# next start tries Epic again.
+if [ -s "$refused" ]; then
+  echo "start: Epic refused the sign-in, starting without it: Steam players only"
+  code=0
+  run -crossplatform=None -serverplatforms=Steam,LAN \
+    -EACEnabled=false -ServerAllowCrossplay=false || code=$?
+  wait "$logger" || true
+fi
+exit "$code"
