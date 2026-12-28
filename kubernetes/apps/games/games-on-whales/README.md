@@ -342,6 +342,35 @@ or its `pkg/dra/cdi.go`. Then:
    Flux does not apply.
 3. Relaunch Steam, and check that a pad still works with the unprivileged pod.
 
+## Audio
+
+wolf runs one PulseAudio for everyone and gives each session its own sink,
+named in the session's `PULSE_SINK`. Most games follow it. Games that use FMOD
+(7 Days to Die) play to PulseAudio's default sink instead, which is the oldest
+one. If that belongs to another player, or was left over from an earlier
+stream, the game is silent for whoever is playing it. Seen twice:
+- 2026-12-22: wolf had crashed and left a dead lobby's sink behind;
+- 2026-12-28: a sink from an earlier stream of the same client was still
+  there, with no crash.
+
+`app/resources/audio-sink.sh` corrects this in the Steam Apps (`steam`,
+`steam-matt`, `poe2`, `steam-mods`). It starts with the session, watches for
+new streams, and moves any that came from its own pod to its own sink. Prism
+Launcher doesn't have it.
+
+Its lines in the session's log start with `audio-sink:`, for each stream it
+moved or could not move. No line means that every stream was already in the
+right place. To see where the sound goes:
+
+    kubectl -n games exec <session pod> -- sh -c \
+      'echo $PULSE_SINK; pactl list short sinks; pactl list short sink-inputs'
+
+The second column of the last list is the sink each stream plays to.
+
+Tested 2026-12-28 on a workstation, with this Steam image, wolf's PulseAudio
+and two sessions at once: streams moved within about 10 ms, and only their own
+session's. Not yet tested: a real game, or two people streaming.
+
 ## Path of Exile 2 and Exiled Exchange 2
 
 The `poe2` App, titled "Path of Exile 2", runs the game with
