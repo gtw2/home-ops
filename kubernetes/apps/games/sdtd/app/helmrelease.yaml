@@ -130,6 +130,11 @@ spec:
               SDTD_CFG_TelnetEnabled: "true"
               SDTD_CFG_TelnetPort: "8081"
               SDTD_CFG_TelnetPassword: ""
+              # Epic's library keeps the server's ID in .eos_sdk under here
+              # (README.md, "Epic sign-in"). On the data volume: in the
+              # container's own home every restart lost it, and had to ask
+              # Epic for a new one.
+              XDG_DATA_HOME: /opt/sdtd/data/epic
             envFrom:
               - secretRef:
                   name: sdtd-secret
@@ -217,8 +222,8 @@ spec:
               - path: /opt/sdtd/install
             app:
               - path: /opt/sdtd/install
-      # UserDataFolder: saves, generated worlds, serveradmin.xml. Backed up
-      # by kopiur (../ks.yaml).
+      # UserDataFolder: saves, generated worlds, serveradmin.xml. Also the
+      # server's Epic ID (XDG_DATA_HOME). Backed up by kopiur (../ks.yaml).
       data:
         existingClaim: sdtd-data
         advancedMounts:
