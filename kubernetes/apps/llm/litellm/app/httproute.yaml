@@ -1,0 +1,113 @@
+---
+# litellm.${SECRET_DOMAIN}, split by who may ask. The model API is public, so
+# coding tools work from anywhere with a key. Everything else on the port (the
+# admin UI, its login, the API docs, key, user and model management) answers
+# only home and the VPN.
+#
+# Written here instead of in LiteLLMProxy's spec.route, which makes one route
+# for every path and takes no annotations. Do not name a route here "litellm":
+# with spec.route empty, the operator deletes any HTTPRoute with the proxy's
+# name on every reconcile, without checking that it made it (0.0.28).
+#
+# Both routes, and httproute-metrics.yaml's, share a listener and a hostname.
+# Gateway API gives the longer path match precedence, so litellm-api's paths
+# never reach litellm-home's policy.
+#
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: litellm-api
+  annotations:
+    # Through Cloudflare, and without a key: a probe of a /v1 path would be a
+    # failed login in LiteLLM's logs every minute.
+    gatus.home-operations.com/endpoint: |-
+      path: /health/liveliness
+spec:
+  hostnames: ["litellm.${SECRET_DOMAIN}"]
+  parentRefs:
+    - name: envoy-external
+      namespace: network
+      sectionName: https
+  rules:
+    # Named one by one and not as /v1, because LiteLLM keeps management under
+    # /v1 too: /v1/mcp/server, /v1/agents, /v1/tool/policy, /v1/access_group
+    # (1.110.4). To publish another endpoint, add it here.
+    - matches:
+        # OpenAI-compatible tools
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+        - path:
+            type: PathPrefix
+            value: /v1/completions
+        # Codex
+        - path:
+            type: PathPrefix
+            value: /v1/responses
+        # Claude Code; covers /v1/messages/count_tokens
+        - path:
+            type: PathPrefix
+            value: /v1/messages
+        - path:
+            type: PathPrefix
+            value: /v1/models
+        # Gatus. Answers "I'm alive!" and nothing else.
+        - path:
+            type: Exact
+            value: /health/liveliness
+      backendRefs:
+        - name: litellm
+          port: 4000
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: litellm-home
+  annotations:
+    # Gatus asks through Cloudflare, which litellm-home refuses.
+    gatus.home-operations.com/enabled: "false"
+spec:
+  hostnames: ["litellm.${SECRET_DOMAIN}"]
+  parentRefs:
+    - name: envoy-external
+      namespace: network
+      sectionName: https
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: litellm
+          port: 4000
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+#
+# By address, and not by moving litellm-home to envoy-internal: home DNS can
+# point one hostname at one gateway only.
+#
+# The address is the one Envoy resolves under the ClientTrafficPolicy's
+# trustedCIDRs. At home that is the device itself; through the tunnel it is the
+# visitor Cloudflare appended, whatever X-Forwarded-For the visitor sent
+# (tested 2026-12-28).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: litellm-home
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: litellm-home
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: home-and-vpn
+        action: Allow
+        principal:
+          clientCIDRs:
+            - 192.168.1.0/24 # Default (wired)
+            - 192.168.10.0/24 # Wifi
+            - 192.168.200.0/24 # WireGuard

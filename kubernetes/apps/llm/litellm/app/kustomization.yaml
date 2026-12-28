@@ -6,6 +6,7 @@ resources:
   - ./externalsecret.yaml
   - ./pvc.yaml
   - ./litellmproxy.yaml
+  - ./httproute.yaml
   - ./httproute-metrics.yaml
   - ./servicemonitor.yaml
   # LiteLLMVirtualKey: one file per consumer
