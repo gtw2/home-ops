@@ -36,6 +36,12 @@ spec:
               SABNZBD__PORT: &port 8080
               SABNZBD__HOST_WHITELIST_ENTRIES: >-
                 sabnzbd, sabnzbd.downloads, sabnzbd.downloads.svc, sabnzbd.downloads.svc.cluster, sabnzbd.downloads.svc.cluster.local, sabnzbd.${SECRET_DOMAIN}
+              # 5.2.0 answers 403 to any request with X-Forwarded-For unless it
+              # verifies the header, and Envoy always sends it. Trust the pod
+              # network, where the Envoy pods are. The entrypoint only edits
+              # lines that already exist in sabnzbd.ini.
+              SABNZBD__VERIFY_XFF_HEADER: "1"
+              SABNZBD__XFF_TRUSTED_HOSTS: 10.42.0.0/16
             envFrom:
             - secretRef:
                 name: sabnzbd-secret
