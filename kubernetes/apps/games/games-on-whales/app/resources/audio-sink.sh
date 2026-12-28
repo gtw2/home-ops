@@ -20,14 +20,20 @@ move_streams() {
   local sink id name
   sink=$(pactl -f json list short sinks |
     jq --arg name "$PULSE_SINK" '.[] | select(.name == $name) | .index')
-  [ -n "$sink" ] || return 0
+  if [ -z "$sink" ]; then
+    echo "audio-sink: PulseAudio has no sink '$PULSE_SINK'"
+    return
+  fi
   pactl -f json list sink-inputs |
     jq -r --arg host "$HOSTNAME" --argjson sink "$sink" '.[]
       | select(.sink != $sink and .properties["application.process.host"] == $host)
       | "\(.index) \(.properties["application.process.binary"])"' |
     while read -r id name; do
-      pactl move-sink-input "$id" "$PULSE_SINK" &&
+      if pactl move-sink-input "$id" "$PULSE_SINK"; then
         echo "audio-sink: moved $name to this session's sink"
+      else
+        echo "audio-sink: could not move $name to this session's sink"
+      fi
     done
 }
 

@@ -358,8 +358,9 @@ stream, the game is silent for whoever is playing it. Seen twice:
 new streams, and moves any that came from its own pod to its own sink. Prism
 Launcher doesn't have it.
 
-Its lines in the session's log start with `audio-sink:`. To see where the
-sound goes:
+Its lines in the session's log start with `audio-sink:`, for each stream it
+moved or could not move. No line means that every stream was already in the
+right place. To see where the sound goes:
 
     kubectl -n games exec <session pod> -- sh -c \
       'echo $PULSE_SINK; pactl list short sinks; pactl list short sink-inputs'
