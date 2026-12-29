@@ -1,0 +1,154 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+#
+# What the 3090 is doing right now, in words. homepage's "Right now" tiles
+# (default/homepage/app/configmap.yaml) show the `text` label, and the Games
+# and AI dashboard (./dashboard) reads the value, so both always agree.
+#
+# The value says which state it is:
+#   1 playing        a session with someone watching the stream
+#   2 left running   a session nobody has watched for 5 minutes: Moonlight was
+#                    closed without quitting, and the model stays off the card
+#   3 in between     a session that has not sent video yet, or one whose video
+#                    just stopped: closing, or a client that dropped out
+#   4 AI working     5 AI idle     6 AI loading     7 nothing loaded
+#   8 off            the node is not ready
+#
+# Two rules decide the order: the node being off beats everything, because the
+# other metrics lag behind it, and a session beats the model (gpu-guard keeps
+# the two apart, ../gpu-guard).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: games-and-ai-status
+spec:
+  groups:
+    - name: games-and-ai-status
+      interval: 30s
+      rules:
+        # One series per session pod. Names are spelled out here because
+        # PromQL cannot capitalize; a new Profile or App still shows up, under
+        # its own lower-case name. uid tells two sessions of one player apart.
+        - record: tower:session:info
+          expr: |
+            max by (pod, uid, phase, player, game) (
+              label_replace(label_replace(label_replace(
+              label_replace(label_replace(label_replace(
+              label_replace(label_replace(label_replace(
+                kube_pod_labels{namespace="games", label_app="direwolf-worker"}
+                  * on (namespace, pod) group_left (phase)
+                max by (namespace, pod, phase) (
+                  kube_pod_status_phase{namespace="games", phase=~"Pending|Running"} == 1
+                ),
+              "player", "$1", "label_direwolf_profile", "(.+)"),
+              "player", "Greg", "label_direwolf_profile", "greg"),
+              "player", "Matt", "label_direwolf_profile", "matt"),
+              "game", "$1", "label_direwolf_app", "(.+)"),
+              "game", "Steam", "label_direwolf_app", "steam|steam-matt"),
+              "game", "Steam with mods", "label_direwolf_app", "steam-mods"),
+              "game", "Path of Exile 2", "label_direwolf_app", "poe2"),
+              "game", "Minecraft", "label_direwolf_app", "prism"),
+              "game", "Test Ball", "label_direwolf_app", "testball")
+            )
+
+        # `or on ()` takes the next line only when everything above is empty.
+        - record: tower:status:info
+          expr: |
+            label_replace(vector(8), "text", "Tower is off", "", "")
+              and on () (max(kube_node_status_condition{node="tower", condition="Ready", status="true"}) == 0)
+            or on ()
+            max by (text) (label_join(tower:session:info{phase="Running"}, "text", " is playing ", "player", "game"))
+              and on () (count(tower:session:info{phase="Running"}) == 1)
+              and on () (max(nvidia_smi_encoder_stats_session_count) > 0)
+            or on ()
+            max by (text) (label_replace(count_values("n", count(tower:session:info{phase="Running"}) > 1), "text", "$1 games are running", "n", "(.+)"))
+              and on () (max(nvidia_smi_encoder_stats_session_count) > 0)
+            or on ()
+            2 * max by (text) (
+              label_replace(
+                tower:session:info{phase="Running"}
+                  and on (pod) (tower:session:info{phase="Running"} offset 5m),
+                "text", "$1 left a game running", "player", "(.+)")
+            ) and on () (max(max_over_time(nvidia_smi_encoder_stats_session_count[5m])) == 0)
+            or on ()
+            3 * max by (text) (
+              label_replace(
+                tower:session:info and on (pod) (tower:session:info offset 3m),
+                "text", "$1 just disconnected", "player", "(.+)")
+            ) and on () (max(max_over_time(nvidia_smi_encoder_stats_session_count[5m])) > 0)
+            or on ()
+            3 * max by (text) (label_replace(tower:session:info, "text", "$1 is starting a game", "player", "(.+)"))
+            or on ()
+            label_replace(vector(4), "text", "AI is working", "", "")
+              and on () (
+                max(max_over_time({__name__=~"vllm:num_requests_running|llamacpp:requests_processing", model="llama-3090"}[1m])) > 0
+                or on ()
+                sum(increase({__name__=~"vllm:generation_tokens_total|llamacpp:tokens_predicted_total", model="llama-3090"}[1m])) > 0
+              )
+            or on ()
+            label_replace(vector(7), "text", "Nothing loaded", "", "")
+              and on () (max(strata:live_state{model="llama-3090", state="unloaded"}) == 1)
+            or on ()
+            label_replace(vector(5), "text", "AI loaded, idle", "", "")
+              and on () (max({__name__=~"vllm:num_requests_running|llamacpp:requests_processing", model="llama-3090"}) >= 0)
+            or on ()
+            label_replace(vector(6), "text", "AI is loading", "", "")
+              and on () (
+                count(
+                  kube_pod_labels{namespace="llm", label_inference_llmkube_dev_service="llama-3090"}
+                    and on (pod) (kube_pod_status_phase{namespace="llm", phase=~"Pending|Running"} == 1)
+                ) > 0
+              )
+            or on ()
+            label_replace(vector(7), "text", "Nothing loaded", "", "")
+
+        # The same for the Framework, which only ever runs its model.
+        - record: framework:status:info
+          expr: |
+            label_replace(vector(8), "text", "Framework is off", "", "")
+              and on () (max(kube_node_status_condition{node="framework", condition="Ready", status="true"}) == 0)
+            or on ()
+            label_replace(vector(4), "text", "AI is working", "", "")
+              and on () (
+                max(max_over_time(llamacpp:requests_processing{model="llama-strix"}[1m])) > 0
+                or on ()
+                sum(increase(llamacpp:tokens_predicted_total{model="llama-strix"}[1m])) > 0
+              )
+            or on ()
+            label_replace(vector(5), "text", "AI loaded, idle", "", "")
+              and on () (max(llamacpp:requests_processing{model="llama-strix"}) >= 0)
+            or on ()
+            label_replace(vector(6), "text", "AI is loading", "", "")
+              and on () (
+                count(
+                  kube_pod_labels{namespace="llm", label_inference_llmkube_dev_service="llama-strix"}
+                    and on (pod) (kube_pod_status_phase{namespace="llm", phase=~"Pending|Running"} == 1)
+                ) > 0
+              )
+            or on ()
+            label_replace(vector(7), "text", "Nothing loaded", "", "")
+
+        # Both together, for the Local AI tile. The Framework is the model that
+        # should always be there, so its absence comes first, also while the
+        # Tower answers.
+        - record: local_ai:status:info
+          expr: |
+            label_replace(vector(8), "text", "Framework AI is not running", "", "")
+              and on () (max(framework:status:info) > 6)
+            or on ()
+            label_replace(vector(4), "text", "Tower and Framework are answering", "", "")
+              and on () (max(tower:status:info) == 4) and on () (max(framework:status:info) == 4)
+            or on ()
+            label_replace(vector(4), "text", "Tower is answering", "", "")
+              and on () (max(tower:status:info) == 4)
+            or on ()
+            label_replace(vector(4), "text", "Framework is answering", "", "")
+              and on () (max(framework:status:info) == 4)
+            or on ()
+            label_replace(vector(6), "text", "Framework AI is loading", "", "")
+              and on () (max(framework:status:info) == 6)
+            or on ()
+            label_replace(vector(5), "text", "Ready, Tower is busy with a game", "", "")
+              and on () (max(tower:status:info) < 4)
+            or on ()
+            label_replace(vector(5), "text", "Ready, nobody is asking", "", "")
