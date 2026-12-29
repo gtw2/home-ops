@@ -59,6 +59,16 @@ jobs:
           # otherwise bumps merged since the PR's merge ref show up in reverse.
           base: HEAD^1
 
+      # Flux substitutes strictly: one ${NAME} that nothing defines, a typo or
+      # a shell variable missing its second $, and none of that Kustomization is
+      # applied. That was only seen in the cluster (#2479, fixed in #2484). No
+      # FLATE_BASE here: comparing would fail the pull request that repairs a
+      # broken main, whose base is what is broken.
+      - name: Check Flux Variables
+        env:
+          FLATE_BASE: ''
+        run: flate test ks -p ./kubernetes/flux/cluster --strict-substitutions
+
       - name: Extract Images
         id: extract
         run: |
@@ -95,16 +105,22 @@ jobs:
 
   success:
     if: ${{ !cancelled() }}
-    needs: pull
+    # Every job, not only the last: when extract fails, pull is skipped, and a
+    # skipped job counts as passed below. Fourteen failures looked green that
+    # way in December 2026.
+    needs:
+      - filter
+      - extract
+      - pull
     name: Image Pull - Success
     runs-on: ubuntu-latest
     steps:
       - name: Any jobs failed?
-        if: ${{ contains(needs.*.result, 'failure') }}
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: exit 1
 
       - name: All jobs passed or skipped?
-        if: ${{ !(contains(needs.*.result, 'failure')) }}
+        if: ${{ !(contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: echo "All jobs passed or skipped" && echo "$RESULTS"
