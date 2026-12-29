@@ -1,0 +1,8 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# Used twice, by prometheus-login and alertmanager-login in ../ks.yaml: the
+# component takes one app per Flux Kustomization, and the chart has two pages.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+components:
+  - ../../../../components/gateway-login

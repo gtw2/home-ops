@@ -1,0 +1,37 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: ${APP}-oidc
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: ${LOGIN_ROUTE:=${APP}}
+  oidc:
+    provider:
+      issuer: https://sso.${SECRET_DOMAIN}/application/o/${APP}/
+      # Both set, so Envoy Gateway does not have to fetch authentik's discovery
+      # document to build this route.
+      authorizationEndpoint: https://sso.${SECRET_DOMAIN}/application/o/authorize/
+      tokenEndpoint: https://sso.${SECRET_DOMAIN}/application/o/token/
+    clientID: ${APP}
+    clientSecret:
+      name: ${APP}-oidc
+    redirectURL: https://${APP}.${SECRET_DOMAIN}/oauth2/callback
+    # The session is the access token's 12 hours, then a new login.
+    refreshToken: false
+    # Not sent along with what another site's page posts here.
+    cookieConfig:
+      sameSite: Lax
+  # Changes only from the app's own pages: browsers say where a request comes
+  # from. An app without a login rarely checks that itself, and sameSite does not
+  # cover the other apps on this domain. GET and HEAD still work from any page of
+  # theirs, but it cannot see the answer.
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: reads-and-own-pages
+        action: Allow
+        cel: "request.method in ['GET', 'HEAD'] || request.headers['origin'] == 'https://${APP}.${SECRET_DOMAIN}'"

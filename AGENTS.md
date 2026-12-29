@@ -9,7 +9,7 @@ from `main`: a merge rolls out within minutes.
   Kustomizations (`dependsOn`, `path`, `postBuild`); `app/` holds the
   HelmRelease, its OCIRepository and the rest of its manifests.
 - `kubernetes/components/`: shared Kustomize components (`common`, `cnpg`,
-  `dragonfly`, `igpu`, `kopiur` backups, `zeroscaler`).
+  `dragonfly`, `gateway-login`, `igpu`, `kopiur` backups, `zeroscaler`).
 - `kubernetes/flux/`: the root Flux Kustomization and shared sources.
 - `talos/`: Talos machine config, rendered from `machineconfig.yaml.j2`
   by minijinja (`.taskfiles/talos`).
