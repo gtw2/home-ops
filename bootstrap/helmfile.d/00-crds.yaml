@@ -3,18 +3,19 @@
 
 # This helmfile is for extracting and installing Custom Resource Definitions (CRDs) from Helm charts.
 # It is not intended to be used with helmfile apply or helmfile sync.
-# Command: helmfile --file bootstrap/helmfile.d/00-crds.yaml template | kubectl apply --server-side --field-manager bootstrap --force-conflicts -f -
+# scripts/bootstrap-apps.sh picks the CRDs out of the rendered charts. A postRenderer cannot do it here: Helm 4 accepts only plugins.
+# Command: helmfile --file bootstrap/helmfile.d/00-crds.yaml template --quiet | yq eval-all 'select(.kind == "CustomResourceDefinition")' | kubectl apply --server-side --field-manager bootstrap --force-conflicts -f -
 
 helmDefaults:
   args: ['--include-crds', '--no-hooks'] # Prevent helmfile apply or sync
-  postRenderer: /bin/bash
-  postRendererArgs: [-c, "yq ea --exit-status 'select(.kind == \"CustomResourceDefinition\")'"]
 
 releases:
   - name: cloudflare-dns
     namespace: network
     chart: oci://ghcr.io/home-operations/charts-mirror/external-dns
     version: 1.24.0
+    values: # the chart does not render without a policy
+      - ./templates/values.yaml.gotmpl
 
   - name: external-secrets
     namespace: external-secrets
