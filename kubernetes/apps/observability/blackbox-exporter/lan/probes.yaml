@@ -132,7 +132,6 @@ spec:
     staticConfig:
       static:
         - https://agregarr.${SECRET_DOMAIN}/
-        - https://alertmanager.${SECRET_DOMAIN}/
         - https://bazarr.${SECRET_DOMAIN}/
         - https://filebrowser.${SECRET_DOMAIN}/
         - https://flux-operator.${SECRET_DOMAIN}/
@@ -143,7 +142,6 @@ spec:
         - https://memini-ui.${SECRET_DOMAIN}/
         # / leaves a session file on every visit, this does not.
         - https://pgadmin.${SECRET_DOMAIN}/misc/ping
-        - https://prometheus.${SECRET_DOMAIN}/
         - https://prowlarr.${SECRET_DOMAIN}/
         - https://radarr.${SECRET_DOMAIN}/
         - https://rook.${SECRET_DOMAIN}/
@@ -174,10 +172,12 @@ spec:
   targets:
     staticConfig:
       static:
+        - https://alertmanager.${SECRET_DOMAIN}/
         - https://dune-console.${SECRET_DOMAIN}/
         - https://garage.${SECRET_DOMAIN}/
         - https://hass-code.${SECRET_DOMAIN}/
         - https://kopia.${SECRET_DOMAIN}/
+        - https://prometheus.${SECRET_DOMAIN}/
   metricRelabelings:
     - targetLabel: service
       replacement: blackbox-exporter-lan

@@ -14,6 +14,7 @@ configMapGenerator:
   - name: authentik-blueprints
     files:
       - ./blueprints/access.yaml
+      - ./blueprints/alertmanager.yaml
       - ./blueprints/dune-console.yaml
       - ./blueprints/friends.yaml
       - ./blueprints/garage.yaml
@@ -25,6 +26,7 @@ configMapGenerator:
       - ./blueprints/login.yaml
       - ./blueprints/ocis-desktop.yaml
       - ./blueprints/open-webui.yaml
+      - ./blueprints/prometheus.yaml
       - ./blueprints/retired.yaml
 generatorOptions:
   # The chart takes the ConfigMap by name, so it must be stable.
