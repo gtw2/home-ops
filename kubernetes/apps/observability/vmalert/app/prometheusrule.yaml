@@ -1,0 +1,78 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+#
+# One line for the Security tile on homepage and the dashboard behind it. The
+# text is in the label, the value is the kind of line:
+#   1 look now          an alert from rules/security.yaml is firing
+#   2 not running       a check cannot see its data, so quiet means nothing
+#   3 worth a look      an alert fired in the last 24 hours, or a new device
+#   4 nothing unusual
+# The first line that applies wins.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: security-status
+spec:
+  groups:
+    - name: security-status
+      interval: 1m
+      rules:
+        # Seen on the network in the last 24 hours and not in the 13 days
+        # before (Prometheus keeps 14). A phone that changes its private
+        # address counts as new, hence yellow and no phone message.
+        - record: security:new_devices:count
+          expr: |-
+            count(
+              count by (mac) (last_over_time(unpoller_client_uptime_seconds[24h]))
+              unless
+              count by (mac) (last_over_time(unpoller_client_uptime_seconds[13d] offset 1d))
+            ) or vector(0)
+        - record: security:status:info
+          expr: |-
+            1 * max by (text) (label_replace(
+              vmalert_alerts_firing{alertname="NewCountrySignIn"} > bool 0 == 1,
+              "text", "Look now: sign-in from a new country", "", ""))
+            or on ()
+            1 * max by (text) (label_replace(
+              vmalert_alerts_firing{alertname="FailedLogins"} > bool 0 == 1,
+              "text", "Look now: many failed logins", "", ""))
+            or on ()
+            2 * max by (text) (label_replace(
+              absent(vmalert_alerts_firing{alertname="FailedLogins"})
+              or on () (max(vmalert_alerts_firing{alertname="SecurityLogsMissing"}) > bool 0 == 1)
+              or on () (sum(increase(vmalert_alerting_rules_errors_total[10m])) > bool 0 == 1),
+              "text", "Log checks are not running", "", ""))
+            or on ()
+            2 * max by (text) (label_replace(
+              absent(unpoller_client_uptime_seconds),
+              "text", "Network checks are not running", "", ""))
+            or on ()
+            3 * max by (text) (label_replace(
+              max(max_over_time(vmalert_alerts_firing{alertname="NewCountrySignIn"}[24h])) > bool 0 == 1,
+              "text", "Worth a look: sign-in from a new country today", "", ""))
+            or on ()
+            3 * max by (text) (label_replace(
+              max(max_over_time(vmalert_alerts_firing{alertname="FailedLogins"}[24h])) > bool 0 == 1,
+              "text", "Worth a look: many failed logins today", "", ""))
+            or on ()
+            3 * max by (text) (label_replace(label_replace(
+              count_values("n", security:new_devices:count > 0) > bool 0,
+              "text", "Worth a look: $1 new devices", "n", "(.+)"),
+              "text", "Worth a look: 1 new device", "n", "1"))
+            or on ()
+            4 * max by (text) (label_replace(vector(1), "text", "Nothing unusual", "", ""))
+        # Blind checks also silence the phone messages, so a long gap has to
+        # reach the phone itself. It lives here and not in rules/security.yaml
+        # because vmalert cannot report that it, or VictoriaLogs, is down. An
+        # hour, so that an update or a node restart stays on the tile.
+        - alert: SecurityChecksBlind
+          expr: max(security:status:info) == 2
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: Security checks cannot see their data
+            description: >-
+              The security checks have had no data for over an hour, so a failed
+              login or a sign-in from a new country would go unnoticed. The
+              Security tile on homepage says which check.

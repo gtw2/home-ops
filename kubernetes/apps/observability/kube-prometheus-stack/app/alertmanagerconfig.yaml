@@ -17,6 +17,13 @@ spec:
           - name: alertname
             value: InfoInhibitor
             matchType: =
+      # For the Security tile on homepage only (vmalert/app/rules/security.yaml).
+      # If it lasts, SecurityChecksBlind goes to the phone.
+      - receiver: "null"
+        matchers:
+          - name: notify
+            value: homepage
+            matchType: =
       - receiver: heartbeat
         groupInterval: 5m
         groupWait: 0s

@@ -1,0 +1,76 @@
+# LogsQL rules for vmalert. The metric vmalert_alerts_firing carries them to
+# Prometheus, where ../prometheusrule.yaml turns them into the line on the
+# Security tile: an alert name used there has to exist here.
+groups:
+  - name: security
+    interval: 1m
+    rules:
+      # 14 days before this was written: never more than 2 in 10 minutes, both
+      # from a script with an old token. authentik lets 60 an hour through, so
+      # someone guessing passwords still gets to 5.
+      - alert: FailedLogins
+        expr: |
+          _time:10m (
+            ("kubernetes.pod_namespace":security action:login_failed)
+            or ("kubernetes.pod_namespace":home-automation "invalid authentication")
+          )
+          | rename "kubernetes.pod_labels.app.kubernetes.io/name" as app
+          | stats by (app) count() tries
+          | filter tries:>=5
+        labels:
+          severity: warning
+        annotations:
+          summary: Many failed logins
+          description: >-
+            {{ $value }} failed logins at {{ $labels.app }} in 10 minutes.
+
+      # authentik writes the country next to every sign-in that comes from
+      # outside; at home it is empty. New means not seen in the 13 days before,
+      # which is as far as the logs go back.
+      - alert: NewCountrySignIn
+        expr: |
+          _time:1h "kubernetes.pod_namespace":security
+            action:in(login, authorize_application)
+            "context.geo.country":*
+            !"context.geo.country":in(
+              _time:13d offset 1h "kubernetes.pod_namespace":security
+                action:in(login, authorize_application)
+                "context.geo.country":*
+              | fields "context.geo.country"
+            )
+          | rename "user.username" as user, "context.geo.country" as country
+          | stats by (user, country) count() events
+        labels:
+          severity: warning
+        annotations:
+          summary: Sign-in from a new country
+          description: >-
+            {{ $labels.user }} signed in from {{ $labels.country }}, a country
+            nobody has signed in from in the last 13 days.
+
+      # Without these logs the two rules above are quiet for the wrong reason.
+      # Both sources write hundreds of lines an hour, also at night.
+      # Tile only: SecurityChecksBlind in ../prometheusrule.yaml sends the phone
+      # message if it lasts.
+      - alert: SecurityLogsMissing
+        expr: |
+          _time:30m "kubernetes.pod_labels.gateway.envoyproxy.io/owning-gateway-name":envoy-external
+          | stats count() lines
+          | filter lines:=0
+        labels:
+          severity: warning
+          notify: homepage
+          source: gateway
+        annotations:
+          summary: No logs from the public gateway for 30 minutes
+      - alert: SecurityLogsMissing
+        expr: |
+          _time:30m "kubernetes.pod_namespace":security
+          | stats count() lines
+          | filter lines:=0
+        labels:
+          severity: warning
+          notify: homepage
+          source: authentik
+        annotations:
+          summary: No logs from authentik for 30 minutes
