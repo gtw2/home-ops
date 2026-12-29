@@ -61,3 +61,18 @@ spec:
               "text", "Worth a look: 1 new device", "n", "1"))
             or on ()
             4 * max by (text) (label_replace(vector(1), "text", "Nothing unusual", "", ""))
+        # Blind checks also silence the phone messages, so a long gap has to
+        # reach the phone itself. It lives here and not in rules/security.yaml
+        # because vmalert cannot report that it, or VictoriaLogs, is down. An
+        # hour, so that an update or a node restart stays on the tile.
+        - alert: SecurityChecksBlind
+          expr: max(security:status:info) == 2
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: Security checks cannot see their data
+            description: >-
+              The security checks have had no data for over an hour, so a failed
+              login or a sign-in from a new country would go unnoticed. The
+              Security tile on homepage says which check.

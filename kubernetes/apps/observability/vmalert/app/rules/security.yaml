@@ -50,6 +50,8 @@ groups:
 
       # Without these logs the two rules above are quiet for the wrong reason.
       # Both sources write hundreds of lines an hour, also at night.
+      # Tile only: SecurityChecksBlind in ../prometheusrule.yaml sends the phone
+      # message if it lasts.
       - alert: SecurityLogsMissing
         expr: |
           _time:30m "kubernetes.pod_labels.gateway.envoyproxy.io/owning-gateway-name":envoy-external
