@@ -198,58 +198,6 @@
       "description": "New sign-ins at authentik."
     },
     {
-      "id": 4,
-      "type": "stat",
-      "title": "Refused",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victorialogs"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victorialogs"
-          },
-          "expr": "(\"kubernetes.pod_labels.gateway.envoyproxy.io/owning-gateway-name\":envoy-external response_code:in(401, 403, 429) !\"user-agent\":~\"^Gatus\") | stats count() n",
-          "queryType": "stats",
-          "legendFormat": "",
-          "refId": "A",
-          "editorMode": "code"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "0",
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "textMode": "value",
-        "colorMode": "none",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "text": {
-          "valueSize": 34
-        }
-      },
-      "description": "Requests from the internet answered with 401, 403 or 429. Most are apps whose session ran out."
-    },
-    {
       "id": 5,
       "type": "stat",
       "title": "Web probes",
@@ -258,7 +206,7 @@
         "uid": "victorialogs"
       },
       "gridPos": {
-        "x": 20,
+        "x": 16,
         "y": 0,
         "w": 4,
         "h": 4
@@ -300,6 +248,58 @@
         }
       },
       "description": "Requests for things that do not exist here but that attackers look for, such as WordPress logins and .env files."
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Threats",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "(application:unifi_system_log (key:~\"^THREAT_\" or \"parameters.TRIGGER.name\":~\"^Spamhaus DROP\")) | stats count() n",
+          "queryType": "stats",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 34
+        }
+      },
+      "description": "Blocked by the UniFi gateway: intrusion rules and the Spamhaus DROP list of criminal networks. Most come from outside; the table below shows which way each one went."
     },
     {
       "id": 6,
@@ -727,7 +727,8 @@
               "id": true,
               "labels": true,
               "streams": true,
-              "streamId": true
+              "streamId": true,
+              "detected_level": true
             },
             "indexByName": {
               "Time": 0,
@@ -813,17 +814,352 @@
       "timeFrom": "14d"
     },
     {
+      "id": 18,
+      "type": "table",
+      "title": "VPN connections",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "description": "WireGuard clients that connected to the gateway.",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "application:unifi_system_log key:~\"^VPN_CLIENT_CONNECTED\" | rename \"parameters.CLIENT.name\" as who, \"parameters.REMOTE_IP.name\" as address | fields _time, who, address | sort by (_time desc)",
+          "queryType": "instant",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "maxLines": 200
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Line": true,
+              "id": true,
+              "labels": true,
+              "streams": true,
+              "streamId": true,
+              "detected_level": true
+            },
+            "indexByName": {
+              "Time": 0,
+              "who": 1,
+              "address": 2
+            },
+            "renameByName": {
+              "who": "Who",
+              "address": "From"
+            }
+          }
+        }
+      ],
+      "timeFrom": "14d"
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "UniFi: sign-ins and changes",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "description": "Who opened or changed the network settings. DNS records are left out, because the cluster manages those itself.",
+      "gridPos": {
+        "x": 8,
+        "y": 23,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "application:unifi_system_log category:AUDIT !\"parameters.SECTION.id\":STATIC_DNS | rename title_raw as what, \"parameters.ADMIN.name\" as who, \"parameters.SECTION.id\" as part, \"parameters.OBJECT.name\" as object, \"parameters.IP.name\" as address | fields _time, what, part, object, who, address | sort by (_time desc)",
+          "queryType": "instant",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "maxLines": 200
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "What"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Line": true,
+              "id": true,
+              "labels": true,
+              "streams": true,
+              "streamId": true,
+              "detected_level": true
+            },
+            "indexByName": {
+              "Time": 0,
+              "what": 1,
+              "part": 2,
+              "object": 3,
+              "who": 4,
+              "address": 5
+            },
+            "renameByName": {
+              "what": "What",
+              "part": "Part",
+              "object": "Object",
+              "who": "Account",
+              "address": "From"
+            }
+          }
+        }
+      ],
+      "timeFrom": "14d"
+    },
+    {
       "id": 13,
       "type": "row",
       "title": "Is anything inside misbehaving?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 31,
         "w": 24,
         "h": 1
       },
       "panels": []
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "Threats the gateway blocked",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "description": "A house address under From (192.168.x, 10.x or 172.16.x to 172.31.x) means one of your devices started it. That sends a phone message, except for ssh from the workstation to GitHub, the NAS and the VPS. An outside address under From is usually a reply that looks like an attack.",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "(application:unifi_system_log (key:~\"^THREAT_\" or \"parameters.TRIGGER.name\":~\"^Spamhaus DROP\")) | rename \"parameters.SRC_IP.name\" as src, \"parameters.DST_IP.name\" as dst, \"parameters.TRIGGER.name\" as rule | format if (src:\"\") \"<parameters.SRC_CLIENT.name>\" as src | format if (rule:\"\") \"Intrusion rule\" as rule | fields _time, src, dst, rule | sort by (_time desc)",
+          "queryType": "instant",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "maxLines": 200
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Line": true,
+              "id": true,
+              "labels": true,
+              "streams": true,
+              "streamId": true,
+              "detected_level": true
+            },
+            "indexByName": {
+              "Time": 0,
+              "src": 1,
+              "dst": 2,
+              "rule": 3
+            },
+            "renameByName": {
+              "src": "From",
+              "dst": "To",
+              "rule": "Blocked by"
+            }
+          }
+        }
+      ],
+      "timeFrom": "14d"
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Blocked by firewall rule",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "description": "Without \"Block Untrusted to Gateway\": smart home devices looking for the router, about 80 an hour.",
+      "gridPos": {
+        "x": 16,
+        "y": 32,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "application:unifi_system_log \"parameters.TRIGGER.name\":* !\"parameters.TRIGGER.name\":=\"Block Untrusted to Gateway\" | rename \"parameters.TRIGGER.name\" as rule | stats by (rule) count() n",
+          "queryType": "statsRange",
+          "legendFormat": "{{rule}}",
+          "refId": "A",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "barAlignment": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "decimals": 0,
+          "min": 0,
+          "noValue": "None in this period",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "1h"
     },
     {
       "id": 14,
@@ -835,7 +1171,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 40,
         "w": 8,
         "h": 8
       },
@@ -895,7 +1231,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 24,
+        "y": 40,
         "w": 8,
         "h": 8
       },
@@ -991,7 +1327,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 24,
+        "y": 40,
         "w": 8,
         "h": 8
       },

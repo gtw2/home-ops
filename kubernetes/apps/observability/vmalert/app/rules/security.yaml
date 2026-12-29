@@ -55,8 +55,45 @@ groups:
             {{ $labels.user }} signed in from {{ $labels.country }}, a country
             nobody has signed in from in the last 13 days.
 
-      # Without these logs the two rules above are quiet for the wrong reason.
-      # Both sources write hundreds of lines an hour, also at night.
+      # The UniFi gateway blocked something a device in the house started: an
+      # intrusion rule matched, or the target is on the Spamhaus DROP list of
+      # criminal networks. Threats from outside only show on the dashboard; most
+      # are replies from big sites that look like a known attack.
+      #
+      # Left out: the workstation's own ssh to GitHub, the NAS and the VPS. Many
+      # connections in a row look like a scan, 7 times in the 30 days before
+      # this was written. Without those, nothing in that time but a test.
+      - alert: ThreatFromInside
+        expr: |
+          _time:1h application:unifi_system_log (
+            (
+              key:~"^THREAT_" (
+                "parameters.SRC_IP.name":ipv4_range("10.0.0.0/8")
+                or "parameters.SRC_IP.name":ipv4_range("172.16.0.0/12")
+                or "parameters.SRC_IP.name":ipv4_range("192.168.0.0/16")
+              )
+              !(
+                "parameters.SRC_IP.name":="192.168.1.246" (
+                  "parameters.DST_IP.name":ipv4_range("140.82.112.0/20")
+                  or "parameters.DST_IP.name":in("10.10.40.5", "40.160.90.34")
+                )
+              )
+            )
+            or ("parameters.TRIGGER.name":~"^Spamhaus DROP" !"parameters.TRIGGER.name":inbound)
+          )
+          | rename "parameters.SRC_IP.name" as device, "parameters.DST_IP.name" as target
+          | format if (device:"") "<parameters.SRC_CLIENT.name>" as device
+          | stats by (device, target) count() events
+        labels:
+          severity: warning
+        annotations:
+          summary: Threat from one of your devices
+          description: >-
+            {{ $labels.device }} tried to reach {{ $labels.target }}. The
+            gateway blocked it as a threat.
+
+      # Without these logs the rules above are quiet for the wrong reason. The
+      # gateway and authentik write hundreds of lines an hour, also at night.
       # Tile only: SecurityChecksBlind in ../prometheusrule.yaml sends the phone
       # message if it lasts.
       - alert: SecurityLogsMissing
@@ -81,3 +118,30 @@ groups:
           source: authentik
         annotations:
           summary: No logs from authentik for 30 minutes
+      # The UniFi gateway only writes when something happens. Its steady 80
+      # entries an hour come from one firewall rule, there since 2026-12-22; in
+      # the days before that it was silent for up to 14 hours. So watch unpoller
+      # itself, which reports every round it cannot read or send the log (every
+      # 2 minutes), and keep the silence only as a safety net.
+      - alert: SecurityLogsMissing
+        expr: |
+          _time:15m "kubernetes.pod_labels.app.kubernetes.io/name":unpoller "Loki failed"
+          | stats count() rounds
+          | filter rounds:>=3
+        labels:
+          severity: warning
+          notify: homepage
+          source: unpoller
+        annotations:
+          summary: unpoller cannot read or send the UniFi gateway's log
+      - alert: SecurityLogsMissing
+        expr: |
+          _time:24h application:unifi_system_log
+          | stats count() lines
+          | filter lines:=0
+        labels:
+          severity: warning
+          notify: homepage
+          source: unifi
+        annotations:
+          summary: No log entries from the UniFi gateway for 24 hours

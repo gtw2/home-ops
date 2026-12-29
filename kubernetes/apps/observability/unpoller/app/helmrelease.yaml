@@ -36,6 +36,13 @@ spec:
               # ~2.5min poll on UniFi Network 10.6.106, and nothing here reads
               # unpoller_speedtest_*.
               UP_UNIFI_DEFAULT_SAVE_SPEEDTEST: false
+              # The gateway's own log (threats, firewall blocks, VPN, admin
+              # changes) goes to VictoriaLogs through its Loki endpoint;
+              # unpoller adds /loki/api/v1/push. About 2000 entries a day, sent
+              # every 2 minutes (the default). After an outage it only catches up
+              # 4 rounds, so a shorter interval would lose entries sooner.
+              UP_UNIFI_DEFAULT_SAVE_SYSLOG: true
+              UP_LOKI_URL: http://victoria-logs.observability.svc.cluster.local:9428/insert
             envFrom:
               - secretRef:
                   name: unpoller-secret
