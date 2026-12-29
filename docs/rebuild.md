@@ -1,9 +1,9 @@
 # Rebuilding the cluster
 
 For when the cluster is gone: etcd lost (there are no etcd snapshots), or new
-hardware. Everything comes back from this repository, 1Password and the backups on tank. Flux does most
-of it in the right order; the work is in getting to Flux, and in checking that
-each layer restored data rather than started empty.
+hardware. Everything comes back from this repository, 1Password and the backups
+on tank. Flux does most of it in the right order; the work is in getting to
+Flux, and in checking that each layer restored data rather than started empty.
 
 What has been tested and what has not is at the [end](#tested-and-not-tested).
 
