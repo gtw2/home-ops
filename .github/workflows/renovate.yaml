@@ -28,9 +28,9 @@ on:
           - info
         required: true
       version:
-        description: Renovate Version
-        default: latest
-        required: true
+        description: Renovate version, empty for the pinned one
+        default: ""
+        required: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
@@ -38,6 +38,15 @@ concurrency:
 
 permissions:
   contents: read
+
+env:
+  # Pinned, because Renovate runs with the bot key, which can push to main. It
+  # updates this weekly, to a release at least 3 days old; a major opens a PR to
+  # review (.renovate/autoMerge.json5). Tracked by its GitHub releases, not its
+  # image: ghcr.io gives no release dates, and without one Renovate holds an
+  # update back forever. That is also why there is no digest here.
+  # renovate: datasource=github-releases depName=renovatebot/renovate
+  PINNED_VERSION: 45.54.6
 
 jobs:
   main:
@@ -79,4 +88,4 @@ jobs:
               "password": "${{ secrets.GITHUB_TOKEN }}"}]
         with:
           token: "${{ steps.app-token.outputs.token }}"
-          renovate-version: "${{ inputs.version || 'latest' }}"
+          renovate-version: "${{ inputs.version || env.PINNED_VERSION }}"
