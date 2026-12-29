@@ -42,6 +42,8 @@ spec:
               # every 2 minutes (the default). After an outage it only catches up
               # 4 rounds, so a shorter interval would lose entries sooner.
               UP_UNIFI_DEFAULT_SAVE_SYSLOG: true
+              # The config file in the image has Loki off, a URL is not enough.
+              UP_LOKI_DISABLE: false
               UP_LOKI_URL: http://victoria-logs.observability.svc.cluster.local:9428/insert
             envFrom:
               - secretRef:
