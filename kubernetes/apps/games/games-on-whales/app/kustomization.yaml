@@ -14,7 +14,8 @@ resources:
   - ./rbac.yaml
   - ./resourceclaim.yaml
 configMapGenerator:
-  # Dashboard JSON: Flux would read Grafana's own ${...} as its variables.
+  # Dashboard JSON: no ${...} in this one today. Off anyway, so that a Grafana
+  # variable added later is not taken for one of Flux's.
   - name: games-and-ai-dashboard
     files:
       - ./dashboard/games-and-ai.json
