@@ -5,16 +5,22 @@ groups:
   - name: security
     interval: 1m
     rules:
-      # 14 days before this was written: never more than 2 in 10 minutes, both
-      # from a script with an old token. authentik lets 60 an hour through, so
-      # someone guessing passwords still gets to 5.
+      # authentik calls a wrong password login_failed and an unknown username
+      # invalid_identifier. Grafana is here for its own login form, which does
+      # not go through authentik.
+      #
+      # 14 days before this was written: never more than 2 in 10 minutes, except
+      # 9 at Grafana from homepage's widget, right after a change to it.
+      # authentik lets 60 an hour through, so someone guessing still gets to 5.
       - alert: FailedLogins
         expr: |
           _time:10m (
-            ("kubernetes.pod_namespace":security action:login_failed)
+            ("kubernetes.pod_namespace":security action:in(login_failed, invalid_identifier))
             or ("kubernetes.pod_namespace":home-automation "invalid authentication")
+            or ("kubernetes.pod_namespace":observability "kubernetes.container_name":grafana "Failed to authenticate request" "password-auth.failed")
           )
           | rename "kubernetes.pod_labels.app.kubernetes.io/name" as app
+          | format if (app:"") "<kubernetes.container_name>" as app
           | stats by (app) count() tries
           | filter tries:>=5
         labels:
