@@ -9,8 +9,10 @@ spec:
     - name: external-secrets.rules
       rules:
         # The app keeps running on the Secret it already has, so nothing else
-        # shows this. Often a field missing from the 1Password item. max by, so
-        # that a restart of external-secrets does not start the 15m over.
+        # shows this. Often a field missing from the 1Password item. max by
+        # leaves out the pod, so the message names only the ExternalSecret. A
+        # restart of external-secrets starts the 15m over: its metrics are gone
+        # for about a minute.
         - alert: ExternalSecretNotReady
           expr: |-
             max by (exported_namespace, name) (
@@ -22,3 +24,14 @@ spec:
               ExternalSecret {{ $labels.exported_namespace }}/{{ $labels.name }} has not synced for 15 minutes
           labels:
             severity: warning
+
+        # Without the metrics the alert above cannot fire.
+        - alert: ExternalSecretsAbsent
+          expr: |-
+            absent(externalsecret_status_condition)
+          for: 15m
+          annotations:
+            summary: >-
+              external-secrets has not reported any ExternalSecrets for 15 minutes, so a failed sync would go unnoticed
+          labels:
+            severity: critical

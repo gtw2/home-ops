@@ -29,3 +29,14 @@ spec:
               {{ if gt $value 0.0 }}It expires in {{ $value | humanizeDuration }}{{ else }}It has expired or was never issued{{ end }}
           labels:
             severity: warning
+
+        # Without the metrics the alert above cannot fire.
+        - alert: CertManagerAbsent
+          expr: |-
+            absent(certmanager_certificate_renewal_timestamp_seconds)
+          for: 15m
+          annotations:
+            summary: >-
+              cert-manager has not reported any certificates for 15 minutes, so a late renewal would go unnoticed
+          labels:
+            severity: critical
