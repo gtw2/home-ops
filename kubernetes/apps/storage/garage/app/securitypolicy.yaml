@@ -1,0 +1,44 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+#
+# The login for the Garage web UI, whose own is off (no AUTH_USER_PASS in
+# helmrelease-webui.yaml). networkpolicy.yaml keeps pods from going around it.
+#
+# Who may log in is decided in authentik:
+# security/authentik/app/blueprints/garage.yaml.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: garage-webui-oidc
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: garage-webui
+  oidc:
+    provider:
+      issuer: https://sso.${SECRET_DOMAIN}/application/o/garage/
+      # Both set, so Envoy Gateway does not have to fetch authentik's discovery
+      # document to build this route.
+      authorizationEndpoint: https://sso.${SECRET_DOMAIN}/application/o/authorize/
+      tokenEndpoint: https://sso.${SECRET_DOMAIN}/application/o/token/
+    clientID: garage
+    clientSecret:
+      name: garage-webui-oidc
+    redirectURL: https://garage.${SECRET_DOMAIN}/oauth2/callback
+    # The session is the access token's 12 hours, then a new login.
+    refreshToken: false
+    # Not sent along with what another site's page posts here.
+    cookieConfig:
+      sameSite: Lax
+  # Commands only from the UI's own pages: browsers say where one comes from.
+  # The UI has no CSRF check, and passes any /api call on to Garage's admin API
+  # with the admin token (backend/router/proxy.go, 1.1.0). sameSite does not
+  # cover the other apps on this domain. GET and HEAD still work from any page
+  # of theirs, but it cannot see the answer.
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: reads-and-own-pages
+        action: Allow
+        cel: "request.method in ['GET', 'HEAD'] || request.headers['origin'] == 'https://garage.${SECRET_DOMAIN}'"

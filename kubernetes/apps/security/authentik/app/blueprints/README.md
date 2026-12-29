@@ -65,7 +65,7 @@ re-wired on the app side.
 | `open-webui.yaml`, `litellm.yaml`, `ocis-desktop.yaml` | provider, application and bindings, adopted from the live instance |
 | `login.yaml` | second factor for admins, and no sign-up through Google |
 | `retired.yaml` | hand-made objects that are no longer used, deleted |
-| `kopia.yaml`, `hass-code.yaml`, `dune-console.yaml`, `homepage-fam.yaml` | provider, application and bindings for apps with no login of their own, where Envoy does the login |
+| `kopia.yaml`, `hass-code.yaml`, `dune-console.yaml`, `garage.yaml`, `homepage-fam.yaml` | provider, application and bindings for apps with no login of their own, where Envoy does the login |
 
 **Who gets in.** Until `access.yaml`, no application had a policy binding, so
 every active user could log in everywhere. Now every application admits
@@ -73,7 +73,7 @@ every active user could log in everywhere. Now every application admits
 existed on 2026-10-22. Open WebUI also admits `friends`, and nothing else does.
 Some friends are also in `ocisUser` or `rommViewer`, which `ocis-web` and RomM
 admit. Those two bindings were made by hand, so a rebuild would lose them.
-Kopia, hass-code and dune-console are the exception: they admit
+Kopia, hass-code, dune-console and Garage are the exception: they admit
 `authentik Admins` only. The family page (`homepage-fam`) admits
 `authentik Admins` and `authentik Family`. That group opens nothing but the
 page, so someone in it needs `authentik Users` as well to use the apps there.

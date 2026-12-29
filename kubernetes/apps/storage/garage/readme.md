@@ -80,6 +80,8 @@ kubectl -n storage exec -it "$POD" -- /garage bucket allow \
 
 `https://garage.${SECRET_DOMAIN}` — internal-only. Reads the admin API at port 3903 using the `GARAGE_ADMIN_TOKEN` mounted from `garage-secret`.
 
+It has no login of its own here. Envoy asks for one (`app/securitypolicy.yaml`), authentik admits `authentik Admins` only (`security/authentik/app/blueprints/garage.yaml`), and only envoy-internal can connect to the pod (`app/networkpolicy.yaml`).
+
 ## Secrets
 
 `garage-secret` is rendered by the `garage` ExternalSecret from 1Password item `garage`. Keys:
@@ -87,5 +89,7 @@ kubectl -n storage exec -it "$POD" -- /garage bucket allow \
 - `GARAGE_RPC_SECRET` ← `RPC_SECRET` (32-byte hex)
 - `GARAGE_ADMIN_TOKEN` ← `ADMIN_TOKEN`
 - `GARAGE_METRICS_TOKEN` ← `METRICS_TOKEN`
+
+`garage-webui-oidc` holds the web UI's login secret, `GARAGE_OIDC_CLIENT_SECRET` in the same item. authentik reads that field too.
 
 Per-consumer S3 access keys (`garage-cnpg`, `garage-ocis`) are populated in 1Password manually after running `garage key create` above; the consuming apps' own ExternalSecrets pull them.
