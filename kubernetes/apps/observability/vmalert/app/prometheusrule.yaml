@@ -30,6 +30,10 @@ spec:
         - record: security:status:info
           expr: |-
             1 * max by (text) (label_replace(
+              vmalert_alerts_firing{alertname="ThreatFromInside"} > bool 0 == 1,
+              "text", "Look now: threat from one of your devices", "", ""))
+            or on ()
+            1 * max by (text) (label_replace(
               vmalert_alerts_firing{alertname="NewCountrySignIn"} > bool 0 == 1,
               "text", "Look now: sign-in from a new country", "", ""))
             or on ()
@@ -46,6 +50,10 @@ spec:
             2 * max by (text) (label_replace(
               absent(unpoller_client_uptime_seconds),
               "text", "Network checks are not running", "", ""))
+            or on ()
+            3 * max by (text) (label_replace(
+              max(max_over_time(vmalert_alerts_firing{alertname="ThreatFromInside"}[24h])) > bool 0 == 1,
+              "text", "Worth a look: threat from one of your devices today", "", ""))
             or on ()
             3 * max by (text) (label_replace(
               max(max_over_time(vmalert_alerts_firing{alertname="NewCountrySignIn"}[24h])) > bool 0 == 1,
@@ -73,6 +81,6 @@ spec:
           annotations:
             summary: Security checks cannot see their data
             description: >-
-              The security checks have had no data for over an hour, so a failed
-              login or a sign-in from a new country would go unnoticed. The
-              Security tile on homepage says which check.
+              The security checks have had no data for over an hour, so an
+              attack or a break-in would go unnoticed. The Security tile on
+              homepage says which check.
