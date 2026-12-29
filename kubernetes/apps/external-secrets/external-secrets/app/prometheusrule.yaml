@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: external-secrets-rules
+spec:
+  groups:
+    - name: external-secrets.rules
+      rules:
+        # The app keeps running on the Secret it already has, so nothing else
+        # shows this. Often a field missing from the 1Password item. max by, so
+        # that a restart of external-secrets does not start the 15m over.
+        - alert: ExternalSecretNotReady
+          expr: |-
+            max by (exported_namespace, name) (
+              externalsecret_status_condition{condition="Ready", status="False"}
+            ) == 1
+          for: 15m
+          annotations:
+            summary: >-
+              ExternalSecret {{ $labels.exported_namespace }}/{{ $labels.name }} has not synced for 15 minutes
+          labels:
+            severity: warning
