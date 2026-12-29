@@ -24,9 +24,13 @@ spec:
       maxDiffConcurrency: 1
     secret:
       existingSecret: konflate-webhook-token-secret
+    # Home and the VPN only: securitypolicy.yaml. The webhook is in httproute.yaml.
     httpRoute:
       enabled: true
       annotations:
+        # Gatus asks through Cloudflare, so being refused is the right answer.
+        gatus.home-operations.com/endpoint: |-
+          conditions: ["[STATUS] == 403"]
         gethomepage.dev/enabled: "true"
         gethomepage.dev/group: Cluster
         gethomepage.dev/name: Konflate
