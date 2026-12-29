@@ -40,7 +40,7 @@ spec:
             image:
               # Built in gtw2/dune-console. The tag is the project's release.
               repository: ghcr.io/gtw2/dune-console
-              tag: v1.4.82@sha256:ec8a13b99805ab4df7d4743a14c5bae4384fe63a7a89aa35e7df901aa2f43c45
+              tag: v1.4.82@sha256:302298adc388963cda40d831ef3ed1db7d80a45c4ee621c5a81e262cf72e6b23
             env:
               TZ: "${TIMEZONE}"
               HOME: /tmp
