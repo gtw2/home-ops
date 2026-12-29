@@ -24,11 +24,9 @@ spec:
       signout_redirect_url: https://sso.${SECRET_DOMAIN}/application/o/grafana/end-session/
       oauth_auto_login: "false"
       oauth_allow_insecure_email_lookup: "true"
+    # Off: even a Viewer can search every log in VictoriaLogs.
     auth.anonymous:
-      enabled: "true"
-      org_id: "1"
-      org_name: Main Org.
-      org_role: Viewer
+      enabled: "false"
     auth.generic_oauth:
       name: authentik
       enabled: "true"
