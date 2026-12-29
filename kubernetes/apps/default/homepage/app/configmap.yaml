@@ -95,7 +95,8 @@ data:
             widget:
               type: unifi
               url: https://unifi.internal:443
-              key: "{{HOMEPAGE_VAR_UNIFI_KEY}}"
+              username: "{{HOMEPAGE_VAR_UNIFI_USER}}"
+              password: "{{HOMEPAGE_VAR_UNIFI_PASS}}"
         - Cloudflare:
             href: https://dash.cloudflare.com
             icon: cloudflare-zero-trust.png

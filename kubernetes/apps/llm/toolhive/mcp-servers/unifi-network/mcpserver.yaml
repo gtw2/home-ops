@@ -39,15 +39,11 @@ spec:
       value: "3000"
     - name: UNIFI_MCP_ENABLE_DNS_REBINDING_PROTECTION
       value: "false"
-    # Read-only, twice over (both checked 2026-12-01 against this console,
-    # Network 11.0.104: unifi_list_devices and unifi_get_system_info answered;
-    # unifi_create_backup returned "Create is disabled by policy for system"). The API key alone reaches only read tools (device,
-    # client, network and WLAN inventory, firewall/NAT/DNS rule lists): the
-    # session-only paths, mutations among them, need a username and password
-    # this server is not given. The key itself can write (unifi-dns manages
-    # DNS records with it), and Integration API tools keep their own API-key
-    # paths, so the global policy gates refuse every create, update and delete
-    # at call time regardless.
+    # Read-only, twice over (both checked 2026-12-29, Network 11.1.65). The
+    # login is a view-only account: writing a client's name, a DNS record or a
+    # firewall policy with it got a 403 from the gateway. And these policy gates
+    # refuse every create, update and delete before it gets there
+    # (unifi_create_backup: "Create is disabled by policy for system").
     - name: UNIFI_POLICY_CREATE
       value: "false"
     - name: UNIFI_POLICY_UPDATE
@@ -64,8 +60,11 @@ spec:
       value: /tmp
   secrets:
     - name: toolhive-unifi-network
-      key: UNIFI_NETWORK_API_KEY
-      targetEnvName: UNIFI_NETWORK_API_KEY
+      key: UNIFI_NETWORK_USERNAME
+      targetEnvName: UNIFI_NETWORK_USERNAME
+    - name: toolhive-unifi-network
+      key: UNIFI_NETWORK_PASSWORD
+      targetEnvName: UNIFI_NETWORK_PASSWORD
   # Starting values from joryirving/home-ops; not measured here yet.
   resources:
     requests:
