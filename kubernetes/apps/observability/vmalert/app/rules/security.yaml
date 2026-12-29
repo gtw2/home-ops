@@ -10,7 +10,8 @@ groups:
       # not go through authentik.
       #
       # 14 days before this was written: never more than 2 in 10 minutes, except
-      # 9 at Grafana from homepage's widget, right after a change to it.
+      # 9 at Grafana on 2026-12-23. Those came from the Grafana widget homepage
+      # had until then, while the change that removed it (#2841) rolled out.
       # authentik lets 60 an hour through, so someone guessing still gets to 5.
       - alert: FailedLogins
         expr: |
