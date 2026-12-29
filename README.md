@@ -49,6 +49,7 @@ scripts/, .taskfiles/       operational tasks; run `task` for the list
 
 - [`AGENTS.md`](AGENTS.md): repository conventions
 - [`docs/talos.md`](docs/talos.md): rendering, applying and upgrading Talos config, and adding nodes
+- [`docs/rebuild.md`](docs/rebuild.md): rebuilding the cluster from its backups, and testing a restore
 - [`kubernetes/apps/llm/README.md`](kubernetes/apps/llm/README.md): models, LiteLLM and the GPUs
 - [`kubernetes/apps/games/games-on-whales/README.md`](kubernetes/apps/games/games-on-whales/README.md): game streaming on the tower
 - [`kubernetes/apps/games/minecraft/README.md`](kubernetes/apps/games/minecraft/README.md): the Minecraft network
