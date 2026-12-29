@@ -22,6 +22,7 @@ resources:
   # - ./snmp-exporter/ks.yaml
   - ./unpoller/ks.yaml
   - ./victoria-logs/ks.yaml
+  - ./vmalert/ks.yaml
 patches:
   # nvidia-gpu-exporter claims the 3090 through DRA with adminAccess, which
   # Kubernetes gates on a per-namespace opt-in rather than letting a claim grant
