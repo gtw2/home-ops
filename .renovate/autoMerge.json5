@@ -42,8 +42,25 @@
       automerge: true,
       automergeType: "branch",
       matchUpdateTypes: ["minor", "patch", "digest"],
-      minimumReleaseAge: "1 minute",
+      // Time for a bad release to be noticed and pulled. It was 1 minute, and
+      // some of these are handed the bot key, which can push to main.
+      minimumReleaseAge: "3 days",
       ignoreTests: true,
+    },
+    {
+      // PINNED_VERSION in .github/workflows/renovate.yaml. Renovate releases
+      // several times a day, so weekly, or there would be a PR nearly every day.
+      description: "Auto-merge Renovate's own version",
+      // Rebase only on conflict: see the digest rule above.
+      rebaseWhen: "conflicted",
+      matchDatasources: ["github-releases"],
+      matchPackageNames: ["renovatebot/renovate"],
+      automerge: true,
+      automergeType: "pr",
+      matchUpdateTypes: ["minor", "patch"],
+      minimumReleaseAge: "3 days",
+      schedule: ["* * * * 1"],
+      ignoreTests: false,
     },
     {
       description: "Auto-merge GitHub Releases",
