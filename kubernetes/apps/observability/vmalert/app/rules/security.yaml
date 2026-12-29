@@ -5,22 +5,35 @@ groups:
   - name: security
     interval: 1m
     rules:
-      # authentik calls a wrong password login_failed and an unknown username
-      # invalid_identifier. Grafana is here for its own login form, which does
-      # not go through authentik.
+      # Where they come from:
+      # - authentik, for every app that signs in through it. A wrong password is
+      #   login_failed there, an unknown username is invalid_identifier.
+      # - The logs of Home Assistant and Wizarr, which answer 200 to a wrong
+      #   password.
+      # - The gateways, for every app with a login form of its own: a POST to a
+      #   login path that is refused. A new app needs nothing here if it answers
+      #   a wrong password with 400, 401 or 403 on one of these paths. The other
+      #   sources answer 200, so nothing counts twice.
       #
-      # 14 days before this was written: never more than 2 in 10 minutes, except
-      # 9 at Grafana on 2026-12-23. Those came from the Grafana widget homepage
-      # had until then, while the change that removed it (#2841) rolled out.
+      # Tried with one wrong login per app on 2026-12-29. Not seen: Sonarr,
+      # Radarr, Prowlarr, pgAdmin, Scrob and SABnzbd, which answer with a
+      # redirect either way and are only reachable from home, Plex, which signs in
+      # at plex.tv, and passwords sent with an API request instead of a login.
+      #
+      # 14 days before this was written: never more than 2 in 10 minutes.
       # authentik lets 60 an hour through, so someone guessing still gets to 5.
       - alert: FailedLogins
         expr: |
           _time:10m (
             ("kubernetes.pod_namespace":security action:in(login_failed, invalid_identifier))
             or ("kubernetes.pod_namespace":home-automation "invalid authentication")
-            or ("kubernetes.pod_namespace":observability "kubernetes.container_name":grafana "Failed to authenticate request" "password-auth.failed")
+            or ("kubernetes.pod_labels.app.kubernetes.io/name":wizarr "AUTH FAIL")
+            or ("kubernetes.pod_namespace":network "kubernetes.container_name":envoy method:POST
+              "x-envoy-origin-path":~"(?i)(/login|/signin|/auth/local|/api/auth/?$|/authenticate/)"
+              response_code:in(400,401,403))
           )
           | rename "kubernetes.pod_labels.app.kubernetes.io/name" as app
+          | extract if ("kubernetes.container_name":envoy) "<app>." from ":authority"
           | format if (app:"") "<kubernetes.container_name>" as app
           | stats by (app) count() tries
           | filter tries:>=5
