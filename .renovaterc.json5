@@ -255,6 +255,13 @@
       ],
     },
     {
+      description: 'Keep Ubuntu on 24.04, new digests included. Dune puts Funcom\'s own Ubuntu 24.04 files over this image\'s /usr, so the two have to be the same release, and nvidia-power-limit gains nothing from a newer one. The docker versioning also counts releases that are not out yet: 27.04 was offered, and merged, four months before its release. Raise it when Funcom\'s image moves',
+      matchPackageNames: [
+        'docker.io/library/ubuntu',
+      ],
+      allowedVersions: '/^24\\.04$/',
+    },
+    {
       description: 'Hold the Fenrir images: they are a moving :main tag on an unreleased fork, and they have to move together with the CRD commit in kubernetes/apps/games/games-on-whales/ks.yaml, which Renovate does not track. Bump the three images and the commit together, by hand',
       matchPackageNames: [
         'ghcr.io/axolotlite/fenrir/**',
