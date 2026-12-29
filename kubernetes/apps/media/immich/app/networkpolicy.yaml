@@ -73,13 +73,16 @@ spec:
 
     # Authentik (oauth.issuerUrl). The sso hostname resolves to
     # envoy-external's LAN address, so discovery, token and userinfo calls go
-    # through Envoy. Any port: the listener ports are not declared on the
-    # proxy pods.
+    # through that gateway. Not envoy-internal, which serves every internal
+    # app. 10443 is the pod port behind the Service's 443.
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: network
-            app.kubernetes.io/name: envoy
-            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
 
     # notifications.smtp: the relay in the network namespace, by its container
     # port. There is no rule for the internet, because the server's other

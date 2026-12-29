@@ -62,13 +62,17 @@ spec:
               protocol: TCP
 
     # Authentik (OIDC). The sso hostname resolves to envoy-external's LAN
-    # address, so the token and userinfo calls go through Envoy. Any port:
-    # the listener ports are not declared on the proxy pods.
+    # address, so the token and userinfo calls go through that gateway. Not
+    # envoy-internal, which serves every internal app. 10443 is the pod port
+    # behind the Service's 443.
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: network
-            app.kubernetes.io/name: envoy
-            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
 
     # Metadata providers on the internet: IGDB, ScreenScraper, LaunchBox,
     # RetroAchievements, Hasheous, Playmatch. Everything except the private,
