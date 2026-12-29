@@ -22,6 +22,23 @@ spec:
               - HTTP/2.0
             follow_redirects: true
             preferred_ip_protocol: ip4
+        # A page behind the authentik login at Envoy: passes only when it sends
+        # the visitor to authentik, so a page that opens without its login fails
+        # too. Does not follow the redirect, because each visit to authentik
+        # leaves a session in its database for a day (measured 2026-12-29).
+        http_login:
+          prober: http
+          timeout: 5s
+          http:
+            valid_http_versions:
+              - HTTP/1.1
+              - HTTP/2.0
+            valid_status_codes: [302]
+            follow_redirects: false
+            fail_if_header_not_matches:
+              - header: Location
+                regexp: ^https://sso\.${SECRET_DOMAIN}/application/o/authorize/
+            preferred_ip_protocol: ip4
         icmp:
           prober: icmp
           timeout: 5s
@@ -47,4 +64,4 @@ spec:
             severity: critical
           annotations:
             summary: |-
-              The probe targeting {{ $labels.instance }} is currently having connectivity issues
+              The probe targeting {{ $labels.instance }} has failed for 15 minutes

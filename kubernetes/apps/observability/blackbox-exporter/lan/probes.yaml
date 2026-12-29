@@ -105,3 +105,80 @@ spec:
     - targetLabel: service
       replacement: blackbox-exporter-lan
       action: replace
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/probe_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: lan-pages
+spec:
+  # Pages on envoy-internal. Gatus only checks that these have no public DNS
+  # record, and an app can be healthy to Kubernetes while its page is broken:
+  # SABnzbd answered 403 to every visitor for 12 days in December 2026.
+  #
+  # Add new internal apps by hand. Left out: s3, mcp and memini, which have no
+  # page to open, and valheim, which is scaled to zero.
+  #
+  # One jobName for both page probes, so that a shared cause such as Envoy or
+  # DNS arrives as one notification. It must not be a job that a zeroscaler HPA
+  # selects. Keep the interval well under 5m, or the series goes stale between
+  # two checks and the alert's 15m starts over.
+  jobName: internal_pages
+  interval: 2m
+  module: http_2xx
+  prober:
+    url: blackbox-exporter-lan.observability.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - https://agregarr.${SECRET_DOMAIN}/
+        - https://alertmanager.${SECRET_DOMAIN}/
+        - https://bazarr.${SECRET_DOMAIN}/
+        - https://filebrowser.${SECRET_DOMAIN}/
+        - https://flux-operator.${SECRET_DOMAIN}/
+        - https://grafana.${SECRET_DOMAIN}/
+        - https://home.${SECRET_DOMAIN}/
+        - https://maintainerr.${SECRET_DOMAIN}/
+        - https://matter-server.${SECRET_DOMAIN}/
+        - https://memini-ui.${SECRET_DOMAIN}/
+        # / leaves a session file on every visit, this does not.
+        - https://pgadmin.${SECRET_DOMAIN}/misc/ping
+        - https://prometheus.${SECRET_DOMAIN}/
+        - https://prowlarr.${SECRET_DOMAIN}/
+        - https://radarr.${SECRET_DOMAIN}/
+        - https://rook.${SECRET_DOMAIN}/
+        - https://sabnzbd.${SECRET_DOMAIN}/
+        - https://scrob.${SECRET_DOMAIN}/
+        - https://search.${SECRET_DOMAIN}/
+        - https://sonarr.${SECRET_DOMAIN}/
+        - https://tautulli.${SECRET_DOMAIN}/
+        - https://zigbee.${SECRET_DOMAIN}/
+  metricRelabelings:
+    - targetLabel: service
+      replacement: blackbox-exporter-lan
+      action: replace
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/probe_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: lan-pages-login
+spec:
+  # Pages on envoy-internal behind the authentik login at Envoy. This shows that
+  # the page is up to its login, not that the app behind it works.
+  jobName: internal_pages
+  interval: 2m
+  module: http_login
+  prober:
+    url: blackbox-exporter-lan.observability.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - https://dune-console.${SECRET_DOMAIN}/
+        - https://garage.${SECRET_DOMAIN}/
+        - https://hass-code.${SECRET_DOMAIN}/
+        - https://kopia.${SECRET_DOMAIN}/
+  metricRelabelings:
+    - targetLabel: service
+      replacement: blackbox-exporter-lan
+      action: replace
