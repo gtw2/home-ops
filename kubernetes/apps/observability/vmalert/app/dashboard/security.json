@@ -113,7 +113,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "((\"kubernetes.pod_namespace\":security action:in(login_failed, invalid_identifier)) or (\"kubernetes.pod_namespace\":home-automation \"invalid authentication\") or (\"kubernetes.pod_namespace\":observability \"kubernetes.container_name\":grafana \"Failed to authenticate request\" \"password-auth.failed\")) | stats count() n",
+          "expr": "((\"kubernetes.pod_namespace\":security action:in(login_failed, invalid_identifier)) or (\"kubernetes.pod_namespace\":home-automation \"invalid authentication\") or (\"kubernetes.pod_labels.app.kubernetes.io/name\":wizarr \"AUTH FAIL\") or (\"kubernetes.pod_namespace\":network \"kubernetes.container_name\":envoy method:POST \"x-envoy-origin-path\":~\"(?i)(/login|/signin|/auth/local|/api/auth/?$|/authenticate/)\" response_code:in(400,401,403))) | stats count() n",
           "queryType": "stats",
           "legendFormat": "",
           "refId": "A",
@@ -143,7 +143,7 @@
           "valueSize": 34
         }
       },
-      "description": "Wrong passwords and unknown usernames at authentik, and refused logins at Home Assistant and Grafana."
+      "description": "Wrong passwords and unknown usernames at authentik, Home Assistant and Wizarr, and at every other app whose login page refuses them with an error."
     },
     {
       "id": 3,
@@ -334,7 +334,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "((\"kubernetes.pod_namespace\":security action:in(login_failed, invalid_identifier)) or (\"kubernetes.pod_namespace\":home-automation \"invalid authentication\") or (\"kubernetes.pod_namespace\":observability \"kubernetes.container_name\":grafana \"Failed to authenticate request\" \"password-auth.failed\")) | rename \"kubernetes.pod_labels.app.kubernetes.io/name\" as app | format if (app:\"\") \"<kubernetes.container_name>\" as app | stats by (app) count() n",
+          "expr": "((\"kubernetes.pod_namespace\":security action:in(login_failed, invalid_identifier)) or (\"kubernetes.pod_namespace\":home-automation \"invalid authentication\") or (\"kubernetes.pod_labels.app.kubernetes.io/name\":wizarr \"AUTH FAIL\") or (\"kubernetes.pod_namespace\":network \"kubernetes.container_name\":envoy method:POST \"x-envoy-origin-path\":~\"(?i)(/login|/signin|/auth/local|/api/auth/?$|/authenticate/)\" response_code:in(400,401,403))) | rename \"kubernetes.pod_labels.app.kubernetes.io/name\" as app | extract if (\"kubernetes.container_name\":envoy) \"<app>.\" from \":authority\" | format if (app:\"\") \"<kubernetes.container_name>\" as app | stats by (app) count() n",
           "queryType": "statsRange",
           "legendFormat": "{{app}}",
           "refId": "A",
