@@ -62,12 +62,16 @@ spec:
 
     # Authentik (OIDC discovery, userinfo) and ocis's own public URL. Both
     # names resolve to envoy-external's LAN address, so the calls go through
-    # Envoy. Any port: the listener ports are not declared on the proxy pods.
+    # that gateway. Not envoy-internal, which serves every internal app. 10443
+    # is the pod port behind the Service's 443.
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: network
-            app.kubernetes.io/name: envoy
-            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
 
     # NOTIFICATIONS_SMTP_HOST, by the relay's container port. ocis has no rule
     # for the internet: the mail server was its only use for one.
