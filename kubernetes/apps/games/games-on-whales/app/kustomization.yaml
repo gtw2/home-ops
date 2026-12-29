@@ -6,12 +6,21 @@ resources:
   - ./apps.yaml
   - ./certificate.yaml
   - ./deviceclass.yaml
+  - ./grafanadashboard.yaml
   - ./helmrelease.yaml
   - ./networkpolicy.yaml
   - ./profile.yaml
+  - ./prometheusrule.yaml
   - ./rbac.yaml
   - ./resourceclaim.yaml
 configMapGenerator:
+  # Dashboard JSON: Flux would read Grafana's own ${...} as its variables.
+  - name: games-and-ai-dashboard
+    files:
+      - ./dashboard/games-and-ai.json
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
   - name: games-on-whales-egl-vendor
     files:
       - 10_nvidia.json=./resources/10_nvidia.json

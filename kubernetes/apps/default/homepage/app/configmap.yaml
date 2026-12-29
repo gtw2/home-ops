@@ -36,6 +36,103 @@ data:
   # are the ones that have no route, or need something an annotation cannot say
   # (a list, as in prometheusmetric's metrics).
   services.yaml: |
+    - Right now:
+        # Both lines of text come from recording rules
+        # (games/games-on-whales/app/prometheusrule.yaml), so a tile and the
+        # dashboard it opens never disagree. The docs say customapi cannot
+        # highlight a block; as of v2.11.0 it can. playing, working and idle
+        # are levels of our own, see custom.css below. Every line gets a level,
+        # because custom.css finds the lines by it.
+        - Tower 3090:
+            href: https://grafana.${SECRET_DOMAIN}/d/games-and-ai
+            icon: mdi-gamepad-variant
+            description: Games or AI
+            widgets:
+              - type: customapi
+                url: http://kube-prometheus-stack-prometheus.observability:9090/api/v1/query?query=tower:status:info
+                refreshInterval: 15000
+                mappings:
+                  - field: data.result.0.metric.text
+                    label: Now
+                highlight:
+                  Now:
+                    string:
+                      - level: playing
+                        when: regex
+                        value: "is playing|games are running"
+                      - level: warn
+                        when: regex
+                        value: "left a game running|Tower is off"
+                      - level: working
+                        when: equals
+                        value: AI is working
+                      - level: idle
+                        when: regex
+                        value: "."
+              - type: prometheusmetric
+                url: http://kube-prometheus-stack-prometheus.observability:9090
+                refreshInterval: 15000
+                metrics:
+                  - label: Playing for
+                    query: time() - min(kube_pod_start_time{namespace="games"} and on (pod) tower:session:info)
+                    format:
+                      type: duration
+                  - label: Stream fps
+                    query: max(nvidia_smi_encoder_stats_average_fps)
+                  - label: GPU
+                    query: max(nvidia_smi_utilization_gpu_ratio) * 100
+                    format:
+                      type: percent
+                  - label: Memory
+                    query: max(nvidia_smi_memory_used_bytes)
+                    format:
+                      type: bytes
+        - Local AI:
+            href: https://grafana.${SECRET_DOMAIN}/d/games-and-ai
+            icon: mdi-creation
+            description: Tower and Framework
+            widgets:
+              - type: customapi
+                url: http://kube-prometheus-stack-prometheus.observability:9090/api/v1/query?query=local_ai:status:info
+                refreshInterval: 15000
+                mappings:
+                  - field: data.result.0.metric.text
+                    label: Now
+                highlight:
+                  Now:
+                    string:
+                      - level: working
+                        when: regex
+                        value: answering
+                      - level: good
+                        when: startsWith
+                        value: Ready
+                      - level: warn
+                        when: equals
+                        value: Framework AI is not running
+              - type: prometheusmetric
+                url: http://kube-prometheus-stack-prometheus.observability:9090
+                refreshInterval: 15000
+                metrics:
+                  - label: Requests
+                    query: sum({__name__=~"vllm:num_requests_running|llamacpp:requests_processing",model=~"llama-3090|llama-strix"}) or vector(0)
+                  - label: Waiting
+                    query: sum({__name__=~"vllm:num_requests_waiting|llamacpp:requests_deferred",model=~"llama-3090|llama-strix"}) or vector(0)
+                  # Tokens written in the last 24 hours.
+                  - label: Tower 24h
+                    query: sum(increase({__name__=~"vllm:generation_tokens_total|llamacpp:tokens_predicted_total",model="llama-3090"}[24h])) or vector(0)
+                    refreshInterval: 60000
+                    format:
+                      type: number
+                      options:
+                        notation: compact
+                  - label: Framework 24h
+                    query: sum(increase(llamacpp:tokens_predicted_total{model="llama-strix"}[24h])) or vector(0)
+                    refreshInterval: 60000
+                    format:
+                      type: number
+                      options:
+                        notation: compact
     - Status:
         - Alerts:
             href: https://alertmanager.${SECRET_DOMAIN}
@@ -198,9 +295,14 @@ data:
     disableUpdateCheck: true
     target: _blank
     layout:
-      # --- Home: what the household uses. Nothing for running the cluster
-      #     goes here: a family page outside the LAN is to show the same
-      #     tiles, so every app here has to be on envoy-external. ---
+      # --- Home: how things are, then what the household uses. The family
+      #     page (../fam) shows the Everyday tiles outside the LAN, so every
+      #     app there has to be on envoy-external. Right now is only here. ---
+      Right now:
+        tab: Home
+        style: row
+        columns: 2
+        icon: mdi-pulse
       Everyday:
         tab: Home
         style: row
@@ -246,6 +348,26 @@ data:
         tab: Admin
         style: column
         icon: mdi-console
+  # For the Right now tiles, the only ones that set highlight levels. The line
+  # of text is larger than the numbers under it and has no label; a game is
+  # orange and the AI blue, as on the Games and AI dashboard.
+  custom.css: |
+    .service-block[data-highlight-level] .service-block-value {
+      font-size: 1.05rem;
+      font-weight: 600;
+      padding: 0.2rem 0;
+    }
+    .service-block[data-highlight-level] .service-block-label {
+      display: none;
+    }
+    .service-block[data-highlight-level="playing"] {
+      background-color: rgb(194 65 12 / 0.45);
+      color: rgb(254 215 170);
+    }
+    .service-block[data-highlight-level="working"] {
+      background-color: rgb(29 78 216 / 0.45);
+      color: rgb(191 219 254);
+    }
   widgets.yaml: |
     - kubernetes:
         cluster:
