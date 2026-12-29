@@ -40,7 +40,7 @@ permissions:
   contents: read
 
 env:
-  # Pinned, because Renovate runs with the bot key, which can push to main. It
+  # Pinned, because Renovate runs with a token that can push to main. It
   # updates this weekly, to a release at least 3 days old; a major opens a PR to
   # review (.renovate/autoMerge.json5). Tracked by its GitHub releases, not its
   # image: ghcr.io gives no release dates, and without one Renovate holds an
@@ -61,6 +61,20 @@ jobs:
         with:
           app-id: "${{ secrets.BOT_APP_ID }}"
           private-key: "${{ secrets.BOT_PRIVATE_KEY }}"
+          # Without these the token gets every permission banjo-bot has, and
+          # it has administration write, for the runner controller. This is
+          # Renovate's own list for a GitHub App (its docs, platform/github),
+          # less merge queues, which this repository does not use, and
+          # members, which only means something in an organization.
+          permission-administration: read
+          permission-checks: write
+          permission-contents: write
+          permission-issues: write
+          permission-metadata: read
+          permission-pull-requests: write
+          permission-statuses: write
+          permission-vulnerability-alerts: read
+          permission-workflows: write
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
