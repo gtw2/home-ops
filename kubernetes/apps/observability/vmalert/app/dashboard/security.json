@@ -1020,7 +1020,7 @@
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
       },
-      "description": "A house address under From (192.168.x or 10.x) means one of your devices started it, and that sends a phone message. An outside address there is usually a reply that looks like an attack.",
+      "description": "A house address under From (192.168.x, 10.x or 172.16.x to 172.31.x) means one of your devices started it. That sends a phone message, except for ssh from the workstation to GitHub, the NAS and the VPS. An outside address under From is usually a reply that looks like an attack.",
       "gridPos": {
         "x": 0,
         "y": 32,
