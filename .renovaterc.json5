@@ -21,7 +21,8 @@
   dependencyDashboard: {
     title: 'Renovate Dashboard 🤖',
   },
-  prHourlyLimit: 6,
+  // 0 is no limit. Without the line, Renovate's own limit of 2 an hour applies.
+  prHourlyLimit: 0,
   prConcurrentLimit: 0,
   ignorePaths: [
     '**/*.sops.*',
