@@ -28,3 +28,26 @@ spec:
               Flux instance {{ $labels.name }} is not ready
           labels:
             severity: critical
+
+    - name: flux-resources.rules
+      rules:
+        # A failed rollout, or a rollback: Flux keeps the resource not ready
+        # until the next change to it. 15m because that is longer than any
+        # healthy rollout took (10m at most in the two weeks to 2026-12-29), and
+        # the two failures in that time would both have fired: authentik's
+        # rollback (33m) and sdtd's (91m).
+        #
+        # max by, without the reason: a failing release goes back and forth
+        # between Progressing and Failed, and each reason is its own series, so
+        # the 15m would start over every time.
+        - alert: FluxResourceNotReady
+          expr: |-
+            max by (exported_namespace, kind, name) (
+              flux_resource_info{ready!="True", suspended!="True"}
+            )
+          for: 15m
+          annotations:
+            summary: >-
+              Flux {{ $labels.kind }} {{ $labels.exported_namespace }}/{{ $labels.name }} has not been ready for 15 minutes
+          labels:
+            severity: warning
