@@ -14,7 +14,7 @@ spec:
   # qwen4-35b-a3b is the 3090, off the card while anyone streams: a call to it
   # then fails at once, with no fallback (../qwen4-35b-a3b.yaml).
   models:
-    - qwen3.8-flash-next
+    - nemochonk-nano
     - qwen4-35b-a3b
     - jina-reranker-v2-base-multilingual
   # No PushSecret, unlike kritika: memini runs in this namespace and reads the
