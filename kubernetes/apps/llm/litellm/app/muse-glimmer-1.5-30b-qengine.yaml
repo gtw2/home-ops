@@ -145,7 +145,7 @@ spec:
   # and stops on SIGTERM, with the arguments below.
   runtime: generic
   # Built on CUDA 13.1, which the tower's 595.112.07 driver (13.2) supports.
-  image: ghcr.io/bpx03/qengine:2.7.2@sha256:d7cb96d03926e1be9d897a8933897b7eb764430aa768b54fb964d2214aed62c6
+  image: ghcr.io/bpx03/qengine:2.7.3@sha256:74eb84c2baf362848938cc76526f76a0985bcae684f89dd969f189b8ca33719a
   skipModelInit: true
   runtimeClassName: nvidia
   rolloutPolicy:
@@ -183,8 +183,9 @@ spec:
     - name: QE_MODEL
       value: /data/ccf3c49a1510ae52
     # The assistant's folder. As an environment variable, like the one below:
-    # 2.7.2 does not know the flags 2.7.3's docs use (--assistant,
-    # --idle-ram) and exits on them; both versions read these.
+    # 2.7.3 has flags for both (--drafts or --assistant, --idle-ram), but
+    # 2.7.2 does not know them, and both versions read these, so a rollback
+    # still starts. --idle-ram also counts GB, not GiB.
     - name: GLIMMER_DRAFTER
       value: /data/34a3c25bad015d33
     # Host RAM for idle conversations, in GiB. The default, 35% of the node's
