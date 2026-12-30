@@ -23,9 +23,9 @@
   },
   "links": [
     {
-      "title": "Strata",
+      "title": "Local AI",
       "type": "link",
-      "url": "/d/llm-strata",
+      "url": "/d/local-ai",
       "icon": "external link"
     }
   ],
@@ -527,7 +527,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase({__name__=~\"vllm:generation_tokens_total|llamacpp:tokens_predicted_total|qengine_generated_tokens_total\", model=\"llama-3090\"}[5m])) or vector(0)",
+          "expr": "sum(increase(llm:generated_tokens_total{service=\"llama-3090\"}[5m])) or vector(0)",
           "legendFormat": "Tower",
           "refId": "A",
           "range": true,
@@ -538,7 +538,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(llamacpp:tokens_predicted_total{model=\"llama-strix\"}[5m])) or vector(0)",
+          "expr": "sum(increase(llm:generated_tokens_total{service=\"llama-strix\"}[5m])) or vector(0)",
           "legendFormat": "Framework",
           "refId": "B",
           "range": true,

@@ -977,7 +977,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Decoder loops per second and average busy slots per decode.",
+      "description": "Decoder loops per second and average busy slots per decode. Only llama.cpp reports these (memini-rerank, toolhive-embed): empty for gufo on llama-strix.",
       "fieldConfig": {
         "defaults": {
           "unit": "none"

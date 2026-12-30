@@ -82,10 +82,30 @@ spec:
     name: llm-dashboard-litellm-routing
     key: litellm-routing.json
 ---
+# Written here rather than vendored: both machines' models, whichever engine
+# serves them. Its first half reads LiteLLM, which times every engine the same
+# way, and its second half the llm:* names from ./prometheusrule.yaml. A new
+# engine is added there; this dashboard does not change.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: llm-local-ai
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  folder: LLM
+  configMapRef:
+    name: llm-dashboard-local-ai
+    key: local-ai.json
+---
 # Written here rather than vendored: the Strata engine on the 3090
 # (qwen4-35b-a3b-strata.yaml), so it is empty while Glimmer runs there on
-# QEngine, which has a page of its own on port 9393. llama-server still covers the llama.cpp
-# services (llama-strix, memini-rerank, toolhive-embed), so both stay.
+# QEngine. Kept for going back to Qwen4; drop it when Strata is out for good.
+# llama-server still covers the llama.cpp services (llama-strix,
+# memini-rerank, toolhive-embed).
 #
 # The speed panels read Strata's per-request gauges (strata:last_decode_tok_s,
 # strata:live_prefill_tok_s_mean), not a ratio of its counters.

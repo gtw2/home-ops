@@ -17,6 +17,9 @@
 # Two rules decide the order: the node being off beats everything, because the
 # other metrics lag behind it, and a session beats the model (gpu-guard keeps
 # the two apart, ../gpu-guard).
+#
+# What the engines report comes in as llm:* (llm/litellm/app/prometheusrule.yaml
+# translates each engine), so a new engine needs no change here.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -81,16 +84,16 @@ spec:
             or on ()
             label_replace(vector(4), "text", "AI is working", "", "")
               and on () (
-                max(max_over_time({__name__=~"vllm:num_requests_running|llamacpp:requests_processing|qengine_active_sequences", model="llama-3090"}[1m])) > 0
+                max(max_over_time(llm:requests_running{service="llama-3090"}[1m])) > 0
                 or on ()
-                sum(increase({__name__=~"vllm:generation_tokens_total|llamacpp:tokens_predicted_total|qengine_generated_tokens_total", model="llama-3090"}[1m])) > 0
+                sum(increase(llm:generated_tokens_total{service="llama-3090"}[1m])) > 0
               )
             or on ()
             label_replace(vector(7), "text", "Nothing loaded", "", "")
               and on () (max(strata:live_state{model="llama-3090", state="unloaded"}) == 1)
             or on ()
             label_replace(vector(5), "text", "AI loaded, idle", "", "")
-              and on () (max({__name__=~"vllm:num_requests_running|llamacpp:requests_processing|qengine_active_sequences", model="llama-3090"}) >= 0)
+              and on () (max(llm:requests_running{service="llama-3090"}) >= 0)
             or on ()
             label_replace(vector(6), "text", "AI is loading", "", "")
               and on () (
@@ -110,13 +113,13 @@ spec:
             or on ()
             label_replace(vector(4), "text", "AI is working", "", "")
               and on () (
-                max(max_over_time(llamacpp:requests_processing{model="llama-strix"}[1m])) > 0
+                max(max_over_time(llm:requests_running{service="llama-strix"}[1m])) > 0
                 or on ()
-                sum(increase(llamacpp:tokens_predicted_total{model="llama-strix"}[1m])) > 0
+                sum(increase(llm:generated_tokens_total{service="llama-strix"}[1m])) > 0
               )
             or on ()
             label_replace(vector(5), "text", "AI loaded, idle", "", "")
-              and on () (max(llamacpp:requests_processing{model="llama-strix"}) >= 0)
+              and on () (max(llm:requests_running{service="llama-strix"}) >= 0)
             or on ()
             label_replace(vector(6), "text", "AI is loading", "", "")
               and on () (

@@ -13,6 +13,7 @@ litellm/app/        # the proxy, its database, and the models it serves
   qwen3.8-flash-next-gufo.yaml  # Model + InferenceService + LiteLLMModel, the active model (gufo)
   nemochonk-nano-gufo.yaml # the alternatives; kustomization.yaml picks one
   qwen3.6-35b-a3b.yaml
+  prometheusrule.yaml #   the engines' metrics under shared names (llm:*); a new engine is added here
   models/             #   LiteLLMModel for the backends that are not the Framework's model
   virtualkeys/        #   one API key per consumer; out-of-namespace ones pushed to 1Password
 toolhive/           # MCP tooling: the operator, the servers, and the gateway
