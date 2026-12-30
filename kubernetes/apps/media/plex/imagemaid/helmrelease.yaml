@@ -33,7 +33,12 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
         cronjob:
-          schedule: "@daily"
+          # Each run makes Plex back up its database, which can deadlock with a
+          # library scan. At midnight it met the scan after Maintainerr's
+          # deletions, and Plex hung (2026-12-30). 07:15 is clear of Maintainerr
+          # (00:00, 08:00, 16:00), Agregarr (every :00 and :30), Plex's own
+          # maintenance (from 02:00) and the hourly volume backup (:48).
+          schedule: "15 7 * * *"
           # The default is for konflate only. flate 0.8 renders a value that
           # uses a SOPS key as null, even when quoted, and app-template's
           # schema needs a string here. The cluster has TIMEZONE from
