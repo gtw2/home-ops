@@ -183,8 +183,9 @@ spec:
     - name: QE_MODEL
       value: /data/ccf3c49a1510ae52
     # The assistant's folder. As an environment variable, like the one below:
-    # 2.7.2 does not know the flags 2.7.3's docs use (--assistant,
-    # --idle-ram) and exits on them; both versions read these.
+    # 2.7.3 has flags for both (--drafts or --assistant, --idle-ram), but
+    # 2.7.2 does not know them, and both versions read these, so a rollback
+    # still starts. --idle-ram also counts GB, not GiB.
     - name: GLIMMER_DRAFTER
       value: /data/34a3c25bad015d33
     # Host RAM for idle conversations, in GiB. The default, 35% of the node's
