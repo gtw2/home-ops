@@ -45,8 +45,8 @@ spec:
     - name: PROXY_LOGOUT_URL
       value: https://sso.${SECRET_DOMAIN}/application/o/litellm/end-session/
     # litellm's own Dragonfly (components/dragonfly). With replicas > 1 the
-    # router's cooldown state and the response cache have to be shared between
-    # them, or each replica cools down backends on its own view of the world.
+    # router's cooldown state, the rate limits and the usage counts have to be
+    # shared between them, or each replica goes by its own view of the world.
     - name: REDIS_HOST
       value: litellm-dragonfly.llm.svc.cluster.local
     - name: REDIS_PORT
@@ -98,8 +98,19 @@ spec:
     failure_callback:
       - prometheus
     require_auth_for_metrics_endpoint: false
+    # Answers are not reused unless a request asks for it (cache: {use-cache:
+    # true} in its body). kritika's scorer asks a second time when an answer
+    # cannot be used, with the same request, and the cache gave it the same bad
+    # answer back in under 0.2s: all 3 times in the 14 days to 2026-12-30.
+    # Asked again for real, the last of them was scored 4 times out of 4. In
+    # those days the cache answered 6 of ~8,700 requests, these 3 included.
+    # default_off and not cache: false: LiteLLM also takes the Redis for its
+    # rate limits and usage counts from this block. Without the block it falls
+    # back to REDIS_* above, but then goes on without sharing them, with only a
+    # warning, when it cannot reach it.
     cache: true
     cache_params:
+      mode: default_off
       type: redis
       host: os.environ/REDIS_HOST
       port: os.environ/REDIS_PORT
