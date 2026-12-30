@@ -1,18 +1,21 @@
 ---
 # NemoChonk Nano 95B-A7B Preview (Mistral, 2026-12-17) on the Framework, on
-# gufo: a trial against Flash-Next (./qwen3.8-flash-next-gufo.yaml), started
-# 2026-12-29. Only one of the two may be active (./kustomization.yaml).
+# gufo. Inactive: tried for an evening on 2026-12-29 in place of Flash-Next
+# (./qwen3.8-flash-next-gufo.yaml), which went back in. Only one of the two may
+# be active (./kustomization.yaml).
 #
-# Why: a higher score in independent tests (Artificial Analysis' index, 34 at
-# max effort) from 7B active parameters, in ~56GiB of files rather than
-# ~104GiB. Speed is open: gufo's docs give 62 tok/s writing code with MTP on Strix Halo, and
-# Flash-Next's median here was 64-73 for one request (2026-12-26 to 12-29).
+#                              NemoChonk (low effort)   Flash-Next
+#   task llm:eval, one pass    84%                      85%
+#   decode, one request        37-47 tok/s              64-73 (median, real use)
+#   kritika's scorer           1 call: 215s, stopped    388 calls: 21.5s median,
+#                              at 8192 tokens, no       6 of them stopped there
+#                              answer
+#   GPU memory in use          61GiB                    97GiB
+#   load                       10s                      62s
 #
-# What to watch: it is a preview, and users report endless loops, one of them
-# with this quant on gufo and Strix Halo past 430K tokens of context. The
-# context here stays at 262144, though the model takes 1M. Keep it if it beats
-# Flash-Next's 85% on `task llm:eval` (2026-12-29), scores reviews inside
-# kritika's 4 minutes, and gets through full reviews without looping.
+# No endless loop in the eval, but one answer took 11905 tokens at effort low,
+# and an unscored review is not approved. Worth another look when the
+# preview label goes or gufo's decode for it improves.
 #
 # Flags and files follow joryirving/home-ops (kubernetes/apps/base/llm/
 # litellm/nemochonk-nano.yaml), on the same engine build.

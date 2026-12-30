@@ -95,7 +95,7 @@ spec:
               # game streaming, so they share llama-strix's sessions with the
               # chats until it serves a model in the cluster ("The 3090" in
               # llm/README.md).
-              TASK_MODEL_EXTERNAL: nemochonk-nano
+              TASK_MODEL_EXTERNAL: qwen3.8-flash-next
               # Context compaction: once a chat's history passes the threshold,
               # the older messages are summarised by the chat model and the
               # newest 40% (the retention default) are kept verbatim.
@@ -110,7 +110,7 @@ spec:
               # The threshold is independent of the model's context size, and
               # it is compared against an ESTIMATE - characters / 4 - which
               # undercounts code, JSON tool output and non-English text. So it
-              # sits well under nemochonk-nano's 229376-token input limit
+              # sits well under qwen3.8-flash-next's 229376-token input limit
               # (262144 context less 32768 reserved for output) rather than
               # near it: 160000 leaves ~43% for the estimate to be wrong by.
               ENABLE_CONTEXT_COMPACTION: true
