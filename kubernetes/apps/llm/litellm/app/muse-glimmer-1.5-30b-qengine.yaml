@@ -25,6 +25,19 @@
 # The eval score is the same within its noise. Two prompts of 120k tokens at
 # once are read one after the other, 55s each, so the second waits.
 #
+# Why QEngine and not Strata, which serves Glimmer too: the same INT4 weights
+# (Meta's GGUF) on Strata 0.2.46, drafting on, same card and requests, the
+# same day, at --context 262144:
+#
+#                                        QEngine        Strata, 2 slots  1 slot
+#   decode, one request                  205-266 tok/s  102-121          91-106
+#   reading 12,000 new words             8.7s           29.1s            19.0s
+#   back to a cached chat                0.05s          read again       0.2s
+#   pod gone after its delete            1.5s           6.0s             -
+#
+# With more than one slot Strata reads prompts in 256-token chunks and did
+# not find earlier chats in its RAM cache.
+#
 # What to watch: the engine is two months old, and it can read a cached
 # conversation again after switching between many (bpx03/QEngine#246).
 #
