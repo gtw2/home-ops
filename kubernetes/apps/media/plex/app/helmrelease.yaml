@@ -32,7 +32,29 @@ spec:
               PLEX_ADVERTISE_URL: https://plex.${SECRET_DOMAIN}:443,http://10.10.40.100:32400,http://plex.media.svc.cluster.local:32400
               PLEX_NO_AUTH_NETWORKS: 10.42.0.0/16
             probes:
-              liveness: &probes
+              # Asks for something that needs the database. /identity does not, and
+              # kept answering for 2.5 hours on 2026-12-30 while every library
+              # request hung: a database backup and a library scan were each
+              # waiting for a connection the other held. Any HTTP answer passes,
+              # so a 503 during a database migration does not restart Plex. A
+              # normal backup blocks the database for about 10 seconds; this
+              # restarts Plex after about 5 minutes. The pod's own address is in
+              # PLEX_NO_AUTH_NETWORKS; 127.0.0.1 and the kubelet's are not, and
+              # would get a 401 without touching the database.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - /bin/sh
+                      - -c
+                      - exec curl -s -m 10 -o /dev/null "http://$(hostname -i):32400/library/sections"
+                  initialDelaySeconds: 0
+                  periodSeconds: 30
+                  timeoutSeconds: 15
+                  failureThreshold: 10
+              readiness:
                 enabled: true
                 custom: true
                 spec:
@@ -43,7 +65,6 @@ spec:
                   periodSeconds: 10
                   timeoutSeconds: 1
                   failureThreshold: 3
-              readiness: *probes
               startup:
                 enabled: true
                 spec:
