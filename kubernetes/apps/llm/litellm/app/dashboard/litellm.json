@@ -1091,7 +1091,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Time-to-first-token (p95) by backend model. LiteLLM reports this in seconds.",
+      "description": "Time-to-first-token (p95) by backend model. LiteLLM reports this in seconds, and only for streamed requests: empty when nobody streamed in the selected time (kritika does not).",
       "fieldConfig": {
         "defaults": {
           "unit": "s"

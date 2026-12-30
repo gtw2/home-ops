@@ -9,6 +9,8 @@ resources:
   - ./httproute.yaml
   - ./httproute-metrics.yaml
   - ./servicemonitor.yaml
+  # The engines' metrics under shared names (llm:*)
+  - ./prometheusrule.yaml
   # LiteLLMVirtualKey: one file per consumer
   - ./virtualkeys
   # Model + InferenceService + LiteLLMModel: the weights, the pod that serves

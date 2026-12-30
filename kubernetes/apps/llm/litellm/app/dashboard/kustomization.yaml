@@ -15,6 +15,9 @@ configMapGenerator:
   - name: llm-dashboard-litellm-routing
     files:
       - litellm-routing.json
+  - name: llm-dashboard-local-ai
+    files:
+      - local-ai.json
   - name: llm-dashboard-strata
     files:
       - strata.json
