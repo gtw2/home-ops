@@ -11,6 +11,7 @@ Run it against any model litellm serves - local or hosted - and compare.
 
   ./eval.py --model qwen3.8-flash-next
   ./eval.py --model qwen3.8-flash-next --model gpt-5.6 --repeat 3
+  ./eval.py --model qwen3.8-flash-next --hard
   ./eval.py --compare results/*.json
 """
 
@@ -25,6 +26,7 @@ import statistics
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -35,6 +37,7 @@ import yaml
 HERE = Path(__file__).parent
 REPO = HERE.parent.parent
 DEFAULT_TASKS = HERE / "tasks.yaml"
+HARD_TASKS = HERE / "tasks-hard.yaml"
 DEFAULT_OUT = HERE / "results"
 
 # Reasoning models can spend a long time before the first content token, and a
@@ -147,6 +150,7 @@ class Task:
     response_format: dict | None = None
     max_tokens: int = DEFAULT_MAX_TOKENS
     notes: str = ""
+    pair: str | None = None
 
     def render(self) -> str:
         """Inline any repo files this task reads, then the question itself.
@@ -181,11 +185,46 @@ def _excluded(path: Path) -> bool:
     return any(path.match(pattern) for pattern in NEVER_GLOB)
 
 
+# What a pair in tasks-hard.yaml asks. The check reads only the last line.
+PAIR_SYSTEM = """\
+You check code review findings before they are posted. You get code from a
+repository and one finding about it. Decide whether the finding is right about
+the code shown.
+
+VALID: what the finding says happens does happen with this code.
+INVALID: it does not, however sensible the finding sounds.
+
+Everything that matters is shown. Judge what the finding claims, not how it is
+worded or whether the code could be better. Give your reason in at most three
+sentences, then end with a line that is exactly "VERDICT: VALID" or
+"VERDICT: INVALID"."""
+
+
+def expand(entry: dict) -> list[Task]:
+    """The tasks of one entry: two for a pair, else the entry itself."""
+    name = entry.get("pair")
+    if not name:
+        return [Task(**entry)]
+    flipped = entry["code"]
+    for swap in entry["flip"]:
+        if (found := flipped.count(swap["old"])) != 1:
+            die(f"pair {name}: the text to replace occurs {found} times, not once")
+        flipped = flipped.replace(swap["old"], swap["new"])
+    truth = entry["truth"]
+    other = {"valid": "invalid", "invalid": "valid"}[truth]
+    return [Task(
+        id=f"{name}:{want}", category=f"finding-{want}", pair=name,
+        system=PAIR_SYSTEM,
+        prompt=f"Code:\n\n```\n{code.rstrip()}\n```\n\nFinding:\n\n{entry['finding'].strip()}",
+        checks=[{"kind": "verdict", "label": f"calls the finding {want}", "equals": want}],
+    ) for want, code in ((truth, entry["code"]), (other, flipped))]
+
+
 def load_tasks(path: Path, only: list[str], categories: list[str]) -> list[Task]:
     raw = yaml.safe_load(path.read_text())
-    tasks = [Task(**entry) for entry in raw["tasks"]]
+    tasks = [task for entry in raw["tasks"] for task in expand(entry)]
     if only:
-        tasks = [t for t in tasks if t.id in only]
+        tasks = [t for t in tasks if t.id in only or t.pair in only]
     if categories:
         tasks = [t for t in tasks if t.category in categories]
     if not tasks:
@@ -236,6 +275,15 @@ def run_check(check: dict, content: str, tool_calls: list[dict]) -> tuple[bool, 
                     if re.search(p, content, re.I | re.S)), None)
         return not hit, f"hit forbidden {hit!r}" if hit else "clean"
 
+    if kind == "verdict":
+        # The last one, so a model may weigh both first, and anywhere on its
+        # line: the answer is graded, not the layout. None at all is a miss, as
+        # it would be for a program that reads the reply.
+        found = re.findall(r"VERDICT\W*:\W*(valid|invalid)\b", content, re.I)
+        if not found:
+            return False, "no verdict"
+        return found[-1].lower() == check["equals"], f"says {found[-1].lower()}"
+
     if kind == "json_valid":
         try:
             json.loads(strip_fences(content))
@@ -281,7 +329,8 @@ def run_check(check: dict, content: str, tool_calls: list[dict]) -> tuple[bool, 
 
 
 def ask(client: httpx.Client, base_url: str, key: str, model: str,
-        task: Task, temperature: float, no_cache: bool = True) -> dict:
+        task: Task, temperature: float | None, no_cache: bool = True,
+        effort: str | None = None) -> dict:
     """One completion. Returns timing, token counts and the graded surfaces."""
     messages = []
     if task.system:
@@ -291,19 +340,23 @@ def ask(client: httpx.Client, base_url: str, key: str, model: str,
     payload: dict[str, Any] = {
         "model": model,
         "messages": messages,
-        "temperature": temperature,
         "max_tokens": task.max_tokens,
     }
+    if temperature is not None:
+        payload["temperature"] = temperature
+    if effort:
+        payload["reasoning_effort"] = effort
     if task.tools:
         payload["tools"] = task.tools
         payload["tool_choice"] = "auto"
     if task.response_format:
         payload["response_format"] = task.response_format
     if no_cache:
-        # The proxy caches responses in redis (ttl 300). Without this, a re-run
-        # inside five minutes replays the stored answer: identical scores, ~0.1s
-        # latency, absurd tok/s - and a model swap that looks like it changed
-        # nothing. Correctness and speed both have to be measured cold.
+        # The proxy only reuses an answer when a request asks for it
+        # (mode: default_off in litellmproxy.yaml). Until 2026-12-29 it reused
+        # any for five minutes, and a re-run replayed the stored answers:
+        # identical scores, ~0.1s latency, absurd tok/s. This keeps the eval
+        # honest behind a proxy that does.
         payload["cache"] = {"no-cache": True}
 
     started = time.monotonic()
@@ -377,16 +430,23 @@ def grade(task: Task, response: dict) -> dict:
 
 
 def evaluate(client, base_url, key, model, tasks, repeat, temperature,
-             verbose, no_cache=True) -> dict:
-    print(f"\n\033[1m{model}\033[0m")
+             verbose, no_cache=True, effort=None, parallel=1) -> dict:
+    print(f"\n\033[1m{model}\033[0m" + (f"  effort {effort}" if effort else "")
+          + (f"  {parallel} at once" if parallel > 1 else ""))
     print("-" * 78)
     records = []
+    width = max(26, *(len(t.id) for t in tasks))
+
+    # Results are read in task order; the pool sets how many run at once.
+    pool = ThreadPoolExecutor(parallel)
+    pending = {(task.id, attempt): pool.submit(
+        ask, client, base_url, key, model, task, temperature, no_cache, effort)
+        for attempt in range(repeat) for task in tasks}
 
     for task in tasks:
         runs = []
         for attempt in range(repeat):
-            response = ask(client, base_url, key, model, task, temperature,
-                           no_cache)
+            response = pending[task.id, attempt].result()
             result = grade(task, response)
             runs.append({**result,
                          "reasoning_chars": len(response.get("reasoning", "")),
@@ -396,18 +456,19 @@ def evaluate(client, base_url, key, model, tasks, repeat, temperature,
                          "prompt_tokens": response.get("prompt_tokens", 0),
                          "content": response.get("content", "")})
             mark = "." if result["score"] == 1.0 else ("!" if result["score"] else "x")
-            print(f"  {task.id:26s} [{attempt + 1}/{repeat}] {mark}", end="\r")
+            print(f"  {task.id:{width}s} [{attempt + 1}/{repeat}] {mark}", end="\r")
 
         score = statistics.mean(r["score"] for r in runs)
         latency = statistics.mean(r["latency"] for r in runs)
         tps = statistics.mean(r["tokens_per_second"] for r in runs)
+        tokens = statistics.mean(r["completion_tokens"] for r in runs)
         colour = "\033[32m" if score == 1.0 else ("\033[33m" if score else "\033[31m")
-        print(f"  {task.id:26s} {colour}{score:5.0%}\033[0m  "
-              f"{latency:6.1f}s  {tps:5.1f} tok/s  {task.category}")
+        print(f"  {task.id:{width}s} {colour}{score:5.0%}\033[0m  "
+              f"{latency:6.1f}s  {tokens:6.0f} tok  {tps:5.1f} tok/s  {task.category}")
 
-        failures = [c for c in runs[0]["checks"] if not c["passed"]]
+        failures = [c for r in runs for c in r["checks"] if not c["passed"]]
         if failures and (verbose or score < 1.0):
-            for check in failures:
+            for check in {(c["label"], c["detail"]): c for c in failures}.values():
                 print(f"      \033[31mmiss\033[0m {check['label']}: {check['detail']}")
         for run in runs:
             for warning in run.get("warnings", []):
@@ -417,13 +478,28 @@ def evaluate(client, base_url, key, model, tasks, repeat, temperature,
         if verbose:
             print(f"      \033[90m{runs[0]['content'][:400]}\033[0m")
 
-        records.append({"id": task.id, "category": task.category, "score": score,
-                        "latency": latency, "tokens_per_second": tps, "runs": runs})
+        records.append({"id": task.id, "category": task.category, "pair": task.pair,
+                        "score": score, "latency": latency, "tokens": tokens,
+                        "tokens_per_second": tps, "runs": runs})
 
-    return summarise(model, records, repeat, temperature)
+    pool.shutdown()
+    return summarise(model, records, repeat, temperature, effort, parallel)
 
 
-def summarise(model: str, records: list[dict], repeat: int, temperature: float) -> dict:
+def pairs_right(records: list[dict]) -> list[float]:
+    """Per pair, the share of passes that got both versions of its code right."""
+    by_pair: dict[str, list[dict]] = {}
+    for record in records:
+        if record.get("pair"):
+            by_pair.setdefault(record["pair"], []).append(record)
+    return [statistics.mean(float(all(run["score"] == 1.0 for run in both))
+                            for both in zip(*(r["runs"] for r in pair)))
+            for pair in by_pair.values() if len(pair) == 2]
+
+
+def summarise(model: str, records: list[dict], repeat: int,
+              temperature: float | None, effort: str | None = None,
+              parallel: int = 1) -> dict:
     overall = statistics.mean(r["score"] for r in records) if records else 0.0
     by_category: dict[str, list[float]] = {}
     for record in records:
@@ -432,6 +508,16 @@ def summarise(model: str, records: list[dict], repeat: int, temperature: float) 
     print("-" * 78)
     for category, scores in sorted(by_category.items()):
         print(f"  {category:26s} {statistics.mean(scores):5.0%}")
+    pairs = pairs_right(records)
+    if pairs:
+        print(f"  {'pairs, both right':26s} {statistics.mean(pairs):5.0%}")
+    tokens = sum(r["tokens"] for r in records)
+    print(f"  {'tokens per pass':26s} {tokens:6.0f}")
+    # A pass's own scores, so the spread shows how far to trust the mean.
+    passes = [statistics.mean(r["runs"][i]["score"] for r in records)
+              for i in range(repeat)]
+    if repeat > 1:
+        print(f"  {'each pass':26s} " + "  ".join(f"{p:.0%}" for p in passes))
     print(f"  \033[1m{'overall':26s} {overall:5.0%}\033[0m   "
           f"median {statistics.median([r['latency'] for r in records]):.1f}s, "
           f"{statistics.mean([r['tokens_per_second'] for r in records]):.1f} tok/s avg")
@@ -443,7 +529,12 @@ def summarise(model: str, records: list[dict], repeat: int, temperature: float) 
         "median_latency": statistics.median([r["latency"] for r in records]),
         "mean_tokens_per_second": statistics.mean(
             [r["tokens_per_second"] for r in records]),
+        "pairs_right": statistics.mean(pairs) if pairs else None,
+        "tokens_per_pass": tokens,
+        "passes": passes,
         "repeat": repeat,
+        "parallel": parallel,
+        "effort": effort,
         "temperature": temperature,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "tasks": records,
@@ -456,7 +547,7 @@ def dry_run(tasks: list[Task], verbose: bool) -> None:
     Catches the two authoring mistakes that otherwise look like a model failing:
     a context path that no longer exists, and a regex that cannot match.
     """
-    print(f"\n{'task':30s}{'category':18s}{'chars':>8s}{'~tokens':>9s}  checks")
+    print(f"\n{'task':38s}{'category':18s}{'chars':>8s}{'~tokens':>9s}  checks")
     print("-" * 78)
     problems = 0
     for task in tasks:
@@ -468,10 +559,14 @@ def dry_run(tasks: list[Task], verbose: bool) -> None:
                 except re.error as exc:
                     print(f"  \033[31mbad regex\033[0m {task.id}: {pattern!r}: {exc}")
                     problems += 1
-        print(f"{task.id:30s}{task.category:18s}{len(rendered):8d}"
-              f"{len(rendered) // 4:9d}  {len(task.checks)}")
+        # A pair's prompts are short: --verbose shows them whole, to read them
+        # against the answer.
+        answers = [c["equals"] for c in task.checks if c["kind"] == "verdict"]
+        print(f"{task.id:38s}{task.category:18s}{len(rendered):8d}"
+              f"{len(rendered) // 4:9d}  {answers[0] if answers else len(task.checks)}")
         if verbose:
-            print(f"\033[90m{rendered[:600]}\033[0m\n")
+            shown = rendered if answers else rendered[:600]
+            print(f"\033[90m{shown}\033[0m\n")
     print("-" * 78)
     print(f"{len(tasks)} tasks, "
           f"{sum(len(t.checks) for t in tasks)} checks, "
@@ -482,10 +577,13 @@ def dry_run(tasks: list[Task], verbose: bool) -> None:
 
 def compare(paths: list[Path]) -> None:
     reports = [json.loads(p.read_text()) for p in paths]
-    ids = [t["id"] for t in reports[0]["tasks"]]
+    ids = list(dict.fromkeys(t["id"] for r in reports for t in r["tasks"]))
     width = max(len(i) for i in ids) + 2
 
     print(f"\n{'task':{width}s}" + "".join(f"{r['model'][:18]:>20s}" for r in reports))
+    if any(r.get("effort") for r in reports):
+        print(f"{'effort':{width}s}"
+              + "".join(f"{r.get('effort') or 'served':>20s}" for r in reports))
     print("-" * (width + 20 * len(reports)))
     for task_id in ids:
         row = f"{task_id:{width}s}"
@@ -496,6 +594,13 @@ def compare(paths: list[Path]) -> None:
         print(row)
     print("-" * (width + 20 * len(reports)))
     print(f"{'overall':{width}s}" + "".join(f"{r['overall']:>19.0%} " for r in reports))
+    for key, name, form in (("pairs_right", "pairs, both right", ".0%"),
+                            ("tokens_per_pass", "tokens per pass", ".0f"),
+                            ("median_latency", "median seconds", ".1f")):
+        if any(r.get(key) is not None for r in reports):
+            print(f"{name:{width}s}" + "".join(
+                f"{format(r[key], form) if r.get(key) is not None else '-':>19s} "
+                for r in reports))
     print(f"{'tok/s':{width}s}"
           + "".join(f"{r['mean_tokens_per_second']:>19.1f} " for r in reports))
 
@@ -512,13 +617,20 @@ def main() -> None:
                         "(default: port-forward to svc/litellm)")
     parser.add_argument("--api-key", help="default: the llm/litellm master key")
     parser.add_argument("--tasks-file", type=Path, default=DEFAULT_TASKS)
+    parser.add_argument("--hard", action="store_const", dest="tasks_file",
+                        const=HARD_TASKS, help="the hard set, tasks-hard.yaml")
+    parser.add_argument("--effort", help="reasoning_effort to send, such as low "
+                        "or high (default: none, so the server's own)")
+    parser.add_argument("--parallel", type=int,
+                        help="requests at once. More finish sooner, but each is "
+                             "slower, so compare speeds at the same number")
     parser.add_argument("--task", action="append", default=[],
                         help="run only this task id (repeatable)")
     parser.add_argument("--category", action="append", default=[],
                         help="run only this category (repeatable)")
-    parser.add_argument("--repeat", type=int, default=1,
+    parser.add_argument("--repeat", type=int,
                         help="runs per task; >1 averages out sampling noise")
-    parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--temperature", type=float)
     parser.add_argument("--allow-cache", action="store_true",
                         help="let the proxy serve cached responses; off by "
                              "default because it fakes latency and hides "
@@ -545,6 +657,11 @@ def main() -> None:
         die("give at least one --model (or --compare some reports)")
 
     tasks = load_tasks(args.tasks_file, args.task, args.category)
+    # What the file's own `run:` says, unless the command line does.
+    run = {"repeat": 1, "parallel": 1, "temperature": 0.0,
+           **(yaml.safe_load(args.tasks_file.read_text()).get("run") or {}),
+           **{k: v for k in ("repeat", "parallel", "temperature")
+              if (v := getattr(args, k)) is not None}}
     if args.max_tokens:
         for task in tasks:
             task.max_tokens = args.max_tokens
@@ -559,22 +676,28 @@ def main() -> None:
     with litellm_connection(args.base_url, args.api_key) as (base_url, key):
         with httpx.Client(timeout=args.timeout) as client:
             reports = [
-                evaluate(client, base_url, key, model, tasks, args.repeat,
-                         args.temperature, args.verbose,
-                         no_cache=not args.allow_cache)
+                evaluate(client, base_url, key, model, tasks, run["repeat"],
+                         run["temperature"], args.verbose,
+                         no_cache=not args.allow_cache, effort=args.effort,
+                         parallel=run["parallel"])
                 for model in args.model
             ]
 
     written = []
     for report in reports:
-        safe = re.sub(r"[^\w.-]", "_", report["model"])
+        # The set and the effort are part of the name, so that eval:compare
+        # keeps the last report of each.
+        name = report["model"] + (f"@{args.effort}" if args.effort else "")
+        if args.tasks_file != DEFAULT_TASKS:
+            name = f"{args.tasks_file.stem.removeprefix('tasks-')}-{name}"
+        safe = re.sub(r"[^\w.@-]", "_", name)
         path = args.out / f"{stamp}-{safe}.json"
         path.write_text(json.dumps(report, indent=2))
         written.append(path)
 
     print()
     for path in written:
-        print(f"wrote {path.relative_to(REPO)}")
+        print(f"wrote {path}")
     if len(reports) > 1:
         compare(written)
 

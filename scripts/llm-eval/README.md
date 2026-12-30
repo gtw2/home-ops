@@ -9,15 +9,20 @@ have been useful on the day, which is not the same thing as scoring well on a
 public benchmark.
 
 ```sh
-task llm:eval MODEL=qwen3.8-flash-next        # score one model
-task llm:eval:compare                          # table of the last reports
-uv run scripts/llm-eval/eval.py --help         # everything else
+task llm:eval MODEL=qwen3.8-flash-next             # does it work here at all
+task llm:eval MODEL=qwen3.8-flash-next HARD=true   # which of two is better
+task llm:eval:compare [HARD=true]                  # table of the last reports
+uv run scripts/llm-eval/eval.py --help             # everything else
 ```
 
 No arguments are needed to reach the cluster: the script port-forwards to
 `svc/litellm` on a random local port and reads the master key out of the
 `llm/litellm` secret. Point it elsewhere with `--base-url` / `--api-key`, which
 is how you score a hosted model against the same tasks.
+
+There are two sets. `tasks.yaml` is the quick check described first.
+`tasks-hard.yaml` is for choosing between models that pass it, or between
+settings of one: see "The hard set".
 
 ## What it measures
 
@@ -29,7 +34,7 @@ is how you score a hosted model against the same tasks.
 | `hardware` | 1 | Strix Halo memory behaviour, which decides what we can run. |
 | `tool-use` | 1 | Emits a correct tool call. Fail this and no agent loop works. |
 | `structured-output` | 1 | Honours `response_format`. A caller parses this. |
-| `long-context` | 1 | ~66k tokens of real manifests, needles ~163k chars apart. |
+| `long-context` | 1 | ~150k tokens of real manifests. Grows with the repo: see Caveats. |
 
 Scores are the fraction of checks passed, averaged. Per-task partial credit is
 deliberate: "diagnosed the cause but proposed a poor fix" is a different result
@@ -45,10 +50,61 @@ Alongside the score, watch for:
   generous. See the budget note below.
 - **`answer truncated at max_tokens`** — raise `--max-tokens` and re-run; the
   score is not trustworthy.
-- **tok/s far above ~100 with sub-second latency** — you are reading a cached
-  response. The proxy caches in redis with a 300s TTL, so the script sends
-  `cache: {"no-cache": true}` on every request. `--allow-cache` turns that off,
-  and should stay off for anything you intend to compare.
+- **Hundreds of tok/s with sub-second latency** — you are reading a cached
+  response. LiteLLM here has reused an answer only when asked to since
+  2026-12-29, and the script sends `cache: {"no-cache": true}` anyway, for any
+  proxy that does. `--allow-cache` turns that off, and should stay off for
+  anything you intend to compare.
+
+## The hard set
+
+By 2026-12-29 the ten tasks no longer told good models apart: over nine reports
+from five models, four tasks scored 100% every time and three more in all but
+one. The hard set (`tasks-hard.yaml`) asks what kritika's models have to decide
+all day: is this review finding right about this code? The answer is one word,
+so nothing is scored by keyword.
+
+**Pairs.** Each of the 25 findings is asked about two versions of the code that
+differ in one place, so that it is right about one and wrong about the other. A
+model that agrees with everything, or doubts everything, gets 50%. Read these
+numbers together:
+
+- `finding-valid` low: it dismisses real bugs.
+- `finding-invalid` low: it raises false alarms.
+- `pairs, both right`: how often it told the two versions apart. Guessing gives
+  25%.
+
+It runs three passes with four requests at once and the server's own sampling
+(`run:` in the file), and prints each pass's score. Take a difference between
+two models seriously only when it is larger than the spread between passes.
+`--effort` sends `reasoning_effort`, to compare the levels of one model.
+
+`checked:` on each pair says how both answers were verified. All but one were
+run: the shell, jq, Python and SQL as they stand, the PromQL in promtool, the
+network policies on pods in the cluster. `secret-extra-keys` rests on the source
+of external-secrets. No answer was taken from a model.
+
+Expect to replace pairs. 21 more, and six questions about whole incidents, were
+written and dropped again because every model got them right every time.
+
+It asks what a model knows without looking anything up. kritika's reviewer can
+search the repo and read a tool's source, so a miss here need not be one there:
+Glimmer gets `empty-ingress-list` wrong every time, and got the same question
+right when it reviewed #2991.
+
+Results of 2026-12-29:
+
+| Model | Effort | Overall | Each pass | Valid | Invalid | Both right | Tokens per answer | Median |
+|---|---|---|---|---|---|---|---|---|
+| Muse Glimmer 1.5 30B (QEngine, 3090) | low | 74% | 72, 76, 74 | 71% | 77% | 56% | 325 | 3s |
+| | medium (served) | 84% | 82, 82, 88 | 80% | 88% | 73% | 904 | 9s |
+| | high | 87% | 88, 86, 86 | 85% | 88% | 77% | 2,210 | 25s |
+| | xhigh | 85% | 86, 84 | 82% | 88% | 76% | 3,185 | 26s |
+| Qwen3.8 Flash-Next (gufo, Framework) | as served | 80% | 78, 82, 80 | 71% | 89% | 64% | 545 | 24s |
+
+Glimmer ran with ten requests at once and Flash-Next with four, so the times are
+not those of a single request. The runs had nine more pairs, which all five got
+right every time; they are left out here.
 
 ## Two traps this harness had to be taught
 
@@ -59,7 +115,7 @@ recur in any home-grown eval:
 2048, `llama-strix-chat` scored **0% on every task** — each response came back
 with `content: ""` and `finish_reason: "length"`, having spent its entire
 allowance thinking. The model was fine; the harness was measuring whether it
-could finish reasoning in 2048 tokens. The default is now 8192, and an empty
+could finish reasoning in 2048 tokens. The default is now 20480, and an empty
 answer is reported as a distinct warning rather than silently scored zero.
 
 **A check must test the insight, not the wording.** The CSI task originally
@@ -85,7 +141,7 @@ Task fields: `id`, `category`, `prompt`, `checks`, and optionally `system`,
 
 Check kinds: `regex_all`, `regex_any`, `regex_none`, `json_valid`, `json_field`
 (`path` plus optional `equals`), and `tool_call` (`name` plus optional
-`arguments`).
+`arguments`). `verdict` is for pairs, which `tasks-hard.yaml` explains at its top.
 
 Guidelines that keep the scores meaningful:
 
@@ -104,10 +160,11 @@ a hosted model, so repo content in a prompt leaves the network.
 
 Against a local model nothing leaves the cluster. With `--base-url` pointed at a
 hosted provider, the prompts go to that provider - and the `long-context` task
-inlines **234 manifests, ~263KB** of this repo.
+inlines **360 manifests, ~560KB** of this repo (2026-12-29). The hard set sends
+only the snippets in its own file.
 
-Audited contents of that payload: no credentials, keys, tokens, JWTs or
-ciphertext of any kind. `context_globs` never matches `*.sops.yaml` or key
+Audited contents of that payload on 2026-09-08, when it was 234 manifests: no
+credentials, keys, tokens, JWTs or ciphertext of any kind. `context_globs` never matches `*.sops.yaml` or key
 material, and that exclusion is enforced in the loader rather than per task.
 
 It does contain **12 RFC1918 addresses** (the `10.10.40.0/24` node subnet) and
@@ -128,7 +185,10 @@ the manifest dump is not written to disk.
 
 - **10 tasks is a smoke test, not a benchmark.** It reliably separates "this
   model is usable here" from "this one is not". It will not resolve two good
-  models a few points apart — for that, raise `--repeat` and widen the set.
+  models a few points apart: use the hard set for that.
+- **`long-context` is not the same task from month to month.** It inlines the
+  repo as it is, which was 263KB when the baselines were made and 560KB on
+  2026-12-29. Compare it only between runs of the same day.
 - **Single-grader risk.** Regex checks reward stating the right thing and cannot
   tell a lucky keyword from real understanding. Skim responses with `--verbose`
   the first time you score a new model.
