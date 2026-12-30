@@ -55,6 +55,17 @@ spec:
       # metrics.emitScrapeAnnotations, or every target is scraped twice.
       inferencePodMonitor:
         enabled: true
+        # An engine that serves /metrics on a port of its own names it in the
+        # pod label metrics-port (spec.podLabels on its InferenceService), as
+        # QEngine does (litellm/app/muse-glimmer-1.5-30b-qengine.yaml). Without
+        # this its target, on the API port, would answer 404 and count as down.
+        relabelings:
+          - sourceLabels:
+              - __address__
+              - __meta_kubernetes_pod_label_metrics_port
+            regex: (.+):\d+;(\d+)
+            replacement: $1:$2
+            targetLabel: __address__
     grafana:
       dashboards:
         enabled: false

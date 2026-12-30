@@ -116,12 +116,12 @@ data:
                 refreshInterval: 15000
                 metrics:
                   - label: Requests
-                    query: sum({__name__=~"vllm:num_requests_running|llamacpp:requests_processing",model=~"llama-3090|llama-strix"}) or vector(0)
+                    query: sum({__name__=~"vllm:num_requests_running|llamacpp:requests_processing|qengine_active_sequences",model=~"llama-3090|llama-strix"}) or vector(0)
                   - label: Waiting
-                    query: sum({__name__=~"vllm:num_requests_waiting|llamacpp:requests_deferred",model=~"llama-3090|llama-strix"}) or vector(0)
+                    query: sum({__name__=~"vllm:num_requests_waiting|llamacpp:requests_deferred|qengine_queued_requests",model=~"llama-3090|llama-strix"}) or vector(0)
                   # Tokens written in the last 24 hours.
                   - label: Tower 24h
-                    query: sum(increase({__name__=~"vllm:generation_tokens_total|llamacpp:tokens_predicted_total",model="llama-3090"}[24h])) or vector(0)
+                    query: sum(increase({__name__=~"vllm:generation_tokens_total|llamacpp:tokens_predicted_total|qengine_generated_tokens_total",model="llama-3090"}[24h])) or vector(0)
                     refreshInterval: 60000
                     format:
                       type: number

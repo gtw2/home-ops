@@ -96,8 +96,9 @@ spec:
           # step's budget is tower's timeout plus this plus 2m: 27m of
           # agent.timeout's 90m.
           timeout: 15m
-        # Qwen4-35B-A3B on the tower's RTX 3090, through the same LiteLLM: the
-        # review model (llm/litellm/app/qwen4-35b-a3b.yaml). A provider of its
+        # Muse Glimmer 1.5 on the tower's RTX 3090, through the same LiteLLM: the
+        # review model (llm/litellm/app/muse-glimmer-1.5-30b-qengine.yaml, a
+        # trial since 2026-12-29 in place of Qwen4-35B-A3B). A provider of its
         # own so that review.fallback is on another provider: kritika's
         # gateway then runs the fallback itself, in a slot of litellm's
         # concurrency, so fallback steps cannot crowd the Framework's two
@@ -112,20 +113,18 @@ spec:
           # retry would only wait out its backoff before the step goes to the
           # fallback anyway.
           retries: 0
-          # llama-3090's two slots. They share one 262144-token KV cache
-          # (--kv-unified), and a review's prompt reached 162366 tokens over
-          # the 14 days to 2026-12-05 (45k median, 96k p90; 26 of 295 runs
-          # peaked above 114688). Tested with two ~150k prompts on 2026-12-05:
-          # when the first had finished, llama.cpp evicted its cache and the
-          # second carried on; with both still running, both got HTTP 500
-          # "Context size has been exceeded", no restart, nothing truncated.
-          # Either way the step falls back, so 2 keeps reviews as parallel as
-          # they were on the Framework, streams included.
+          # Not a limit of the engine: QEngine has 16 slots of up to 262144
+          # tokens in a pool of ~1.88M, and a review's prompt reached 170543
+          # over the 14 days to 2026-12-29 (44k median). But it reads new
+          # prompts one after the other, 55s for each of two at 120k, so a
+          # third review would mostly wait. 2 also keeps reviews as parallel
+          # as they are on the Framework, streams included.
           concurrency: 2
           # The slowest step it should see: Flash-Next's largest answer in
           # those 14 days, 13832 tokens, at the 3090's 44 tok/s (decode at
           # 218k), plus a 162k prompt prefilled anew at its ~3,000 tok/s, is
-          # ~6m. Shorter than litellm's, so a hung card leaves the fallback most of the step.
+          # ~6m. Shorter than litellm's, so a hung card leaves the fallback
+          # most of the step.
           timeout: 10m
         embedder:
           type: openai
@@ -149,23 +148,26 @@ spec:
         # A small embedder scores nearly everything above the 0.5 default.
         similarFloor: 0.7
       review:
-        # The 3090: about twice Flash-Next's decode at the prompt sizes reviews
-        # reach (74-95 tok/s at 33-78k against 37-42), and it scored 93% on
-        # scripts/llm-eval against Flash-Next's 89% baseline. Fallback is per
-        # step, not per review: each step tries this model first, and one that
-        # fails goes to the fallback. So a review that runs during a stream
-        # goes to Flash-Next step by step, and returns to the 3090 once the
-        # model is back (~90s after the last stream ends). Follow-ups run on
-        # this model too.
-        model: tower/qwen4-35b-a3b
+        # The 3090. Muse Glimmer scored 90% on scripts/llm-eval in one pass
+        # (2026-12-29), Qwen4 before it 92-93%, the same within the noise, and
+        # it is the stronger agent in independent tests (the model file's
+        # header). Whether it reviews better is what the trial is for.
+        # Fallback is per step, not per review: each step tries this model
+        # first, and one that fails goes to the fallback. So a review that runs
+        # during a stream goes to the Framework step by step, and returns to
+        # the 3090 once the model is back (~75s after the last stream ends:
+        # gpu-guard's 60s and the model's start). Follow-ups run on this model
+        # too.
+        model: tower/muse-glimmer-1.5-30b
         # The Framework's model by its real name: it moves with the active
         # file in llm/litellm/app/kustomization.yaml, as the key's scope does.
         fallback: litellm/qwen3.8-flash-next
         # No effort here: kritika sends review.effort to the fallback as well,
         # and xhigh took Flash-Next from 15s to 166s on the same prompt
         # (2026-12-05), so reviews during a stream would run into
-        # agent.timeout. Qwen4 runs at its template's default, high: xhigh
-        # lost reviews to runaway tool calls (llm/litellm/app/qwen4-35b-a3b.yaml).
+        # agent.timeout. Glimmer runs at the server's default, medium. Qwen4
+        # ran at its template's, high: xhigh lost reviews to runaway tool
+        # calls (llm/litellm/app/qwen4-35b-a3b.yaml).
         # Holds approval from high and critical changes. The default, low,
         # would hold it from routine updates: the rubric rates a minor of
         # anything shared, and any 0.x minor, at least medium. A repository's
@@ -239,9 +241,9 @@ spec:
         # 0.0.45 splits a diff over 64 KiB into up to 8 parts by default, each
         # taking another slot of the review model. That model was one llama.cpp
         # slot when this was set, so parts queued behind each other and ended
-        # the review incomplete. The review model is now the 3090's two slots
-        # (providers.tower), shared with memini and with one KV cache, so
-        # parts above 1 would take both and leave a second review waiting.
+        # the review incomplete. The review model now gets two calls at once
+        # (providers.tower.concurrency), so parts above 1 would take both and
+        # leave a second review waiting.
         parts: 1
       egress:
         # Where flate fetches this repository's chart sources, beyond the

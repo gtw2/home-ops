@@ -90,7 +90,7 @@ spec:
     # covers every error type: a refused connection while gpu-guard holds it
     # suspended, and one cut mid-request when it suspends it.
     model_group_retry_policy:
-      qwen4-35b-a3b:
+      muse-glimmer-1.5-30b:
         DefaultRetries: 0
   litellmSettings:
     success_callback:

@@ -81,16 +81,16 @@ spec:
             or on ()
             label_replace(vector(4), "text", "AI is working", "", "")
               and on () (
-                max(max_over_time({__name__=~"vllm:num_requests_running|llamacpp:requests_processing", model="llama-3090"}[1m])) > 0
+                max(max_over_time({__name__=~"vllm:num_requests_running|llamacpp:requests_processing|qengine_active_sequences", model="llama-3090"}[1m])) > 0
                 or on ()
-                sum(increase({__name__=~"vllm:generation_tokens_total|llamacpp:tokens_predicted_total", model="llama-3090"}[1m])) > 0
+                sum(increase({__name__=~"vllm:generation_tokens_total|llamacpp:tokens_predicted_total|qengine_generated_tokens_total", model="llama-3090"}[1m])) > 0
               )
             or on ()
             label_replace(vector(7), "text", "Nothing loaded", "", "")
               and on () (max(strata:live_state{model="llama-3090", state="unloaded"}) == 1)
             or on ()
             label_replace(vector(5), "text", "AI loaded, idle", "", "")
-              and on () (max({__name__=~"vllm:num_requests_running|llamacpp:requests_processing", model="llama-3090"}) >= 0)
+              and on () (max({__name__=~"vllm:num_requests_running|llamacpp:requests_processing|qengine_active_sequences", model="llama-3090"}) >= 0)
             or on ()
             label_replace(vector(6), "text", "AI is loading", "", "")
               and on () (

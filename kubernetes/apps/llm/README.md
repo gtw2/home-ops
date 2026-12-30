@@ -93,12 +93,13 @@ using the GPU. The card has moved into the cluster for game streaming
 `litellm/app/qwen3.6-35b-a3b.yaml` is the same model on the Framework, one of
 its options, not active.
 
-It serves again from the tower: `qwen4-35b-a3b` (Service `llama-3090`), up
-only while nobody is streaming. Two engines can serve it, one at a time
-(`litellm/app/kustomization.yaml`): llama.cpp
-(`litellm/app/qwen4-35b-a3b.yaml`) or Strata
-(`litellm/app/qwen4-35b-a3b-strata.yaml`). `games/gpu-guard` suspends it while any Lobby exists;
-see "Sharing the card with a model" in `games/games-on-whales/README.md`.
+It serves again from the tower (Service `llama-3090`), up only while nobody
+is streaming. Three options, one at a time (`litellm/app/kustomization.yaml`):
+`muse-glimmer-1.5-30b` on QEngine
+(`litellm/app/muse-glimmer-1.5-30b-qengine.yaml`), or `qwen4-35b-a3b` on
+Strata (`litellm/app/qwen4-35b-a3b-strata.yaml`) or llama.cpp
+(`litellm/app/qwen4-35b-a3b.yaml`). `games/gpu-guard` suspends it while any
+Lobby exists; see "Sharing the card with a model" in `games/games-on-whales/README.md`.
 What the workstation setup taught, and that setup follows:
 
 - **No retries for it.** LiteLLM never cools down a model group's only

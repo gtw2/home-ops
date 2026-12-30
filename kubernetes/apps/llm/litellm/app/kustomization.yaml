@@ -43,16 +43,21 @@ resources:
   # Service, llama-3090, and off the card while anyone streams
   # (games/games-on-whales/README.md, "Sharing the card with a model").
   #
-  # Exactly ONE of these two may be active: both are llm/llama-3090, serving
-  # Qwen4-35B-A3B UD-IQ4_XS as qwen4-35b-a3b, so clients, kritika and
-  # gpu-guard do not change with the swap. The same rule as above: move the
-  # comment, keep both files.
+  # Exactly ONE of these may be active: all are llm/llama-3090, so gpu-guard
+  # does not change with the swap. The same rule as above: move the comment,
+  # keep every file. Both Qwen4 files serve qwen4-35b-a3b. A swap to or from
+  # Glimmer changes the name clients call: move kritika's review.model,
+  # model_group_retry_policy in ./litellmproxy.yaml and the keys in
+  # ./virtualkeys in the same commit.
   #
-  #   ./qwen4-35b-a3b.yaml         llama.cpp  2 slots sharing 262144  ~20GiB RAM
-  #   ./qwen4-35b-a3b-strata.yaml  Strata     4 slots of 262144, MTP,  ~64-96GiB RAM
-  #                                           pictures
+  #   ./muse-glimmer-1.5-30b-qengine.yaml  QEngine    16 slots sharing ~1.88M   ~40GiB RAM
+  #                                                   tokens, drafts
+  #   ./qwen4-35b-a3b-strata.yaml          Strata     4 slots of 262144, MTP,   ~64-96GiB RAM
+  #                                                   pictures
+  #   ./qwen4-35b-a3b.yaml                 llama.cpp  2 slots sharing 262144    ~20GiB RAM
+  - ./muse-glimmer-1.5-30b-qengine.yaml
+  # - ./qwen4-35b-a3b-strata.yaml
   # - ./qwen4-35b-a3b.yaml
-  - ./qwen4-35b-a3b-strata.yaml
   # games/gpu-guard's access to it. Keep this while the guard runs, even with
   # the model commented out (the file's header says why).
   - ./gpu-guard-rbac.yaml
