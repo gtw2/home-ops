@@ -7,8 +7,9 @@
 #                              NemoChonk (low effort)   Flash-Next
 #   task llm:eval, one pass    84%                      85%
 #   decode, one request        37-47 tok/s              64-73 (median, real use)
-#   kritika's scorer           1 call: 215s, stopped    388 calls: 21.5s median,
-#                              at 8192 tokens, no       6 of them stopped there
+#   kritika's scorer           first 2 calls: one 82s,  388 calls: 21.5s median,
+#                              one stopped at 8192      6 of them stopped there
+#                              tokens after 215s, no
 #                              answer
 #   GPU memory in use          61GiB                    97GiB
 #   load                       10s                      62s

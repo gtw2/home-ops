@@ -79,7 +79,7 @@ spec:
           # load (load_completed sessions=2, 2026-10-17), so two reviews no
           # longer evict each other's context as they did on the one-slot
           # llama.cpp fork (148 such requests in 72h, 2026-10-07). Two at once
-          # run at ~25-42 tok/s each against ~37-42 alone (gufo file's table).
+          # run at ~25-42 tok/s each against ~37-42 alone.
           # The sessions are shared, so while two reviews run, Open WebUI and
           # the agents queue in gufo (--max-pending) rather than fail.
           # A provider key since 0.0.119, which removed limits.concurrency.
@@ -123,9 +123,9 @@ spec:
           # they were on the Framework, streams included.
           concurrency: 2
           # The slowest step it should see: Flash-Next's largest answer in
-          # those 14 days, 13832 tokens, at 44 tok/s (decode at 218k), plus a
-          # 162k prompt prefilled anew at ~3,000 tok/s, is ~6m. Shorter than
-          # litellm's, so a hung card leaves the fallback most of the step.
+          # those 14 days, 13832 tokens, at the 3090's 44 tok/s (decode at
+          # 218k), plus a 162k prompt prefilled anew at its ~3,000 tok/s, is
+          # ~6m. Shorter than litellm's, so a hung card leaves the fallback most of the step.
           timeout: 10m
         embedder:
           type: openai

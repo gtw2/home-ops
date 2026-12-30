@@ -11,8 +11,7 @@ llmkube/            # operator: Model + InferenceService CRDs, shared model cach
 litellm-operator/   # operator: LiteLLMProxy / LiteLLMModel / LiteLLMVirtualKey CRDs
 litellm/app/        # the proxy, its database, and the models it serves
   qwen3.8-flash-next-gufo.yaml  # Model + InferenceService + LiteLLMModel, the active model (gufo)
-  qwen3.8-flash-next.yaml  # the same model on the llama.cpp fork
-  nemochonk-nano-gufo.yaml # the other alternatives; kustomization.yaml picks one
+  nemochonk-nano-gufo.yaml # the alternatives; kustomization.yaml picks one
   qwen3.6-35b-a3b.yaml
   models/             #   LiteLLMModel for the backends that are not the Framework's model
   virtualkeys/        #   one API key per consumer; out-of-namespace ones pushed to 1Password
