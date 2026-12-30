@@ -145,7 +145,7 @@ spec:
   # and stops on SIGTERM, with the arguments below.
   runtime: generic
   # Built on CUDA 13.1, which the tower's 595.112.07 driver (13.2) supports.
-  image: ghcr.io/bpx03/qengine:2.7.2@sha256:d7cb96d03926e1be9d897a8933897b7eb764430aa768b54fb964d2214aed62c6
+  image: ghcr.io/bpx03/qengine:2.7.3@sha256:74eb84c2baf362848938cc76526f76a0985bcae684f89dd969f189b8ca33719a
   skipModelInit: true
   runtimeClassName: nvidia
   rolloutPolicy:
