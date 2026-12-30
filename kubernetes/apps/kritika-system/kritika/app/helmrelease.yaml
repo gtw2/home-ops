@@ -63,25 +63,25 @@ spec:
           privateKey: { env: GITHUB_APP_PRIVATE_KEY }
           webhookSecret: { env: GITHUB_APP_WEBHOOK_SECRET }
       providers:
-        # NemoChonk Nano on the Framework, through LiteLLM: the scorer's model,
-        # and the reviews' fallback while the 3090 (tower, below) is off the
-        # card.
+        # Flash-Next on the Framework, through LiteLLM: the scorer's model, and
+        # the reviews' fallback while the 3090 (tower, below) is off the card.
         # Local, so it reports no cost; tokens still count against the limits.
         litellm:
           type: openai
           baseUrl: http://litellm.llm.svc.cluster.local:4000/v1
           apiKey: { env: LITELLM_API_KEY }
-          # Few slots behind the proxy (gufo's 4 sessions, shared with every
+          # Few slots behind the proxy (gufo's 2 sessions, shared with every
           # other client): a busy server answers 5xx/429, which a retry
           # outlasts.
           retries: 2
-          # Model calls at once, per model: two of the four gufo sessions
-          # llama-strix serves under NemoChonk (nemochonk-nano-gufo.yaml),
-          # each with the full 262144-token context, so two reviews do not
-          # evict each other's context as they did on the one-slot llama.cpp
-          # fork (148 such requests in 72h, 2026-10-07), and Open WebUI and
-          # the agents keep two. Flash-Next has two sessions in all: with it
-          # back, two reviews queue everyone else in gufo (--max-pending).
+          # Model calls at once, per model: one per gufo session. llama-strix
+          # serves 2, each with the full 262144-token context reserved at
+          # load (load_completed sessions=2, 2026-10-17), so two reviews no
+          # longer evict each other's context as they did on the one-slot
+          # llama.cpp fork (148 such requests in 72h, 2026-10-07). Two at once
+          # run at ~25-42 tok/s each against ~37-42 alone.
+          # The sessions are shared, so while two reviews run, Open WebUI and
+          # the agents queue in gufo (--max-pending) rather than fail.
           # A provider key since 0.0.119, which removed limits.concurrency.
           # Stated so the sizing does not follow an upstream default: since
           # 0.0.125 a root provider that sets none gets 8.
@@ -100,7 +100,7 @@ spec:
         # review model (llm/litellm/app/qwen4-35b-a3b.yaml). A provider of its
         # own so that review.fallback is on another provider: kritika's
         # gateway then runs the fallback itself, in a slot of litellm's
-        # concurrency, so fallback steps cannot crowd the Framework's
+        # concurrency, so fallback steps cannot crowd the Framework's two
         # sessions. A fallback on the same provider goes out with the request
         # and takes no slot.
         tower:
@@ -122,11 +122,10 @@ spec:
           # Either way the step falls back, so 2 keeps reviews as parallel as
           # they were on the Framework, streams included.
           concurrency: 2
-          # The slowest step it should see: the largest answer in those 14
-          # days (Flash-Next's, then the review model), 13832 tokens, at 44
-          # tok/s (decode at 218k), plus a 162k prompt prefilled anew at
-          # ~3,000 tok/s, is ~6m. Shorter than
-          # litellm's, so a hung card leaves the fallback most of the step.
+          # The slowest step it should see: Flash-Next's largest answer in
+          # those 14 days, 13832 tokens, at the 3090's 44 tok/s (decode at
+          # 218k), plus a 162k prompt prefilled anew at its ~3,000 tok/s, is
+          # ~6m. Shorter than litellm's, so a hung card leaves the fallback most of the step.
           timeout: 10m
         embedder:
           type: openai
@@ -155,18 +154,18 @@ spec:
         # scripts/llm-eval against Flash-Next's 89% baseline. Fallback is per
         # step, not per review: each step tries this model first, and one that
         # fails goes to the fallback. So a review that runs during a stream
-        # goes to the Framework step by step, and returns to the 3090 once the
+        # goes to Flash-Next step by step, and returns to the 3090 once the
         # model is back (~90s after the last stream ends). Follow-ups run on
         # this model too.
         model: tower/qwen4-35b-a3b
         # The Framework's model by its real name: it moves with the active
         # file in llm/litellm/app/kustomization.yaml, as the key's scope does.
-        fallback: litellm/nemochonk-nano
+        fallback: litellm/qwen3.8-flash-next
         # No effort here: kritika sends review.effort to the fallback as well,
-        # and xhigh took Flash-Next, the fallback until 2026-12-29, from 15s
-        # to 166s on the same prompt (2026-12-05), so reviews during a stream
-        # would run into agent.timeout. Qwen4 runs at its template's default,
-        # high: xhigh lost reviews to runaway tool calls (llm/litellm/app/qwen4-35b-a3b.yaml).
+        # and xhigh took Flash-Next from 15s to 166s on the same prompt
+        # (2026-12-05), so reviews during a stream would run into
+        # agent.timeout. Qwen4 runs at its template's default, high: xhigh
+        # lost reviews to runaway tool calls (llm/litellm/app/qwen4-35b-a3b.yaml).
         # Holds approval from high and critical changes. The default, low,
         # would hold it from routine updates: the rubric rates a minor of
         # anything shared, and any 0.x minor, at least medium. A repository's
@@ -186,20 +185,20 @@ spec:
       # The scorer's budget: tuning.worker.confidenceTimeout below, the wait
       # for a slot (providers.litellm.concurrency, shared with the reviews'
       # fallback steps) included, and 4096 output tokens, thinking included, which is fixed
-      # in code. Probed on Flash-Next, 2026-10-29, with kritika's prompt
-      # through LiteLLM, gufo otherwise idle, on four real PRs: 10-47s and at most 1425
+      # in code. Probed 2026-10-29 with kritika's prompt through LiteLLM,
+      # gufo otherwise idle, on four real PRs: 10-47s and at most 1425
       # tokens, the 47s on #1925, the longest description of #1853-#2004
       # (23k prompt tokens).
       confidence:
-        # No effort, so gufo's --reasoning-effort low. On Flash-Next, none ran
-        # 2-5x faster but rated the Node 24 -> 26 major (#1980) high risk, not
-        # medium; qwen3.6 on the 3090 called it a digest update, low.
-        # The Framework's model, not the review model: a second model judging
-        # the review's account is a more independent check than the reviewer
+        # No effort, so gufo's --reasoning-effort low. none ran 2-5x faster
+        # but rated the Node 24 -> 26 major (#1980) high risk, not medium;
+        # qwen3.6 on the 3090 called it a digest update, low.
+        # Flash-Next, not the review model: a second model judging the
+        # review's account is a more independent check than the reviewer
         # grading itself. Its calls are small (prompts 6k at the median, 29k
         # at most over the 14 days to 2026-12-05), and it stays up while
         # anyone streams.
-        model: litellm/nemochonk-nano
+        model: litellm/qwen3.8-flash-next
         # 4, not the default 5: no P0 or P1 still approves, and a concern of
         # the scorer's own lowers the score and shows in its reason without
         # holding the approval.

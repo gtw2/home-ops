@@ -5,9 +5,9 @@
 # Scoped like kritika's, not open-webui's: a key outside the cluster should
 # name its models, so a new model is not handed out by default.
 #
-# maxParallelRequests 1 is the one limit that matters. gufo serves four
-# sessions (--sessions 4 in nemochonk-nano-gufo.yaml); a friend's agent loop
-# could hold them all, which would queue Open WebUI behind it. rpmLimit
+# maxParallelRequests 1 is the one limit that matters. gufo serves two
+# sessions (--sessions 2 in qwen3.8-flash-next-gufo.yaml); a friend's agent
+# loop could hold both, which would queue Open WebUI behind it. rpmLimit
 # bounds the tight retry loops agent clients fall into. No tpmLimit: an
 # agent's prompt alone can be tens of thousands of tokens, so any value that
 # lets one turn through says nothing about throughput.
@@ -26,7 +26,7 @@
 #   secretName: litellm-key-friend-<name>
 #   secretKey: api-key
 #   models:
-#     - nemochonk-nano
+#     - qwen3.8-flash-next
 #   maxParallelRequests: 1
 #   rpmLimit: 30
 # ---

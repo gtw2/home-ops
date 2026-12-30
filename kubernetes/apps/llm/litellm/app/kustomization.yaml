@@ -16,10 +16,8 @@ resources:
   #
   # Exactly ONE of these may be active: each runs as the Service llama-strix
   # on the Framework's one GPU. Each also carries its LiteLLMModel under the
-  # model's real name, so /v1/models always says what is loaded. Both
-  # Flash-Next files publish qwen3.8-flash-next, so swapping engines changes
-  # nothing for clients. Swapping to another model changes the name they call:
-  # move kritika, memini, Open WebUI's task model and the keys in ./virtualkeys
+  # model's real name, so /v1/models always says what is loaded. Swapping to
+  # another model changes the name clients call: move kritika, memini, Open WebUI's task model and the keys in ./virtualkeys
   # to it in the same commit.
   #
   # To change models, or to roll back, move the comment - do not revert the
@@ -29,19 +27,17 @@ resources:
   # operation; the weights of every option stay cached on the node, so going
   # back costs one reconcile and no re-download.
   #
-  #   ./qwen3.8-flash-next.yaml       Flash-Next       llama.cpp fork  IQ4_NL      ~93.4GiB
   #   ./qwen3.8-flash-next-gufo.yaml  Flash-Next       gufo            UD-Q4_K_XL  ~103.6GiB
   #   ./nemochonk-nano-gufo.yaml      NemoChonk Nano   gufo            UD-Q4_K_XL  ~56.2GiB
   #   ./qwen3.6-35b-a3b.yaml          Qwen3.6-35B-A3B  llama.cpp       UD-Q4_K_XL  ~22.9GiB
   #
-  # The gufo option needs the BIOS carve-out at its minimum (docs/talos.md);
-  # its header says why, and how its weights got onto the node.
+  # Flash-Next on gufo needs the BIOS carve-out at its minimum
+  # (docs/talos.md).
   #
   # Files are named for the model they serve, not the service name, so the
   # line below says what is actually running.
-  # - ./qwen3.8-flash-next.yaml
-  # - ./qwen3.8-flash-next-gufo.yaml
-  - ./nemochonk-nano-gufo.yaml
+  - ./qwen3.8-flash-next-gufo.yaml
+  # - ./nemochonk-nano-gufo.yaml
   # - ./qwen3.6-35b-a3b.yaml
   # The tower's RTX 3090, beside whichever model the Framework runs: its own
   # Service, llama-3090, and off the card while anyone streams
