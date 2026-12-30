@@ -19,7 +19,8 @@ resources:
   # model's real name, so /v1/models always says what is loaded. Both
   # Flash-Next files publish qwen3.8-flash-next, so swapping engines changes
   # nothing for clients. Swapping to another model changes the name they call:
-  # move kritika, memini and the keys in ./virtualkeys to it in the same commit.
+  # move kritika, memini, Open WebUI's task model and the keys in ./virtualkeys
+  # to it in the same commit.
   #
   # To change models, or to roll back, move the comment - do not revert the
   # commit. The manifests are meant to stay in the tree: a revert would also
@@ -30,6 +31,7 @@ resources:
   #
   #   ./qwen3.8-flash-next.yaml       Flash-Next       llama.cpp fork  IQ4_NL      ~93.4GiB
   #   ./qwen3.8-flash-next-gufo.yaml  Flash-Next       gufo            UD-Q4_K_XL  ~103.6GiB
+  #   ./nemochonk-nano-gufo.yaml      NemoChonk Nano   gufo            UD-Q4_K_XL  ~56.2GiB
   #   ./qwen3.6-35b-a3b.yaml          Qwen3.6-35B-A3B  llama.cpp       UD-Q4_K_XL  ~22.9GiB
   #
   # The gufo option needs the BIOS carve-out at its minimum (docs/talos.md);
@@ -38,7 +40,8 @@ resources:
   # Files are named for the model they serve, not the service name, so the
   # line below says what is actually running.
   # - ./qwen3.8-flash-next.yaml
-  - ./qwen3.8-flash-next-gufo.yaml
+  # - ./qwen3.8-flash-next-gufo.yaml
+  - ./nemochonk-nano-gufo.yaml
   # - ./qwen3.6-35b-a3b.yaml
   # The tower's RTX 3090, beside whichever model the Framework runs: its own
   # Service, llama-3090, and off the card while anyone streams
