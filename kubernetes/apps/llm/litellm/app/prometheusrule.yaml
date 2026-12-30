@@ -3,8 +3,9 @@
 #
 # One set of names for what every inference engine reports, so dashboards and
 # rules read llm:* and do not change with the engine. Read by the Local AI
-# dashboard (./dashboard/local-ai.json) and Games and AI
-# (games/games-on-whales/app: its status rules and dashboard).
+# dashboard (./dashboard/local-ai.json), Games and AI
+# (games/games-on-whales/app: its status rules and dashboard) and homepage's
+# Local AI tile (default/homepage/app/configmap.yaml).
 #
 # A new engine: add its metric to each list below, and nothing else. Until
 # then its panels in "Inside the engines" are empty and homepage shows the
