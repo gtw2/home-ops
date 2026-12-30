@@ -83,7 +83,8 @@ spec:
     key: litellm-routing.json
 ---
 # Written here rather than vendored: the Strata engine on the 3090
-# (qwen4-35b-a3b-strata.yaml). llama-server still covers the llama.cpp
+# (qwen4-35b-a3b-strata.yaml), so it is empty while Glimmer runs there on
+# QEngine, which has a page of its own on port 9393. llama-server still covers the llama.cpp
 # services (llama-strix, memini-rerank, toolhive-embed), so both stay.
 #
 # The speed panels read Strata's per-request gauges (strata:last_decode_tok_s,

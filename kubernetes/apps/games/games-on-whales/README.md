@@ -592,13 +592,14 @@ From upstream, the reference and the Fenrir source, not yet seen here:
 
 ## Sharing the card with a model
 
-While nobody is streaming, the 3090 serves Qwen4-35B-A3B, which clients
-call as `qwen4-35b-a3b` through LiteLLM. When someone launches an App in
+While nobody is streaming, the 3090 serves a model: Muse Glimmer 1.5 30B,
+which clients call as `muse-glimmer-1.5-30b` through LiteLLM. When someone launches an App in
 Moonlight, the model leaves the card before the game starts. When the last
 session is quit, it comes back.
 
-The model lives with the others, in `llm/litellm/app/qwen4-35b-a3b.yaml`
-(Service `llm/llama-3090`). Its claim template, `tower-gpu`, is beside the
+The model lives with the others, in
+`llm/litellm/app/muse-glimmer-1.5-30b-qengine.yaml` (Service
+`llm/llama-3090`; the other options are in the kustomization beside it). Its claim template, `tower-gpu`, is beside the
 Framework's in `llm/llmkube/app/resourceclaim.yaml`. What moves it off the
 card is here in `gpu-guard/`, reconciled by its own Kustomization,
 `games-on-whales-gpu-guard` in `ks.yaml`. The guard's access to `llm` is
@@ -666,7 +667,7 @@ kubectl -n games patch pod <profile>-<app>-0 --type=strategic \
 The policy fails open: when the API server cannot run it, the pod is created
 without the gate.
 
-**Turning it off.** Comment out `./qwen4-35b-a3b.yaml` in
+**Turning it off.** Comment out the 3090's active model in
 `llm/litellm/app/kustomization.yaml`. The guard then finds no
 InferenceService and releases each gate as soon as the model's pod is gone.
 To remove the guard as well, comment out `games-on-whales-gpu-guard` in

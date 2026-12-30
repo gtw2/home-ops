@@ -527,7 +527,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase({__name__=~\"vllm:generation_tokens_total|llamacpp:tokens_predicted_total\", model=\"llama-3090\"}[5m])) or vector(0)",
+          "expr": "sum(increase({__name__=~\"vllm:generation_tokens_total|llamacpp:tokens_predicted_total|qengine_generated_tokens_total\", model=\"llama-3090\"}[5m])) or vector(0)",
           "legendFormat": "Tower",
           "refId": "A",
           "range": true,
