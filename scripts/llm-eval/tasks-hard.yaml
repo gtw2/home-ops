@@ -1,0 +1,600 @@
+---
+# The hard set. tasks.yaml tells whether a model works here at all; this one is
+# for choosing between models that do. README.md, "The hard set".
+#
+# Each entry is one review finding and two versions of the code it is about:
+# `code`, for which the finding is `truth`, and the same code after `flip`, for
+# which it is the opposite. A model that always agrees with a finding, or always
+# doubts it, gets half. The answer is one word on the last line, so nothing is
+# scored by keyword.
+#
+# `source` is the pull request where kritika made the finding, right or wrong,
+# or the file that taught us the trap; "own" is a trap of the same kind.
+# `checked` says how both answers were verified: by running that code, or, where
+# it says so, against the tool's source or documentation.
+#
+# Adding a pair: the finding has to be true for one version and false for the
+# other exactly as worded, and no comment may give it away. Run both. Entries
+# that every model gets right every time measure nothing: leave them out.
+
+run:
+  repeat: 3
+  parallel: 4
+  # null: send no temperature, so the model is sampled the way clients get it.
+  temperature: null
+
+tasks:
+
+  # ---------------------------------------------------------- PromQL and alerts
+
+  - pair: promql-comparison-value
+    source: "#2989"
+    checked: promtool test rules, 130 > 0 is 130 and 130 > bool 0 is 1
+    finding: |
+      The denominator is a comparison, so it is 1 whenever prompts are being
+      read. The panel therefore shows reused tokens per second, not a share
+      between 0 and 1.
+    code: |
+      # Grafana panel "Share of prompts reused", unit: percent (0.0-1.0)
+      sum(rate(llm:prompt_tokens_reused_total{service="llama-3090"}[5m]))
+        / (sum(rate(llm:prompt_tokens_total{service="llama-3090"}[5m])) > 0)
+    truth: invalid
+    flip:
+      - old: "> 0)"
+        new: "> bool 0)"
+
+  - pair: alert-when-exporter-is-gone
+    source: "#2531"
+    checked: promtool test rules, with the series ending
+    finding: |
+      When the exporter itself is down (its pod is crash-looping, say), there
+      are no `ipmi_up` series at all, and none of these rules ever fires.
+    code: |
+      groups:
+        - name: ipmi-exporter.rules
+          rules:
+            # Every collector fails while the BMC answers ping.
+            - alert: IpmiCollectorsAllFailing
+              expr: |-
+                max(ipmi_up{instance="bmc.internal"}) == 0
+                and on() (max(probe_success{job="bmc_probe"}) == 1)
+              for: 5m
+              labels: {severity: critical}
+
+            - alert: IpmiSensorsUnreadable
+              expr: ipmi_up{instance="bmc.internal", collector="ipmi"} == 0
+              for: 15m
+              labels: {severity: warning}
+
+            - alert: IpmiExporterGone
+              expr: count(ipmi_up{instance="bmc.internal"}) == 0
+              for: 15m
+              labels: {severity: warning}
+    truth: valid
+    flip:
+      - old: 'expr: count(ipmi_up{instance="bmc.internal"}) == 0'
+        new: 'expr: absent(ipmi_up{instance="bmc.internal"})'
+
+  - pair: one-sided-label
+    source: "#2467"
+    checked: promtool test rules, queue 20 against capacity 10
+    finding: |
+      Since the update, the queue metric has an `alertmanager` label and the
+      capacity metric has not. The two sides no longer match, so the alert
+      cannot fire even when a queue is over its capacity.
+    code: |
+      # Series since the update, as Prometheus shows them:
+      #   prometheus_notifications_queue_length{job="prometheus", alertmanager="am-0"}
+      #   prometheus_notifications_queue_length{job="prometheus", alertmanager="am-1"}
+      #   prometheus_notifications_queue_capacity{job="prometheus"}
+      - alert: NotificationQueueFull
+        expr: |-
+          prometheus_notifications_queue_length
+            > prometheus_notifications_queue_capacity
+        for: 5m
+    truth: valid
+    flip:
+      - old: "> prometheus_notifications_queue_capacity\n"
+        new: "> ignoring(alertmanager) group_left prometheus_notifications_queue_capacity\n"
+
+  - pair: unless-with-other-labels
+    source: own
+    checked: promtool test rules
+    finding: |
+      A node that is in maintenance still raises NodeDown.
+    code: |
+      # Series:
+      #   up{job="node-exporter", node="tower", instance="10.0.0.20:9100"}
+      #   maintenance{node="tower"}   (1 while in maintenance, else absent)
+      - alert: NodeDown
+        expr: up{job="node-exporter"} == 0 unless maintenance == 1
+        for: 5m
+    truth: valid
+    flip:
+      - old: "unless maintenance"
+        new: "unless on (node) maintenance"
+
+  - pair: vector-zero-extra-series
+    source: own
+    checked: promtool test rules
+    finding: |
+      This panel shows one line too many: next to the pods there is always a
+      line without a name, at 0, also while every pod reports.
+    code: |
+      # Grafana panel "Requests in progress", one line per pod
+      sum by (pod) (llm:requests_running) or vector(0)
+    truth: valid
+    flip:
+      - old: "or vector(0)"
+        new: "or on () vector(0)"
+
+  - pair: count-label-values
+    source: own
+    checked: promtool test rules, 1 node up of 4 counts 1, and 4 with bool
+    finding: |
+      With three of the four nodes down, this alert does not fire.
+    code: |
+      # node_ready{node="..."} is 1 for a ready node and 0 for one that is down.
+      # There are four nodes.
+      - alert: MostNodesDown
+        expr: count(node_ready == 1) < 2
+        for: 5m
+    truth: invalid
+    flip:
+      - old: "count(node_ready == 1) < 2"
+        new: "count(node_ready == bool 1) < 2"
+
+  - pair: inhibit-across-names
+    source: "#2493"
+    checked: both rules in Alertmanager 0.28, which sent two notifications and one
+    finding: |
+      When a drive goes straight from normal to above its limit, both alerts
+      start firing together and the inhibit rule does not hold the warning
+      back, so one hot drive sends two notifications.
+    code: |
+      # Alerts (both carry the device, instance and namespace labels)
+      - alert: SmartDeviceHighTemperature
+        expr: drive_temperature > (drive_temperature_limit - 10)
+        for: 5m
+        labels: {severity: warning}
+      - alert: SmartDeviceTemperatureAtLimit
+        expr: drive_temperature >= drive_temperature_limit
+        for: 5m
+        labels: {severity: critical}
+
+      # Alertmanager. Both severities go to the same receiver, group_wait 30s.
+      inhibitRules:
+        - equal: ["alertname", "namespace"]
+          sourceMatch:
+            - {name: severity, value: critical, matchType: =}
+          targetMatch:
+            - {name: severity, value: warning, matchType: =}
+    truth: valid
+    flip:
+      - old: 'equal: ["alertname", "namespace"]'
+        new: 'equal: ["device", "instance"]'
+
+  # ---------------------------------------------------------------------- shell
+
+  - pair: substitution-trailing-space
+    source: "#2519"
+    checked: sh and bash, with a stand-in for kubectl
+    finding: |
+      When a person sets `suspend: true` by hand there is no annotation, so
+      kubectl prints `true` and a space. That space does not survive into
+      `state`, `${state#* }` then returns the whole string, and `marked`
+      becomes `true`. The guard takes the suspend for its own and starts the
+      model again 60 seconds after the last Lobby.
+    code: |
+      state=$(kubectl -n "$MODEL_NS" get "$RES" "$ISVC" \
+          -o "jsonpath={.spec.suspend} {.metadata.annotations.example\.io/suspended-by-guard}")
+      suspended=${state%% *}
+      marked=${state#* }
+
+      if [ -n "$lobbies" ]; then
+          idle_since=
+          if [ "$suspended" != true ]; then
+              patch "{\"metadata\":{\"annotations\":{\"$MARK\":\"true\"}},\"spec\":{\"suspend\":true}}"
+          fi
+      elif [ "$suspended" = true ] && [ "$marked" = true ]; then
+          now=$(date +%s)
+          [ -n "$idle_since" ] || idle_since=$now
+          if [ $((now - idle_since)) -ge 60 ]; then
+              patch "{\"metadata\":{\"annotations\":{\"$MARK\":null}},\"spec\":{\"suspend\":false}}"
+          fi
+      fi
+    truth: invalid
+    flip:
+      - old: 'suspended-by-guard}")'
+        new: 'suspended-by-guard}" | xargs)'
+
+  - pair: errexit-in-function
+    source: own, from the script in "#2492"
+    checked: bash 5.3
+    finding: |
+      Without VAULT set, the script stops inside `load_args` and prints
+      nothing: the `[[ ... ]]` test fails, and `set -e` ends the script.
+    code: |
+      #!/bin/bash
+      set -euo pipefail
+      expires=${EXPIRES:-7d}
+
+      load_args() {
+        share_args=(--expires-in "$expires")
+        vault_args=()
+        [[ -n ${VAULT:-} ]] && vault_args=(--vault "$VAULT")
+      }
+
+      load_args
+      echo "creating the item"
+    truth: valid
+    flip:
+      - old: |2
+            share_args=(--expires-in "$expires")
+            vault_args=()
+            [[ -n ${VAULT:-} ]] && vault_args=(--vault "$VAULT")
+        new: |2
+            vault_args=()
+            [[ -n ${VAULT:-} ]] && vault_args=(--vault "$VAULT")
+            share_args=(--expires-in "$expires")
+
+  - pair: grep-quits-early
+    source: own
+    checked: bash 5.3, on a log of 200,000 lines
+    finding: |
+      With a long log, this can report "not ready" although the log does have
+      a line with "ready".
+    code: |
+      #!/bin/bash
+      set -o pipefail
+      if kubectl logs deploy/model | grep -q ready; then
+        echo "ready"
+      else
+        echo "not ready"
+      fi
+    truth: valid
+    flip:
+      - old: "grep -q ready"
+        new: "grep ready >/dev/null"
+
+  - pair: event-loop-cost
+    source: "#2932"
+    checked: bash, 7 runs against 1 for six events
+    finding: |
+      While a game plays, PulseAudio sends several events a second like
+      "Event 'change' on sink-input #12", for streams that already exist. Each
+      of these makes the loop run `move_streams`, which starts two `pactl` and
+      two `jq` processes.
+    code: |
+      move_streams() {
+        local sink id
+        sink=$(pactl -f json list short sinks |
+          jq --arg name "$PULSE_SINK" '.[] | select(.name == $name) | .index')
+        [ -n "$sink" ] || return 0
+        pactl -f json list sink-inputs |
+          jq -r --argjson sink "$sink" '.[] | select(.sink != $sink) | .index' |
+          while read -r id; do pactl move-sink-input "$id" "$PULSE_SINK"; done
+      }
+
+      # Runs for the whole session. The outer loop reconnects.
+      while true; do
+        move_streams
+        checked=$SECONDS
+        pactl subscribe | while read -r -t 30 event || [ $? -gt 128 ]; do
+          if [[ $event == *"'new' on sink-input"* ]] || ((SECONDS - checked >= 30)); then
+            move_streams
+            checked=$SECONDS
+          fi
+        done
+        sleep 5
+      done
+    truth: invalid
+    flip:
+      - old: "if [[ $event == *\"'new' on sink-input\"* ]] || ((SECONDS - checked >= 30)); then"
+        new: "if [[ $event == *\"on sink-input\"* ]] || ((SECONDS - checked >= 30)); then"
+
+  # -------------------------------------------------------------- jq and Python
+
+  - pair: jq-no-match
+    source: "#2546"
+    checked: jq 1.8, on two sample threads
+    finding: |
+      A thread whose first comment has no severity badge disappears from
+      `open`, because `capture` yields nothing for it. Its reply is then never
+      posted.
+    code: |
+      # {"<thread id>": "<severity digit>"} for each open thread. The replies
+      # are then filtered with: select(.thread as $t | $open | has($t))
+      open=$(jq -c '[ .data.nodes[]
+                      | select(.isResolved | not)
+                      | { key: .id,
+                          value: (((.comments.nodes[0].body // "")
+                                   | capture("alt=\"P(?<p>[0-9])\"").p) // "") } ]
+                    | from_entries' threads.json)
+    truth: invalid
+    flip:
+      - old: |-
+          value: (((.comments.nodes[0].body // "")
+                                       | capture("alt=\"P(?<p>[0-9])\"").p) // "") } ]
+        new: |-
+          value: ((.comments.nodes[0].body // "")
+                                      | capture("alt=\"P(?<p>[0-9])\"").p) } ]
+
+  - pair: second-reply
+    source: "#2628"
+    checked: jq, on a thread with a reply and one without
+    finding: |
+      When `our_head` is true, a thread that an earlier run of this workflow
+      already answered passes these filters and gets a second reply.
+    code: |
+      # Findings are written by dc-clanker. This workflow answers in their
+      # threads as github-actions. our_head: the branch's head is a commit that
+      # this workflow made, which can outdate the threads it fixed.
+      open=$(gh api graphql --input query.json |
+        jq -c --argjson our_head "$our_head" '[ .data.nodes[]
+             | select(.isResolved | not)
+             | select((.isOutdated | not) or $our_head)
+             | select(.comments.nodes | all(.author.login == "dc-clanker"))
+             | .id ]')
+    truth: invalid
+    flip:
+      - old: 'select(.comments.nodes | all(.author.login == "dc-clanker"))'
+        new: 'select(.comments.nodes[0].author.login == "dc-clanker")'
+
+  - pair: generator-used-twice
+    source: own
+    checked: Python 3
+    finding: |
+      The report leaves out the first refused thread.
+    code: |
+      def report(replies):
+          refused = (r["thread"] for r in replies if not r.get("edits"))
+          if not any(refused):
+              return "nothing refused"
+          return "refused: " + ", ".join(refused)
+    truth: valid
+    flip:
+      - old: '(r["thread"] for r in replies if not r.get("edits"))'
+        new: '[r["thread"] for r in replies if not r.get("edits")]'
+
+  # --------------------------------------------- Kubernetes, Helm, Flux, Cilium
+
+  - pair: secret-extra-keys
+    source: "#2825"
+    checked: external-secrets' template code (MergePolicyMerge)
+    finding: |
+      The `dune` item also holds SERVER_PASSWORD and ADMIN_PASSWORD. Extracting
+      it puts them in `authentik-secret`, and so in the environment of every
+      authentik pod.
+    code: |
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: authentik
+      spec:
+        secretStoreRef: {kind: ClusterSecretStore, name: onepassword}
+        target:
+          name: authentik-secret   # the authentik pods load it with envFrom
+          template:
+            engineVersion: v2
+            data:
+              AUTHENTIK_SECRET_KEY: "{{ .AUTHENTIK_SECRET_KEY }}"
+              BLUEPRINT_DUNE_CONSOLE_CLIENT_SECRET: "{{ .CONSOLE_OIDC_CLIENT_SECRET }}"
+        dataFrom:
+          - extract: {key: authentik}
+          - extract: {key: dune}
+    truth: invalid
+    flip:
+      - old: "engineVersion: v2\n"
+        new: "engineVersion: v2\n      mergePolicy: Merge\n"
+
+  - pair: same-tag-new-build
+    source: kubernetes/apps/default/warden
+    checked: server-side dry run, the imagePullPolicy each tag gets
+    finding: |
+      After a new build is pushed under the same tag, restarting the pod on the
+      same node keeps running the old build.
+    code: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: warden}
+      spec:
+        replicas: 1
+        selector: {matchLabels: {app: warden}}
+        template:
+          metadata: {labels: {app: warden}}
+          spec:
+            containers:
+              - name: app
+                image: ghcr.io/example/warden:main
+                envFrom:
+                  - configMapRef: {name: warden}
+    truth: valid
+    flip:
+      - old: "warden:main"
+        new: "warden:latest"
+
+  - pair: memory-limit-only
+    source: "#2449"
+    checked: server-side dry run
+    finding: |
+      The scheduler sets aside 4Gi of a node's memory for this container,
+      although it uses about 1Gi.
+    code: |
+      # p95 1037Mi over 14 days; large videos need more for a while.
+      resources:
+        requests:
+          cpu: 100m
+        limits:
+          memory: 4Gi
+    truth: valid
+    flip:
+      - old: "cpu: 100m\n"
+        new: "cpu: 100m\n    memory: 1Gi\n"
+
+  - pair: file-mode-number
+    source: own
+    checked: server-side dry run, the mode as Kubernetes stores it
+    finding: |
+      The key file does not get the mode that the comment says: its group can
+      write to it, and that is not read-only for the owner.
+    code: |
+      volumes:
+        - name: ssh-key
+          secret:
+            secretName: backup-ssh-key
+            # Read-only for the owner, or ssh refuses the key.
+            defaultMode: 400
+    truth: valid
+    flip:
+      - old: "defaultMode: 400"
+        new: "defaultMode: 0400"
+
+  - pair: env-order
+    source: own
+    checked: a pod with the password from a Secret
+    finding: |
+      The app gets a DATABASE_URL with the text `$(DB_PASSWORD)` in it instead
+      of the password.
+    code: |
+      env:
+        - name: DATABASE_URL
+          value: postgres://app:$(DB_PASSWORD)@db.default.svc:5432/app
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef: {name: db, key: password}
+    truth: valid
+    flip:
+      - old: |2
+            - name: DATABASE_URL
+              value: postgres://app:$(DB_PASSWORD)@db.default.svc:5432/app
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: db, key: password}
+        new: |2
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: db, key: password}
+            - name: DATABASE_URL
+              value: postgres://app:$(DB_PASSWORD)@db.default.svc:5432/app
+
+  - pair: tag-of-digits
+    source: own
+    checked: helm template (4.3), 8412035 unquoted becomes 8.412035e+06
+    finding: |
+      The Deployment gets an image tag that is not the one in values.yaml.
+    code: |
+      # values.yaml. The tag is the commit the image was built from.
+      image:
+        repository: ghcr.io/example/app
+        tag: 8412035
+
+      # templates/deployment.yaml
+      image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+    truth: valid
+    flip:
+      - old: "tag: 8412035"
+        new: 'tag: "8412035"'
+
+  - pair: flux-substitution
+    source: own
+    checked: flux envsubst
+    finding: |
+      The archive does not end up in the user's home directory, but in the root
+      of the file system.
+    code: |
+      # The Flux Kustomization that applies this has a postBuild.substituteFrom,
+      # as every app here. HOME is not one of its variables.
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: backup-script}
+      data:
+        backup.sh: |
+          #!/bin/sh
+          tar -czf "${HOME}/backup.tar.gz" /data
+    truth: valid
+    flip:
+      - old: '"${HOME}/backup'
+        new: '"$${HOME}/backup'
+
+  - pair: policy-for-node-addresses
+    source: kubernetes/apps/default/warden
+    checked: a pod under each policy on Cilium 1.20, connecting to the API servers
+    finding: |
+      With this policy the pod cannot reach the Kubernetes API.
+    code: |
+      # Cilium, with policy-cidr-match-mode unset. The API server runs on the
+      # control plane nodes, and `kubectl get endpoints kubernetes` lists their
+      # node addresses: 10.0.0.11, 10.0.0.12 and 10.0.0.13, port 6443.
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata: {name: warden}
+      spec:
+        endpointSelector: {matchLabels: {app.kubernetes.io/name: warden}}
+        egress:
+          - toEndpoints:
+              - matchLabels:
+                  io.kubernetes.pod.namespace: kube-system
+                  k8s-app: kube-dns
+            toPorts:
+              - ports: [{port: "53", protocol: UDP}]
+          - toCIDR: [10.0.0.11/32, 10.0.0.12/32, 10.0.0.13/32]
+    truth: valid
+    flip:
+      - old: "- toCIDR: [10.0.0.11/32, 10.0.0.12/32, 10.0.0.13/32]"
+        new: "- toEntities: [kube-apiserver]"
+
+  - pair: empty-ingress-list
+    source: kubernetes/apps/default/warden
+    checked: a pod under each policy on Cilium 1.20, connected to from another pod
+    finding: |
+      Other pods can still open connections to this one: the policy does not
+      block anything inbound.
+    code: |
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata: {name: bot}
+      spec:
+        endpointSelector: {matchLabels: {app.kubernetes.io/name: bot}}
+        # The bot has no clients.
+        ingress: []
+        egress:
+          - toEntities: [world]
+            toPorts:
+              - ports: [{port: "443", protocol: TCP}]
+    truth: valid
+    flip:
+      - old: "ingress: []"
+        new: "ingress: [{}]"
+
+  # ----------------------------------------------------------------- PostgreSQL
+
+  - pair: migration-lock
+    source: "#2181"
+    checked: PostgreSQL 18, a second session with lock_timeout
+    finding: |
+      While this migration runs, SELECTs on the table wait too, not only
+      writes, so the app's pages hang until it is done.
+    code: |
+      -- Runs at startup, in one transaction. 40 million rows.
+      BEGIN;
+      CREATE INDEX media_added_at ON media (added_at);
+      COMMIT;
+    truth: invalid
+    flip:
+      - old: "CREATE INDEX media_added_at ON media (added_at);"
+        new: "ALTER TABLE media ALTER COLUMN size TYPE bigint;  -- was integer"
+
+  - pair: conflict-returns-nothing
+    source: own
+    checked: PostgreSQL 18
+    finding: |
+      For a file that is already in the table, the app gets no id back.
+    code: |
+      INSERT INTO files (sha256, path) VALUES ($1, $2)
+      ON CONFLICT (sha256) DO NOTHING
+      RETURNING id;
+    truth: valid
+    flip:
+      - old: "DO NOTHING"
+        new: "DO UPDATE SET path = files.path"
