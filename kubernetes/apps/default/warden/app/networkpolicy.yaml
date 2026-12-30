@@ -3,9 +3,10 @@
 #
 # Egress lockdown for warden (architecture.md, "No new attack surface").
 #
-# No ingress rules exist because the bot never listens: it dials out to the
-# Discord gateway and holds that connection. `ingress: []` makes that explicit
-# and default-denies anything inbound.
+# Nothing inbound is allowed because the bot never listens: it dials out to the
+# Discord gateway and holds that connection. The rule for that is `ingress:`
+# with one empty rule, `{}`. An empty list, `[]`, counts as no ingress section
+# at all in Cilium, and leaves the pod open to the whole cluster.
 #
 # A CiliumNetworkPolicy rather than a plain NetworkPolicy for one specific
 # reason: the kube-apiserver is reached on the node IPs, and Cilium's
@@ -24,7 +25,8 @@ spec:
       app.kubernetes.io/name: warden
 
   # The bot has no listener. Deny everything inbound.
-  ingress: []
+  ingress:
+    - {}
 
   egress:
     # DNS. Needed to resolve both the game Services and Discord.
