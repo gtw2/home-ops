@@ -14,7 +14,7 @@ spec:
   # muse-glimmer-1.5-30b is the 3090, off the card while anyone streams: a
   # call to it then fails at once, with no fallback (../litellmproxy.yaml).
   models:
-    - qwen3.8-flash-next
+    - nemochonk-nano
     - muse-glimmer-1.5-30b
     - jina-reranker-v2-base-multilingual
   # No PushSecret, unlike kritika: memini runs in this namespace and reads the

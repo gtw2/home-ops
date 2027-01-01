@@ -34,12 +34,15 @@ resources:
   #   ./qwen3.6-35b-a3b.yaml          Qwen3.6-35B-A3B  llama.cpp       UD-Q4_K_XL  ~22.9GiB
   #
   # Flash-Next on gufo needs the BIOS carve-out at its minimum
-  # (docs/talos.md).
+  # (docs/talos.md). It also holds the node at ~92% memory by design, so
+  # NodeMemoryHighUtilization (over 90%) fires for as long as it is loaded:
+  # going back to it needs a Silence for that alert on kubernetes_node
+  # framework in observability/silence-operator/silences.
   #
   # Files are named for the model they serve, not the service name, so the
   # line below says what is actually running.
-  - ./qwen3.8-flash-next-gufo.yaml
-  # - ./nemochonk-nano-gufo.yaml
+  # - ./qwen3.8-flash-next-gufo.yaml
+  - ./nemochonk-nano-gufo.yaml
   # - ./qwen3.6-35b-a3b.yaml
   # The tower's RTX 3090, beside whichever model the Framework runs: its own
   # Service, llama-3090, and off the card while anyone streams
@@ -48,7 +51,8 @@ resources:
   # Exactly ONE of these may be active: all are llm/llama-3090, so gpu-guard
   # does not change with the swap. The same rule as above: move the comment,
   # keep every file. Both Qwen4 files serve qwen4-35b-a3b. A swap to or from
-  # Glimmer changes the name clients call: move kritika's review.model,
+  # Glimmer changes the name clients call: move kritika's review.model and
+  # confidence.model, the two fallbacks in the repository's .kritika.yaml,
   # model_group_retry_policy in ./litellmproxy.yaml and the keys in
   # ./virtualkeys in the same commit.
   #

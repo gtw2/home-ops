@@ -63,25 +63,24 @@ spec:
           privateKey: { env: GITHUB_APP_PRIVATE_KEY }
           webhookSecret: { env: GITHUB_APP_WEBHOOK_SECRET }
       providers:
-        # Flash-Next on the Framework, through LiteLLM: the scorer's model, and
-        # the reviews' fallback while the 3090 (tower, below) is off the card.
+        # NemoChonk Nano on the Framework, through LiteLLM: the fallback of the
+        # reviews and the scorer while the 3090 (tower, below) is off the card.
         # Local, so it reports no cost; tokens still count against the limits.
         litellm:
           type: openai
           baseUrl: http://litellm.llm.svc.cluster.local:4000/v1
           apiKey: { env: LITELLM_API_KEY }
-          # Few slots behind the proxy (gufo's 2 sessions, shared with every
+          # Few slots behind the proxy (gufo's 4 sessions, shared with every
           # other client): a busy server answers 5xx/429, which a retry
           # outlasts.
           retries: 2
-          # Model calls at once, per model: one per gufo session. llama-strix
-          # serves 2, each with the full 262144-token context reserved at
-          # load (load_completed sessions=2, 2026-10-17), so two reviews no
-          # longer evict each other's context as they did on the one-slot
-          # llama.cpp fork (148 such requests in 72h, 2026-10-07). Two at once
-          # run at ~25-42 tok/s each against ~37-42 alone.
-          # The sessions are shared, so while two reviews run, Open WebUI and
-          # the agents queue in gufo (--max-pending) rather than fail.
+          # Model calls at once, per model: two of the four gufo sessions
+          # llama-strix serves (nemochonk-nano-gufo.yaml), each with the full
+          # 262144-token context, so two reviews do not evict each other's
+          # context as they did on the one-slot llama.cpp fork (148 such
+          # requests in 72h, 2026-10-07), and coding agents and Open WebUI
+          # keep two. Two at once run at ~61 tok/s each against ~84 alone
+          # (2027-01-01).
           # A provider key since 0.0.119, which removed limits.concurrency.
           # Stated so the sizing does not follow an upstream default: since
           # 0.0.125 a root provider that sets none gets 8.
@@ -97,13 +96,13 @@ spec:
           # agent.timeout's 90m.
           timeout: 15m
         # Muse Glimmer 1.5 on the tower's RTX 3090, through the same LiteLLM: the
-        # review model (llm/litellm/app/muse-glimmer-1.5-30b-qengine.yaml, a
-        # trial since 2026-12-29 in place of Qwen4-35B-A3B). A provider of its
-        # own so that review.fallback is on another provider: kritika's
-        # gateway then runs the fallback itself, in a slot of litellm's
-        # concurrency, so fallback steps cannot crowd the Framework's two
-        # sessions. A fallback on the same provider goes out with the request
-        # and takes no slot.
+        # review model and the scorer
+        # (llm/litellm/app/muse-glimmer-1.5-30b-qengine.yaml, a trial since
+        # 2026-12-29 in place of Qwen4-35B-A3B). A provider of its own so that
+        # the fallbacks are on another provider: kritika's gateway then runs
+        # the fallback itself, in a slot of litellm's concurrency, so fallback
+        # steps cannot crowd the Framework's sessions. A fallback on the same
+        # provider goes out with the request and takes no slot.
         tower:
           type: openai
           baseUrl: http://litellm.llm.svc.cluster.local:4000/v1
@@ -144,7 +143,8 @@ spec:
           concurrency: 4
           # The same as tower's, its fallback: the two split the scorer's
           # budget (tuning.worker.confidenceTimeout) by their timeouts, so
-          # each gets 2m of the 4m. At the 5m default the plan would get 80s.
+          # each gets half of the 5m. At the 5m default the plan would get a
+          # third.
           timeout: 10m
         embedder:
           type: openai
@@ -181,13 +181,14 @@ spec:
         model: tower/muse-glimmer-1.5-30b
         # The Framework's model by its real name: it moves with the active
         # file in llm/litellm/app/kustomization.yaml, as the key's scope does.
-        fallback: litellm/qwen3.8-flash-next
-        # No effort here: kritika sends review.effort to the fallback as well,
-        # and xhigh took Flash-Next from 15s to 166s on the same prompt
-        # (2026-12-05), so reviews during a stream would run into
-        # agent.timeout. Glimmer runs at the server's default, medium. Qwen4
-        # ran at its template's, high: xhigh lost reviews to runaway tool
-        # calls (llm/litellm/app/qwen4-35b-a3b.yaml).
+        fallback: litellm/nemochonk-nano
+        # No effort here: kritika sends review.effort to the fallback as well.
+        # NemoChonk's review steps are not timed above its server's low, so a
+        # higher effort could run reviews during a stream into agent.timeout,
+        # as xhigh did on Flash-Next, the fallback until 2027-01 (15s to 166s
+        # on the same prompt, 2026-12-05). Glimmer runs at the server's
+        # default, medium. Qwen4 ran at its template's, high: xhigh lost
+        # reviews to runaway tool calls (llm/litellm/app/qwen4-35b-a3b.yaml).
         # Holds approval from high and critical changes. The default, low,
         # would hold it from routine updates: the rubric rates a minor of
         # anything shared, and any 0.x minor, at least medium. A repository's
@@ -205,22 +206,33 @@ spec:
       # protection or ruleset and automerge PRs are not reviewed.
       #
       # The scorer's budget: tuning.worker.confidenceTimeout below, the wait
-      # for a slot (providers.litellm.concurrency, shared with the reviews'
-      # fallback steps) included, and 4096 output tokens, thinking included, which is fixed
-      # in code. Probed 2026-10-29 with kritika's prompt through LiteLLM,
-      # gufo otherwise idle, on four real PRs: 10-47s and at most 1425
-      # tokens, the 47s on #1925, the longest description of #1853-#2004
-      # (23k prompt tokens).
+      # for a slot (providers.tower.concurrency, shared with the reviews'
+      # steps) included, and 8192 output tokens, thinking included
+      # (tuning.worker.confidenceMaxOutputTokens, at its default).
+      #
+      # Measured 2027-01-01 on 12 real scoring requests, asked again:
+      #
+      #                     usable answers   median   longest
+      #   Glimmer, medium   32 of 44         13s      30s
+      #   NemoChonk, low    12 of 24         110s     158s
+      #   Flash-Next, low   24 of 24         61s      116s
+      #
+      # 7 of Glimmer's 12 misses are QEngine writing the tool's name twice
+      # (bpx03/QEngine#270), the other 5 empty arguments. All of NemoChonk's
+      # ran into the 8192 tokens.
       confidence:
-        # No effort, so gufo's --reasoning-effort low. none ran 2-5x faster
-        # but rated the Node 24 -> 26 major (#1980) high risk, not medium;
-        # qwen3.6 on the 3090 called it a digest update, low.
-        # Flash-Next, not the review model: a second model judging the
-        # review's account is a more independent check than the reviewer
-        # grading itself. Its calls are small (prompts 6k at the median, 29k
-        # at most over the 14 days to 2026-12-05), and it stays up while
-        # anyone streams.
-        model: litellm/qwen3.8-flash-next
+        # No effort, so each server's own: medium for Glimmer, low for
+        # NemoChonk.
+        # The review model grades its own review, a less independent check
+        # than a second model: on #2989 it sided with its own two wrong P1s in
+        # 5 of 8 answers, where Flash-Next and NemoChonk never did. Accepted
+        # so that the Framework can run a coding model. It cannot drop or add
+        # a finding either way.
+        model: tower/muse-glimmer-1.5-30b
+        # Takes the call while anyone streams, and the second ask after an
+        # answer that cannot be used. About half of its answers run out of
+        # tokens; the review is then unscored and not approved.
+        fallback: litellm/nemochonk-nano
         # 4, not the default 5: no P0 or P1 still approves, and a concern of
         # the scorer's own lowers the score and shows in its reason without
         # holding the approval.
@@ -232,8 +244,15 @@ spec:
           # unscored at 2m, 4 cut off mid-call and 1 still waiting for a slot,
           # and an unscored review is not approved. Scoring took 32s at the
           # median and 75s at p90 (kritika_review_stage_duration_seconds,
-          # stage confidence). At most jobTimeout.publishHeadroom (5m).
-          confidenceTimeout: 4m
+          # stage confidence). The model and its fallback split it by their
+          # providers' timeouts, so after a hung 3090 (tower, 10m) NemoChonk
+          # (litellm, 15m) gets 3 of the 5 minutes. Its longest call took
+          # 158s (2027-01-01); of 4m it would get 144s.
+          confidenceTimeout: 5m
+        jobTimeout:
+          # Covers scoring and then posting the review, so a minute more than
+          # confidenceTimeout. 5m unless set.
+          publishHeadroom: 6m
       agent:
         # The run tool offers the runner image's curl, find, gh, grep and jq
         # plus the aqua packages in the tools key of .kritika.yaml: flate,
