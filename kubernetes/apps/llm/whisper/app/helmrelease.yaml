@@ -38,21 +38,25 @@ spec:
               - |
                 set -euo pipefail
                 cd /cache
-                # Size-checked, not existence-checked, and downloaded to a
-                # .part file first. Existence alone is what let a truncated
+                # Pinned to a commit and checked against the SHA-256, before
+                # and after a download. Existence alone is what let a truncated
                 # GGUF crashloop memini-rerank on its first deploy.
+                good() { echo "$2  $1" | sha256sum -c --status - 2>/dev/null; }
                 fetch() {
-                  repo=$1 model=$2 want=$3
-                  if [ ! -f "$model" ] || [ "$(stat -c%s "$model")" != "$want" ]; then
-                    curl -fsSL --retry 3 -o "$model.part" \
-                      "https://huggingface.co/$repo/resolve/main/$model"
+                  url=$1 model=$2 sum=$3
+                  if ! good "$model" "$sum"; then
+                    curl -fsSL --retry 3 -o "$model.part" "$url/$model"
+                    good "$model.part" "$sum" || { echo "$model: wrong checksum"; exit 1; }
                     mv "$model.part" "$model"
                   fi
                   ls -l "$model"
                 }
-                fetch ggerganov/whisper.cpp ggml-small.en-q8_0.bin 264477561
+                hf=https://huggingface.co
+                fetch $hf/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1 \
+                  ggml-small.en-q8_0.bin 67a179f608ea6114bd3fdb9060e762b588a3fb3bd00c4387971be4d177958067
                 # Finds the parts with speech in them (--vad below).
-                fetch ggml-org/whisper-vad ggml-silero-v6.2.0.bin 885098
+                fetch $hf/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b \
+                  ggml-silero-v6.2.0.bin 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987
         containers:
           app:
             # The plain CPU build, NOT main-intel. main-intel registers its
@@ -82,6 +86,8 @@ spec:
             # --vad returns nothing for a clip without speech. Without it,
             #   silence comes back as "Thank you." or "[BLANK_AUDIO]", which an
             #   assistant takes for a question. --suppress-nst does not help.
+            #   At its default of 250ms, the minimum length dropped a quick
+            #   "Stop."; at 100ms, knocks, beeps and noise still give nothing.
             # --no-language-probabilities skips a second pass that doubled the
             #   time through LiteLLM, which always asks for verbose_json.
             args:
@@ -90,6 +96,7 @@ spec:
                   --model /cache/ggml-small.en-q8_0.bin \
                   --host 0.0.0.0 --port 8080 --threads 8 \
                   --vad --vad-model /cache/ggml-silero-v6.2.0.bin \
+                  --vad-min-speech-duration-ms 100 --vad-speech-pad-ms 200 \
                   --no-language-probabilities \
                   --prompt "Home lab questions about Ceph, Flux, Talos, Immich, Plex, Kubernetes pods, Home Assistant, Hermes and the Framework node." \
                   --inference-path /v1/audio/transcriptions

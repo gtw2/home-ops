@@ -27,6 +27,9 @@ spec:
             env:
               # From INFO down it logs the start of every text it speaks.
               API_LOG_LEVEL: WARNING
+              # The model is in the image; this skips asking Hugging Face about
+              # it at every start.
+              DOWNLOAD_MODEL: "false"
               ENABLE_WEB_PLAYER: "false"
               # Defaults to a folder in the image, which is read-only here.
               TEMP_FILE_DIR: /tmp/speech
