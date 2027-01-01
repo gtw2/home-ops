@@ -99,11 +99,10 @@ spec:
         # review model and the scorer
         # (llm/litellm/app/muse-glimmer-1.5-30b-qengine.yaml, a trial since
         # 2026-12-29 in place of Qwen4-35B-A3B). A provider of its own so that
-        # the fallbacks are on another provider: kritika's
-        # gateway then runs the fallback itself, in a slot of litellm's
-        # concurrency, so fallback steps cannot crowd the Framework's
-        # sessions. A fallback on the same provider goes out with the request
-        # and takes no slot.
+        # the fallbacks are on another provider: kritika's gateway then runs
+        # the fallback itself, in a slot of litellm's concurrency, so fallback
+        # steps cannot crowd the Framework's sessions. A fallback on the same
+        # provider goes out with the request and takes no slot.
         tower:
           type: openai
           baseUrl: http://litellm.llm.svc.cluster.local:4000/v1
@@ -162,13 +161,13 @@ spec:
         # The Framework's model by its real name: it moves with the active
         # file in llm/litellm/app/kustomization.yaml, as the key's scope does.
         fallback: litellm/nemochonk-nano
-        # No effort here: kritika sends review.effort to the fallback as well,
-        # and xhigh took Flash-Next, the fallback until 2027-01, from 15s to
-        # 166s on the same prompt (2026-12-05), so reviews during a stream
-        # would run into
-        # agent.timeout. Glimmer runs at the server's default, medium. Qwen4
-        # ran at its template's, high: xhigh lost reviews to runaway tool
-        # calls (llm/litellm/app/qwen4-35b-a3b.yaml).
+        # No effort here: kritika sends review.effort to the fallback as well.
+        # NemoChonk's review steps are not timed above its server's low, so a
+        # higher effort could run reviews during a stream into agent.timeout,
+        # as xhigh did on Flash-Next, the fallback until 2027-01 (15s to 166s
+        # on the same prompt, 2026-12-05). Glimmer runs at the server's
+        # default, medium. Qwen4 ran at its template's, high: xhigh lost
+        # reviews to runaway tool calls (llm/litellm/app/qwen4-35b-a3b.yaml).
         # Holds approval from high and critical changes. The default, low,
         # would hold it from routine updates: the rubric rates a minor of
         # anything shared, and any 0.x minor, at least medium. A repository's
