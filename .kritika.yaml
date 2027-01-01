@@ -4,6 +4,34 @@ review:
   # A review with nothing blocking or important approves, so a clean PR
   # shows up as approved; a later review that finds something withdraws it.
   approve: true
+  # Trial since 2027-01: GPT-6.2 Sol, on a ChatGPT plan, reviews the pull
+  # requests gtw2 opens. Between 2026-11-11 and 2027-01-01 the local models'
+  # findings on those were withdrawn or dismissed 90 times out of 178 (19 of
+  # the 27 P1s). Claude co-writes nearly all of them, so a model of another
+  # vendor is also a more independent check. Keep it if clearly fewer than
+  # half are withdrawn after a month.
+  #
+  # Renovate's stay on the instance's model: the Claude Renovate Triage
+  # workflow already checks those findings, and they would spend the plan's
+  # shared allowance. By author rather than !pr.bot, so that nobody else can
+  # spend it with a pull request to this public repository.
+  agents:
+    - name: own-prs
+      model: chatgpt/gpt-6.2-sol
+      # Takes a step that the plan does not answer. It is off while anyone
+      # streams games: a review then fails if the plan is spent as well.
+      fallback: tower/muse-glimmer-1.5-30b
+      # Glimmer's default too, which takes this level as the fallback. Higher
+      # levels use more of the allowance.
+      effort: medium
+      when:
+        - name: opened-by-gtw2
+          expr: pr.author == "gtw2"
+# Scores every pull request here, Renovate's included: one short call each.
+confidence:
+  model: chatgpt/gpt-6.2-sol
+  fallback: tower/muse-glimmer-1.5-30b
+  effort: medium
 skills:
   scope:
     # Given whole to every review, not only Renovate's: a hand edit under

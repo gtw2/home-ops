@@ -125,6 +125,26 @@ spec:
           # ~6m. Shorter than litellm's, so a hung card leaves the fallback
           # most of the step.
           timeout: 10m
+        # A ChatGPT plan, on trial since 2027-01. Nothing here uses it: a
+        # repository opts in through its own .kritika.yaml, as home-ops does,
+        # so private code (warden) stays on the local models. No key: an admin
+        # signs in once, and the tokens are kept in Postgres:
+        #
+        #   kubectl -n kritika-system port-forward deploy/kritika 1455:1455
+        #   kubectl -n kritika-system exec -it deploy/kritika -c kritika -- \
+        #     /kritika chatgpt login chatgpt
+        #
+        # Until then, or once the plan's allowance is spent, its calls fail
+        # and the fallback takes them. kritika then leaves the plan alone for
+        # 15 minutes.
+        chatgpt:
+          type: chatgpt
+          # Two reviews and their scores at once, without one waiting.
+          concurrency: 4
+          # The same as tower's, its fallback: the two split the scorer's
+          # budget (tuning.worker.confidenceTimeout) by their timeouts, so
+          # each gets 2m of the 4m. At the 5m default the plan would get 80s.
+          timeout: 10m
         embedder:
           type: openai
           baseUrl: http://toolhive-embed.llm.svc.cluster.local:8080/v1
