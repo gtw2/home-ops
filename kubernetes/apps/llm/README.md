@@ -16,6 +16,8 @@ litellm/app/        # the proxy, its database, and the models it serves
   prometheusrule.yaml #   the engines' metrics under shared names (llm:*); a new engine is added here
   models/             #   LiteLLMModel for the backends that are not the Framework's model
   virtualkeys/        #   one API key per consumer; out-of-namespace ones pushed to 1Password
+whisper/            # speech-to-text, for Open WebUI's dictation and the voice assistant
+kokoro/             # text-to-speech, for the voice assistant
 toolhive/           # MCP tooling: the operator, the servers, and the gateway
   crds/ app/          #   operator install, split so CRDs land first
   config/             #   MCPGroup, embedding model, VirtualMCPServer, route

@@ -38,17 +38,21 @@ spec:
               - |
                 set -euo pipefail
                 cd /cache
-                model=ggml-large-v3-turbo-q8_0.bin
                 # Size-checked, not existence-checked, and downloaded to a
                 # .part file first. Existence alone is what let a truncated
                 # GGUF crashloop memini-rerank on its first deploy.
-                want=874188075
-                if [ ! -f "$model" ] || [ "$(stat -c%s "$model")" != "$want" ]; then
-                  curl -fsSL --retry 3 -o "$model.part" \
-                    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$model"
-                  mv "$model.part" "$model"
-                fi
-                ls -l "$model"
+                fetch() {
+                  repo=$1 model=$2 want=$3
+                  if [ ! -f "$model" ] || [ "$(stat -c%s "$model")" != "$want" ]; then
+                    curl -fsSL --retry 3 -o "$model.part" \
+                      "https://huggingface.co/$repo/resolve/main/$model"
+                    mv "$model.part" "$model"
+                  fi
+                  ls -l "$model"
+                }
+                fetch ggerganov/whisper.cpp ggml-small.en-q8_0.bin 264477561
+                # Finds the parts with speech in them (--vad below).
+                fetch ggml-org/whisper-vad ggml-silero-v6.2.0.bin 885098
         containers:
           app:
             # The plain CPU build, NOT main-intel. main-intel registers its
@@ -60,11 +64,34 @@ spec:
               tag: main@sha256:a31526e17b8a738d7f2cb71a0f84bdfb0321555a3c4b36bf410663b2068dcd84
             # ENTRYPOINT is ["bash","-c"], and PATH already carries
             # /app/build/bin from the image.
+            #
+            # small.en, for voice questions as well as Open WebUI's dictation:
+            # large-v3-turbo took 6.7s here for a 4s clip, since whisper always
+            # works through a 30s window. Measured on a desktop, 8 threads, on
+            # spoken homelab questions (Kokoro's voices, 2027-01-01):
+            #
+            #                         one question   wrong words of 249
+            #   large-v3-turbo q8_0   5.2s           2 of the first 81, no --prompt
+            #   small.en q8_0         1.0s           0, also with mild noise
+            #   base.en q8_0          0.3s           4
+            #
+            # English only. For other languages use ggml-small-q8_0.bin.
+            #
+            # --prompt is why the names come out right: without it, Immich was
+            #   misheard. Add new app names here.
+            # --vad returns nothing for a clip without speech. Without it,
+            #   silence comes back as "Thank you." or "[BLANK_AUDIO]", which an
+            #   assistant takes for a question. --suppress-nst does not help.
+            # --no-language-probabilities skips a second pass that doubled the
+            #   time through LiteLLM, which always asks for verbose_json.
             args:
               - |
                 exec whisper-server \
-                  --model /cache/ggml-large-v3-turbo-q8_0.bin \
+                  --model /cache/ggml-small.en-q8_0.bin \
                   --host 0.0.0.0 --port 8080 --threads 8 \
+                  --vad --vad-model /cache/ggml-silero-v6.2.0.bin \
+                  --no-language-probabilities \
+                  --prompt "Home lab questions about Ceph, Flux, Talos, Immich, Plex, Kubernetes pods, Home Assistant, Hermes and the Framework node." \
                   --inference-path /v1/audio/transcriptions
             probes:
               liveness: &probe
@@ -88,9 +115,10 @@ spec:
             resources:
               requests:
                 cpu: "2"
-                memory: 2Gi
+                # 625MB at its peak, on a 65s clip.
+                memory: 1Gi
               limits:
-                memory: 6Gi
+                memory: 2Gi
             securityContext:
               allowPrivilegeEscalation: false
               capabilities:

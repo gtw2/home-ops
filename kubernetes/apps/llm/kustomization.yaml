@@ -14,6 +14,7 @@ resources:
   - ./llmkube/ks.yaml
   - ./toolhive/ks.yaml
   - ./whisper/ks.yaml
+  - ./kokoro/ks.yaml
 patches:
   # tower-gpu (llmkube/app/resourceclaim.yaml) is an admin-access claim, which
   # Kubernetes allows only in a Namespace that opts in. The opt-in covers every

@@ -1,0 +1,18 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: kokoro
+spec:
+  # Text-to-speech (llm/kokoro), for Home Assistant's voice assistant. Takes
+  # Kokoro's own voice names, such as af_heart, as well as OpenAI's.
+  modelName: kokoro
+  proxyRef: litellm
+  params:
+    model: openai/kokoro
+    apiBase: http://kokoro.llm.svc.cluster.local:8880/v1
+    # Kokoro serves without auth in-cluster; litellm still insists on a
+    # non-empty key.
+    apiKey: sk-kokoro-noauth
+  info:
+    mode: audio_speech

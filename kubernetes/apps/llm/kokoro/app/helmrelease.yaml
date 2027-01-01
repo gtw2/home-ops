@@ -1,0 +1,87 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# Text-to-speech for the voice assistant, with an OpenAI-style API
+# (/v1/audio/speech). Clients reach it through LiteLLM, as `kokoro`
+# (litellm/app/models/kokoro.yaml). CPU only: about a quarter of the length of
+# the speech it makes, so 1.6s for a 7s answer (desktop, 8 threads,
+# 2027-01-01). The model and its voices are in the image; it starts without
+# internet access.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app kokoro
+spec:
+  interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    controllers:
+      kokoro:
+        replicas: 1
+        containers:
+          app:
+            image:
+              repository: ghcr.io/remsky/kokoro-fastapi-cpu
+              tag: v0.12.0@sha256:59a3840738b8696b2e37937db17f9639bc191e2349df635e5277887b93cc9c78
+            env:
+              # From INFO down it logs the start of every text it speaks.
+              API_LOG_LEVEL: WARNING
+              ENABLE_WEB_PLAYER: "false"
+              # Defaults to a folder in the image, which is read-only here.
+              TEMP_FILE_DIR: /tmp/speech
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec: &probe
+                  httpGet:
+                    path: /health
+                    port: &port 8880
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec: *probe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 5
+                  failureThreshold: 60
+            resources:
+              requests:
+                cpu: "1"
+                # 1.3GB at rest, 1.7GB after a 55s answer.
+                memory: 2Gi
+              limits:
+                memory: 4Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: *port
+    persistence:
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

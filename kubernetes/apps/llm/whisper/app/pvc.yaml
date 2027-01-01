@@ -8,7 +8,7 @@ spec:
   storageClassName: ceph-block
   resources:
     requests:
-      # The model is 834MiB. ceph-block rather than a local path because the
-      # pod follows whichever node has a free iGPU, and a local volume would
-      # pin it to one. No kopiur backup: it re-downloads in a minute.
+      # The models are 253MiB, beside large-v3-turbo (834MiB), which whisper
+      # used until 2027-01. ceph-block rather than a local path, which would
+      # pin the pod to one node. No kopiur backup: they re-download in a minute.
       storage: 4Gi
