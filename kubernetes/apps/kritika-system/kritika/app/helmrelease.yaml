@@ -143,7 +143,8 @@ spec:
           concurrency: 4
           # The same as tower's, its fallback: the two split the scorer's
           # budget (tuning.worker.confidenceTimeout) by their timeouts, so
-          # each gets 2m of the 4m. At the 5m default the plan would get 80s.
+          # each gets half of the 5m. At the 5m default the plan would get a
+          # third.
           timeout: 10m
         embedder:
           type: openai
@@ -243,10 +244,15 @@ spec:
           # unscored at 2m, 4 cut off mid-call and 1 still waiting for a slot,
           # and an unscored review is not approved. Scoring took 32s at the
           # median and 75s at p90 (kritika_review_stage_duration_seconds,
-          # stage confidence). 4m also holds Glimmer's longest call and then
-          # NemoChonk's (30s and 158s, 2027-01-01). At most
-          # jobTimeout.publishHeadroom (5m).
-          confidenceTimeout: 4m
+          # stage confidence). The model and its fallback split it by their
+          # providers' timeouts, so after a hung 3090 (tower, 10m) NemoChonk
+          # (litellm, 15m) gets 3 of the 5 minutes. Its longest call took
+          # 158s (2027-01-01); of 4m it would get 144s.
+          confidenceTimeout: 5m
+        jobTimeout:
+          # Covers scoring and then posting the review, so a minute more than
+          # confidenceTimeout. 5m unless set.
+          publishHeadroom: 6m
       agent:
         # The run tool offers the runner image's curl, find, gh, grep and jq
         # plus the aqua packages in the tools key of .kritika.yaml: flate,

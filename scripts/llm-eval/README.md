@@ -9,8 +9,8 @@ have been useful on the day, which is not the same thing as scoring well on a
 public benchmark.
 
 ```sh
-task llm:eval MODEL=qwen3.8-flash-next             # does it work here at all
-task llm:eval MODEL=qwen3.8-flash-next HARD=true   # which of two is better
+task llm:eval MODEL=nemochonk-nano                 # does it work here at all
+task llm:eval MODEL=nemochonk-nano HARD=true       # which of two is better
 task llm:eval:compare [HARD=true]                  # table of the last reports
 uv run scripts/llm-eval/eval.py --help             # everything else
 ```

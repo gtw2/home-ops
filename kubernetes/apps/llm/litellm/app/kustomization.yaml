@@ -48,7 +48,8 @@ resources:
   # Exactly ONE of these may be active: all are llm/llama-3090, so gpu-guard
   # does not change with the swap. The same rule as above: move the comment,
   # keep every file. Both Qwen4 files serve qwen4-35b-a3b. A swap to or from
-  # Glimmer changes the name clients call: move kritika's review.model,
+  # Glimmer changes the name clients call: move kritika's review.model and
+  # confidence.model, the two fallbacks in the repository's .kritika.yaml,
   # model_group_retry_policy in ./litellmproxy.yaml and the keys in
   # ./virtualkeys in the same commit.
   #
