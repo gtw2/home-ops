@@ -92,7 +92,7 @@ search the repo and read a tool's source, so a miss here need not be one there:
 Glimmer gets `empty-ingress-list` wrong every time, and got the same question
 right when it reviewed #2991.
 
-Results of 2026-12-29:
+Results of 2026-12-29 to 2027-01-01:
 
 | Model | Effort | Overall | Each pass | Valid | Invalid | Both right | Tokens per answer | Median |
 |---|---|---|---|---|---|---|---|---|
@@ -100,11 +100,17 @@ Results of 2026-12-29:
 | | medium (served) | 84% | 82, 82, 88 | 80% | 88% | 73% | 904 | 9s |
 | | high | 87% | 88, 86, 86 | 85% | 88% | 77% | 2,210 | 25s |
 | | xhigh | 85% | 86, 84 | 82% | 88% | 76% | 3,185 | 26s |
-| Qwen3.8 Flash-Next (gufo, Framework) | as served | 80% | 78, 82, 80 | 71% | 89% | 64% | 545 | 24s |
+| Qwen3.8 Flash-Next (gufo, Framework) | low | 80% | 78, 82, 80 | 71% | 89% | 64% | 545 | 24s |
+| NemoChonk Nano 95B-A7B (gufo, Framework) | low | 85% | 86, 88, 82 | 81% | 89% | 76% | 386 | 6s |
+| | high | 90% | 90 | 88% | 92% | 84% | 1,167 | 12s |
+| Qwen4 35B-A3B (gufo, Framework) | low | 81% | 78, 84, 82 | 77% | 85% | 69% | 1,306 | 10s |
+| | high | 81% | 88, 78, 78 | 73% | 89% | 68% | 2,530 | 24s |
 
-Glimmer ran with ten requests at once and Flash-Next with four, so the times are
-not those of a single request. The runs had nine more pairs, which all five got
-right every time; they are left out here.
+Glimmer ran with ten requests at once and the others with four, so the times are
+not those of a single request. Flash-Next serves two at a time, so its 24s
+includes waiting for a slot. An earlier NemoChonk run at low gave 74, 88 and 84.
+The runs of 2026-12-29 had nine more pairs, which all five got right every time;
+they are left out here.
 
 ## Two traps this harness had to be taught
 

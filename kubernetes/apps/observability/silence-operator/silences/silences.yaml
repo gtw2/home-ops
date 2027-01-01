@@ -27,10 +27,12 @@ kind: Silence
 metadata:
   name: framework-memory-high-utilization
 spec:
-  # The active llama-strix model keeps ~95GiB of weights in GTT, system RAM
-  # mapped for the iGPU (llm/litellm/app/qwen3.8-flash-next-gufo.yaml).
-  # node-exporter counts it as used, so the node sits at ~92% by design while
-  # it is loaded. Real pressure on this node shows up as OOM kills, not here.
+  # The llama-strix model's weights sit in GTT, system RAM mapped for the
+  # iGPU, and node-exporter counts them as used. Under Flash-Next
+  # (llm/litellm/app/qwen3.8-flash-next-gufo.yaml, ~95GiB) the node sits at
+  # ~92% by design. NemoChonk Nano (nemochonk-nano-gufo.yaml, 68GiB) stays
+  # below that; the silence is kept for the way back. Real pressure on this
+  # node shows up as OOM kills, not here.
   matchers:
     - name: alertname
       value: NodeMemoryHighUtilization

@@ -1,22 +1,26 @@
 ---
 # NemoChonk Nano 95B-A7B Preview (Mistral, 2026-12-17) on the Framework, on
-# gufo. Inactive: tried for an evening on 2026-12-29 in place of Flash-Next
-# (./qwen3.8-flash-next-gufo.yaml), which went back in. Only one of the two may
-# be active (./kustomization.yaml).
+# gufo: for coding agents, since 2027-01. Only one of this and Flash-Next
+# (./qwen3.8-flash-next-gufo.yaml) may be active (./kustomization.yaml).
 #
-#                              NemoChonk (low effort)   Flash-Next
-#   task llm:eval, one pass    84%                      85%
-#   decode, one request        37-47 tok/s              64-73 (median, real use)
-#   kritika's scorer           first 2 calls: one 82s,  388 calls: 21.5s median,
-#                              one stopped at 8192      6 of them stopped there
-#                              tokens after 215s, no
-#                              answer
-#   GPU memory in use          61GiB                    97GiB
-#   load                       10s                      62s
+# Both on gufo 0.46.0 at effort low, 2027-01-01:
 #
-# No endless loop in the eval, but one answer took 11905 tokens at effort low,
-# and an unscored review is not approved. Worth another look when the
-# preview label goes or gufo's decode for it improves.
+#                                        NemoChonk     Flash-Next
+#   decode, one request                  84 tok/s      70
+#   decode, two at once, together        122 tok/s     87
+#   ~90k-token prompt + 800 tokens       42s           61s
+#   task llm:eval, one pass              85%           85% (0.45.0)
+#   the same, HARD=true                  85%           80% (0.45.0)
+#   kritika's scorer, 24 real requests   12 answered   24 answered
+#   GPU memory in use                    68GiB         94GiB
+#   load                                 14s           62s
+#
+# It is not kritika's scorer because it overthinks: the other 12 requests
+# ended at 8192 tokens without an answer, and an unscored review is not
+# approved. It is only the scorer's fallback.
+#
+# A first trial on 2026-12-29 measured 37-47 tok/s and was rolled back for it.
+# That was the SSD, not the model: see --stream-experts below.
 #
 # Flags and files follow joryirving/home-ops (kubernetes/apps/base/llm/
 # litellm/nemochonk-nano.yaml), on the same engine build.
@@ -123,10 +127,11 @@ spec:
     - "0"
     - --min-p
     - "0.005"
-    # low, high (the model's default) or max; it cannot be turned off. low as
-    # for Flash-Next: kritika's scorer gets 4096 output tokens, thinking
-    # included, and sends no effort of its own. A request can ask for more
-    # with reasoning_effort.
+    # low, high (the model's default) or max; it cannot be turned off. low for
+    # the clients that send no effort of their own: kritika, memini and Open
+    # WebUI's titles. A coding agent should ask for high with
+    # reasoning_effort: 90% on the hard eval set against 85% at low, for about
+    # three times the tokens (2027-01-01, one pass).
     - --reasoning-effort
     - low
     # No --cache-disk. Under Flash-Next it wrote 289.5GB from 2026-12-26 to
@@ -134,6 +139,13 @@ spec:
     # from 11.3GiB, out of what the smaller weights free.
     - --cache-ram-bytes
     - "17179869184"
+    # Keep the whole model in GPU memory. gufo compares it with the pod's
+    # memory limit (24Gi, below) and otherwise reads the experts from the SSD:
+    # 46 tok/s and ~600 tok/s of prompt, against 84 and ~2,600. The limit does
+    # not apply to it, as this kernel does not charge GPU memory to the pod
+    # (gtt_charged=no in gufo's log). Ignored before 0.46.0 (gufo #2528). If it
+    # is lost, the log says "streaming routed experts".
+    - --stream-experts=false
   skipModelInit: true
   contextSize: 262144
   rolloutPolicy:

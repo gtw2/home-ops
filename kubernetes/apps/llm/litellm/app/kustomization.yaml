@@ -38,8 +38,8 @@ resources:
   #
   # Files are named for the model they serve, not the service name, so the
   # line below says what is actually running.
-  - ./qwen3.8-flash-next-gufo.yaml
-  # - ./nemochonk-nano-gufo.yaml
+  # - ./qwen3.8-flash-next-gufo.yaml
+  - ./nemochonk-nano-gufo.yaml
   # - ./qwen3.6-35b-a3b.yaml
   # The tower's RTX 3090, beside whichever model the Framework runs: its own
   # Service, llama-3090, and off the card while anyone streams

@@ -10,8 +10,8 @@ llmkube/            # operator: Model + InferenceService CRDs, shared model cach
                     # priority classes, the AMD DRA ResourceClaimTemplate
 litellm-operator/   # operator: LiteLLMProxy / LiteLLMModel / LiteLLMVirtualKey CRDs
 litellm/app/        # the proxy, its database, and the models it serves
-  qwen3.8-flash-next-gufo.yaml  # Model + InferenceService + LiteLLMModel, the active model (gufo)
-  nemochonk-nano-gufo.yaml # the alternatives; kustomization.yaml picks one
+  nemochonk-nano-gufo.yaml # Model + InferenceService + LiteLLMModel, the active model (gufo)
+  qwen3.8-flash-next-gufo.yaml  # the alternatives; kustomization.yaml picks one
   qwen3.6-35b-a3b.yaml
   prometheusrule.yaml #   the engines' metrics under shared names (llm:*); a new engine is added here
   models/             #   LiteLLMModel for the backends that are not the Framework's model
@@ -38,7 +38,7 @@ compatible" with the base URL `https://litellm.${SECRET_DOMAIN}/v1`, or as
 Anthropic with `https://litellm.${SECRET_DOMAIN}`. A tool's own "LiteLLM" preset
 may ask for `/v1/model/info`, which is not public.
 
-Clients ask for a model by its real name (`qwen3.8-flash-next`,
+Clients ask for a model by its real name (`nemochonk-nano`,
 `jina-reranker-v2-base-multilingual`); every name the proxy serves is a
 hand-written `LiteLLMModel`. The Services behind them keep hardware or role
 names (`llama-strix`, `memini-rerank`), which clients never see.
