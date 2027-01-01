@@ -14,6 +14,13 @@
 #   kritika's scorer, 24 real requests   12 answered   24 answered
 #   GPU memory in use                    68GiB         94GiB
 #   load                                 14s           62s
+#   3 old warden bugs in 3 harnesses     7 of 9        7 of 9 solved
+#   the same, all 9 runs, two at once    60 min        83 min
+#
+# The harnesses were OpenCode 1.19.6, Pi 1.12.0 and Hermes 1.1.3, through
+# LiteLLM 1.110.4, each task once and judged by the tests of the real fix. All
+# 489 tool calls were well formed, and ~96% of the input came from the cache.
+# The node stayed under 70% memory.
 #
 # It is not kritika's scorer because it overthinks: the other 12 requests
 # ended at 8192 tokens without an answer, and an unscored review is not
@@ -131,7 +138,8 @@ spec:
     # the clients that send no effort of their own: kritika, memini and Open
     # WebUI's titles. A coding agent should ask for high with
     # reasoning_effort: 90% on the hard eval set against 85% at low, for about
-    # three times the tokens (2027-01-01, one pass).
+    # three times the tokens (2027-01-01, one pass). For everyday work low can
+    # do: OpenCode sends no effort, and solved all 3 tasks above at it.
     - --reasoning-effort
     - low
     # No --cache-disk. Under Flash-Next it wrote 289.5GB from 2026-12-26 to
