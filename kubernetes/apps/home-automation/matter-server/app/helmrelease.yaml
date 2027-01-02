@@ -17,16 +17,8 @@ spec:
           reloader.stakater.com/auto: "true"
         containers:
           app:
-            # The matter.js rewrite that replaced python-matter-server (archived,
-            # 8.1.2 final). Same WebSocket API and data dir: the first start
-            # migrates chip.json and <fabric>.json into its own store and keeps
-            # <fabric>.json current on node add/remove, so the Python server can
-            # still be started on /data to roll back. Those writes are batched
-            # for up to 30s (LegacyDataWriter, v1.6.1) and flushed on a graceful
-            # stop, which a revert's Recreate rollout is; only a hard kill in
-            # that window loses the last change. Each write rotates the previous
-            # file to <fabric>.json.backup. The Python data from before the move
-            # is the pinned kopiur snapshot matter-server-pre-matterjs.
+            # The successor of python-matter-server, on the same data. It keeps the old format up
+            # to date too, so going back works. ../README.md
             image:
               repository: ghcr.io/matter-js/matterjs-server
               tag: 1.6.2@sha256:586a52ccca1f6818f852751c0df6668a5111fc25384bb24478a27b566b994dbb
@@ -37,9 +29,7 @@ spec:
               PRODUCTION_MODE: "true"
               # Colour codes are the default even without a TTY.
               MATTER_LOG_FORMAT: plain
-              # Node sizes its heap without regard to the limit below; upstream
-              # suggests 75-80% of it. The Python server peaked at 153Mi over
-              # 30 days; re-measure once the fabric has been interviewed.
+              # 75% of the memory limit, which Node does not look at itself.
               NODE_OPTIONS: --max-old-space-size=384
             # --log-level-sdk is gone: matter.js has one log level.
             args:
@@ -49,28 +39,8 @@ spec:
             resources:
               limits:
                 memory: 512Mi
-        # Thread devices live on the mesh ULA prefix, reachable only via the
-        # border router - not via the VLAN 20 gateway the default route points
-        # at. The border router advertises that prefix in an RA Route
-        # Information Option, but the pod's accept_ra_rt_info_max_plen is 0, so
-        # the kernel discards the option and Thread traffic falls through to the
-        # default route and is dropped. Commissioning a Thread device hangs with
-        # no error and paired ones fail CASE and drop out of Home Assistant;
-        # Wi-Fi Matter devices are unaffected.
-        #
-        # The sysctl is the right fix and cannot be set here: /proc/sys is
-        # read-only inside the container under hostUsers: false, and a node-level
-        # value does not propagate into the pod netns. Setting it through the
-        # kubelet needs allowedUnsafeSysctls on every node.
-        #
-        # A route pinned at pod start broke when the border router was replaced,
-        # so this sidecar does the kernel's job instead: it listens for RAs on
-        # net1 and installs each RIO up to /64 via the advertising router, with
-        # the advertised lifetime. If Thread nodes drop out, its log shows which
-        # router the mesh prefix was last installed through.
-        # Runs on the last python-matter-server image only for its python3 and
-        # iproute2 (the script needs `ip -6 route ... proto ra expires`); no
-        # Matter code runs here. The matter.js image has neither.
+        # Adds the route to Thread devices, which the pod's kernel refuses to learn. If they drop
+        # out, read this container's log. ../README.md#thread-devices
         initContainers:
           thread-routes:
             image:
@@ -95,9 +65,7 @@ spec:
             "mac": "aa:2e:f9:93:40:5b"
           }]
       hostUsers: false
-      # The matter.js image defaults to uid 1000, but the data files are the
-      # Python server's root-owned 0600 files (and kopiur backs them up as
-      # root). Root here is unprivileged on the host: hostUsers is false.
+      # The data belongs to root. This root has no rights on the node (hostUsers: false).
       securityContext:
         runAsNonRoot: false # Must be run as root user
         runAsUser: 0        # Must be run as root user

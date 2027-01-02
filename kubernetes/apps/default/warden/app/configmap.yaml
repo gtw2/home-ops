@@ -1,10 +1,6 @@
 ---
-# The shape of the deployment, and nothing that identifies it.
-#
-# Every Discord ID arrives from warden-secret via envFrom — see
-# externalsecret.yaml. Nothing here is sensitive, deliberately: a guild,
-# channel and role ID together identify a private community, and git history
-# is forever.
+# No Discord IDs here: together they identify a private community. They come from
+# externalsecret.yaml.
 apiVersion: v1
 kind: ConfigMap
 metadata:

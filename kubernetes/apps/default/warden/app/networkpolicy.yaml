@@ -1,19 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# Egress lockdown for warden (architecture.md, "No new attack surface").
-#
-# Nothing inbound is allowed because the bot never listens: it dials out to the
-# Discord gateway and holds that connection. The rule for that is `ingress:`
-# with one empty rule, `{}`. An empty list, `[]`, counts as no ingress section
-# at all in Cilium, and leaves the pod open to the whole cluster.
-#
-# A CiliumNetworkPolicy rather than a plain NetworkPolicy for one specific
-# reason: the kube-apiserver is reached on the node IPs, and Cilium's
-# `policy-cidr-match-mode` is unset (the default), which means ipBlock/CIDR
-# rules do NOT select node IPs. A NetworkPolicy listing the API server's
-# addresses would look correct and silently cut the bot off from the cluster.
-# `toEntities: [kube-apiserver]` is the supported way to express it.
+# Nothing in, and that needs `ingress: [{}]`: an empty list leaves the pod open. Cilium's own kind,
+# because a CIDR rule does not cover the API server.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -49,21 +37,13 @@ spec:
     - toEntities:
         - kube-apiserver
 
-    # The game servers themselves, for status queries (A2S / REST / Minecraft
-    # ping). Ports vary per game and change as games are added, so this is
-    # scoped by namespace rather than by port.
+    # The game servers, for status queries. Every port, because each game has its own.
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: games
 
-    # Discord, over HTTPS and the gateway websocket.
-    #
-    # Scoped to external destinations on 443. That is deliberately a port
-    # restriction rather than a Discord-only one: `toFQDNs` would be tighter,
-    # but it has to enumerate discord.com, discordapp.com, discord.gg and the
-    # media CDNs, and a missed domain breaks the bot rather than failing
-    # visibly. What this does buy is that the pod cannot reach anything else
-    # in the cluster, and cannot make outbound connections on any other port.
+    # Discord. Any host on 443, because a list of Discord's names would break the bot when one is
+    # missing.
     - toEntities:
         - world
       toPorts:

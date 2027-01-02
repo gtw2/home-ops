@@ -32,9 +32,8 @@ data:
     gateway: true
     ingress: false
     traefik: false
-  # Most tiles come from gethomepage.dev annotations on the apps' routes. Here
-  # are the ones that have no route, or need something an annotation cannot say
-  # (a list, as in prometheusmetric's metrics).
+  # Most tiles come from annotations on the apps' routes. Here are those without a route, and those
+  # that need a list.
   services.yaml: |
     - Right now:
         # The line of text on each tile comes from a recording rule

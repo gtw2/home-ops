@@ -23,10 +23,8 @@ spec:
       namespace: kopiur-system
   postBuild:
     substitute:
-      # The kopiur component names everything ${APP}, and nothing else in app/
-      # uses it, so pointing APP at the existing meta PVC backs it up in place.
-      # The index is what makes the blocks on NFS readable: lose it with Ceph
-      # and every object in Garage (CNPG backups, oCIS data) is unrecoverable.
+      # Named after the volume to back up. Without this index the data on the NAS is unreadable:
+      # the database backups and every oCIS file.
       APP: garage-meta
       ZEROSCALER_TARGET: *app
   prune: true

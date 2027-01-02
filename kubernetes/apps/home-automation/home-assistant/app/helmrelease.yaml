@@ -49,9 +49,8 @@ spec:
                 valueFrom:
                   fieldRef:
                     fieldPath: status.podIP
-            # No login of its own: Envoy does it (securitypolicy.yaml). So it
-            # listens on the pod IP only, not on the IoT VLAN interface
-            # (192.168.20.10), where neither Envoy nor Cilium is in the way.
+            # No login of its own, so only on the pod's address and not on the IoT VLAN, where
+            # nothing stands in front of it.
             args:
               [
                 "--auth",

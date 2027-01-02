@@ -36,10 +36,8 @@ spec:
               SABNZBD__PORT: &port 8080
               SABNZBD__HOST_WHITELIST_ENTRIES: >-
                 sabnzbd, sabnzbd.downloads, sabnzbd.downloads.svc, sabnzbd.downloads.svc.cluster, sabnzbd.downloads.svc.cluster.local, sabnzbd.${SECRET_DOMAIN}
-              # 5.2.0 answers 403 to any request with X-Forwarded-For unless it
-              # verifies the header, and Envoy always sends it. Trust the pod
-              # network, where the Envoy pods are. The entrypoint only edits
-              # lines that already exist in sabnzbd.ini.
+              # Without this it answers 403 to everything that comes through Envoy. Works only for
+              # lines that are already in sabnzbd.ini.
               SABNZBD__VERIFY_XFF_HEADER: "1"
               SABNZBD__XFF_TRUSTED_HOSTS: 10.42.0.0/16
             envFrom:
@@ -65,33 +63,6 @@ spec:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
-          #gluetun:
-          #  image:
-          #    repository: ghcr.io/qdm12/gluetun
-          #    tag: v3.39.1
-          #  env:
-          #    # VPN_SERVICE_PROVIDER: "private internet access"
-          #    VPN_SERVICE_PROVIDER: "custom"
-          #    VPN_TYPE: wireguard
-          #    VPN_INTERFACE: wg0
-          #    # SERVER_REGIONS: "US East"
-          #    # VPN_TYPE: openvpn
-          #    # OPENVPN_PROTOCOL: udp
-          #    # Currently need this in K8s to hit Cluster DNS for lookup
-          #    # FIREWALL: "off"
-          #    # FIREWALL_VPN_INPUT_PORTS: "1197"
-          #    # Currently need this in K8s to hit Cluster DNS for lookup
-          #    # DOT: "off"
-         #     FIREWALL_INPUT_PORTS: 8080
-         #     FIREWALL_OUTBOUND_SUBNETS: 10.0.0.0/8,192.168.0.0/16
-         #   envFrom:
-         #     - secretRef:
-         #         name: vpn-gateway-secret
-         #   securityContext:
-         #     capabilities:
-         #       add:
-         #         - NET_ADMIN
-         #     allowPrivilegeEscalation: false
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true

@@ -29,12 +29,23 @@ step below works around.
 | users, passwords, MFA devices, sessions, invitations | the `authentik` database, restored by CloudNative-PG (barman-cloud) |
 | groups, flows, stages, providers, applications, bindings | these blueprints |
 | OIDC client IDs and secrets | 1Password, each app's own item, through `!Env` |
-| the first admin and an API token | `AUTHENTIK_BOOTSTRAP_*`, commented out in `../externalsecret.yaml` |
+| the first admin and an API token | `AUTHENTIK_BOOTSTRAP_*`, which is not set (see below) |
 
 If the database comes back, blueprints just re-assert what is already there.
 If it doesn't, blueprints rebuild every app's SSO with the credentials the
 apps already hold. People have to enroll again, but nothing has to be
 re-wired on the app side.
+
+For a rebuild without the database, authentik can make the first admin itself
+instead of asking in the browser. Add the two fields to the 1Password item
+`authentik` **first**, then these lines to `../externalsecret.yaml`. A field that
+is missing in 1Password fails the whole Secret, the database login included. On a
+running instance they do nothing.
+
+```yaml
+AUTHENTIK_BOOTSTRAP_PASSWORD: "{{ .AUTHENTIK_BOOTSTRAP_PASSWORD }}"
+AUTHENTIK_BOOTSTRAP_TOKEN: "{{ .AUTHENTIK_BOOTSTRAP_TOKEN }}"
+```
 
 ## Conventions
 

@@ -3,29 +3,15 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources: []
-# immich-postgres comes from components/cnpg, which Flux adds, and is still
-# named ${APP}-postgres when this runs, so match it by kind. Not in the Flux
-# Kustomization's patches: the parent's defaults patch replaces that list.
-#
-# The immich role is a superuser, restored with the data (postgres-init created
-# it with -s). Immich needs that only to update vchord itself when a newer
-# library arrives; without it, it drops clip_index and face_index, fails the
-# ALTER EXTENSION and won't start. It is kept for now. Dropping it means CNPG
-# must update vchord instead, through a Database resource whose version moves
-# in the same change as the catalog image. It also closes a gap: a superuser
-# can run programs in the database container, whose service account can read
-# the backup credentials every cluster shares.
+# By kind, because the name is filled in later. Immich's user is a superuser, which it needs to
+# update vchord. ../README.md#the-database-user
 patches:
   - target:
       group: postgresql.cnpg.io
       kind: Cluster
     patch: |-
-      # max_connections stays at the 300 immich-postgres was restored with
-      # from immich17: a rebuild refuses a lower value than the one its backup
-      # was taken with. Backends peaked at 22 over 14 days, so it can come
-      # down, in a change of its own. shared_buffers was 2048MB on immich17,
-      # but CNPG rejects a memory request below it, and the database is
-      # 143 MB; 512MB holds it with room to grow. The rest are immich17's.
+      # Never lower max_connections before a rebuild: it refuses a value below the backup's.
+      # shared_buffers must fit in the memory request.
       - op: add
         path: /spec/postgresql/parameters
         value:

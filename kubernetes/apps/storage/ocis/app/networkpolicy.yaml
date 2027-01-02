@@ -1,21 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# Egress for ocis. It stores whatever users upload and decodes images for
-# thumbnails, so a file that exploits a parser runs code in this pod. Without
-# a policy that code reaches the whole cluster and the LAN: the iDRAC, tank,
-# the gateway and the workstation. This lists what ocis needs and nothing else.
-#
-# Egress only. Inbound (Envoy, Prometheus) is untouched. ocis runs all its
-# services in this one process and they talk over localhost, which no policy
-# sees.
-#
-# Cilium checks egress after a Service address is translated, so each rule
-# names the pods behind a Service, not the Service.
-#
-# Not tested against live traffic before merge: Hubble is off. After it
-# applies, watch for drops with
-#   kubectl -n kube-system exec ds/cilium -- cilium-dbg monitor --type drop
+# Only what ocis needs, because it decodes uploads and an exploit would run here. Rules name pods:
+# Cilium checks after the Service address is translated.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -60,10 +46,8 @@ spec:
             - port: "3310"
               protocol: TCP
 
-    # Authentik (OIDC discovery, userinfo) and ocis's own public URL. Both
-    # names resolve to envoy-external's LAN address, so the calls go through
-    # that gateway. Not envoy-internal, which serves every internal app. 10443
-    # is the pod port behind the Service's 443.
+    # Authentik and ocis's own public name, through envoy-external's LAN address. 10443 is the pod
+    # port behind 443.
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: network

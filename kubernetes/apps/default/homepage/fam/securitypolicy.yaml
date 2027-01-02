@@ -1,11 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
-#
-# The login for the family page, which has none of its own. networkpolicy.yaml
-# keeps pods from going around it.
-#
-# Who may log in is decided in authentik:
-# security/authentik/app/blueprints/homepage-fam.yaml.
+# The family page's login; it has none of its own. Who may log in:
+# security/authentik/app/blueprints/homepage-fam.yaml
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:

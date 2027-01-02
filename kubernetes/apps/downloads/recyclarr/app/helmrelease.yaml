@@ -10,9 +10,7 @@ spec:
     name: recyclarr
   interval: 1h
   values:
-    # The chart uses its appVersion as a bare tag. This keeps the digest pin.
-    # The repository is spelled out so Renovate can track the image, and it
-    # groups chart and image in one PR (.renovate/groups.json5).
+    # Keeps the digest pin, which the chart alone would not have. Written out so Renovate finds it.
     image:
       repository: ghcr.io/recyclarr/recyclarr
       tag: 9.4.0@sha256:0e9c10b044b092ec5e00bd0fc6b0a31e7b9db6c3d107865cb11cd4564d9a8b6d
@@ -36,10 +34,7 @@ spec:
       - secretRef:
           name: recyclarr-secret
     persistence:
-      # The kopiur-backed claim that was v8's /config. On first start v9
-      # moves v8's nested state/ folder up to the root
-      # (FlattenNestedStateMigrationStep) and only warns about v8's other
-      # files. Without this the TRaSH ID mappings would be lost.
+      # Holds which TRaSH guide entry belongs to which setting. Do not start it empty.
       state:
         existingClaim: recyclarr
     deploymentAnnotations:
@@ -48,9 +43,7 @@ spec:
       reloader.stakater.com/auto: "true"
     serviceMonitor:
       enabled: true
-    # Not yet measured here. The upstream chart measured one server syncing a
-    # Sonarr and a Radarr at ~280Mi peak (~150Mi of it reclaimable file cache)
-    # and suggests these values.
+    # The chart's suggestion, based on about 280Mi at peak. Not measured here yet.
     resources:
       requests:
         cpu: 10m

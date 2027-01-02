@@ -1,9 +1,7 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/kustomization-kustomize-v1.json
-#
-# The virus scanner for ocis uploads (ANTIVIRUS_CLAMAV_SOCKET in app/). ocis
-# does not depend on it here: while clamav is down, uploads wait in
-# postprocessing rather than fail, so ocis is better left reconciling.
+# The virus scanner for uploads. ocis does not depend on it: without it uploads wait and do not
+# fail.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

@@ -32,11 +32,8 @@ spec:
         containers:
           app:
             image:
-              # A released version, pinned by digest. Never a mutable tag: with
-              # the default IfNotPresent pull policy the node keeps whatever it
-              # cached, so a rebuilt `main` silently never rolls out — and a
-              # ConfigMap change that reloader acts on restarts the pod onto
-              # the *old* image. Renovate raises the bump PRs from here.
+              # Always a released version, never main: a node keeps the image it has, so a new
+              # build would not roll out.
               repository: ghcr.io/gtw2/warden
               tag: 0.1.16@sha256:54b64e24c6b55a676483430c248ccca1cbbd2429f59078cabc7f24bfe958cab1
             env:
@@ -48,12 +45,8 @@ spec:
               - secretRef:
                   name: warden-secret
             probes:
-              # The bot holds an outbound gateway connection and listens on
-              # nothing, so there is no endpoint to probe. Its reconcile loop
-              # touches WARDEN_HEARTBEAT_FILE instead, and warden-healthcheck
-              # fails once that is 10 minutes old, so a hung or dead loop gets
-              # the pod restarted rather than freezing every panel. Readiness
-              # has nothing to gate, with no Service in front of it.
+              # The bot listens on nothing. Its loop touches a file, and this fails once that is 10
+              # minutes old.
               liveness:
                 enabled: true
                 custom: true
@@ -76,9 +69,7 @@ spec:
               limits:
                 memory: 256Mi
     defaultPodOptions:
-      # app-template defaults this to false. Warden needs the projected token:
-      # it is the *only* thing granting cluster access, and without it the bot
-      # cannot read workload readiness and exits at startup.
+      # Needed: the token is how the bot reaches the cluster, and it exits without it.
       automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
