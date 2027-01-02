@@ -1,8 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
-# A second registration of two servers that mcp-servers/ runs or registers for
-# mcp-tools, since a server joins only one group. Short host names on purpose,
-# see mcp-servers/grafana/mcpserverentry.yaml.
+# Registers two of the mcp-servers/ a second time, because a server joins only one group.
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: MCPServerEntry
 metadata:

@@ -166,10 +166,10 @@ An app configured through its own UI keeps that configuration on its
 volume, not in git, so a search here proves nothing about it: an affected
 setting there is one the review could not verify.
 
-Many manifests carry comments recording measured decisions: memory sizing,
-llama.cpp and gufo slot counts and context, flags chosen on benchmark,
-probe timings. If an upstream change invalidates what such a comment
-relies on, report it and cite the comment's file and line.
+Comments and the `README.md` next to an app record measured decisions: memory
+sizing, llama.cpp and gufo slot counts and context, flags chosen on
+benchmark, probe timings. If an upstream change invalidates what such a note
+relies on, report it and cite the note's file and line.
 
 kritika's own chart (`kubernetes/apps/kritika-system`) is pre-1.0 and
 changes its config between patch releases. The chart's schema checks only

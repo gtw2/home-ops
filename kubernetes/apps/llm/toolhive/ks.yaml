@@ -95,10 +95,7 @@ spec:
     labels:
       app.kubernetes.io/name: *app
   dependsOn:
-    # toolhive-config owns the MCPGroup this server joins, so it has to land
-    # first. The VirtualMCPServer in that same Kustomization discovers backends
-    # at runtime, so starting with an empty group is fine - this is an ordering
-    # preference, not a cycle.
+    # Owns the MCPGroup this server joins.
     - name: toolhive-config
       namespace: *namespace
   interval: 1h

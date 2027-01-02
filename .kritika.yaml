@@ -75,12 +75,15 @@ rules:
       ${SECRET_*} values are substituted by Flux from the cluster-secrets
       Secret at apply time. They are not unexpanded variables or missing
       literals.
-  - id: measured-comments
+  - id: short-comments
     rule: >-
-      Comments in manifests record why a value was chosen, often from
-      measurements (memory, slots, timeouts). Flag a change to such a value,
-      or to the behaviour the comment relies on, that leaves the comment
-      describing the old one.
+      A comment is two lines at most. Flag a longer one that a change adds;
+      its detail belongs in the README.md next to the app.
+  - id: explained-values
+    rule: >-
+      Comments and the README.md next to an app explain why a value was chosen.
+      Flag a change to such a value, or to the behaviour the explanation relies
+      on, that leaves the explanation describing the old one.
   - id: pinned-images
     rule: Container images are pinned by tag and digest.
   - id: conventional-commits

@@ -1,10 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/toolhive.stacklok.dev/virtualmcpserver_v1beta1.json
-# The cluster tools of the voice assistant, for Home Assistant's MCP
-# integration: http://vmcp-voice-gateway.llm.svc.cluster.local:4483/mcp
-#
-# Four tools, without the optimizer that mcp-gateway has: its find_tool costs
-# an extra round for every question, and someone is waiting for the answer.
+# For Home Assistant: http://vmcp-voice-gateway.llm.svc.cluster.local:4483/mcp No tool search here:
+# it costs an extra round per question.
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: VirtualMCPServer
 metadata:
@@ -32,14 +29,8 @@ spec:
           filter: ["query_prometheus"]
           overrides:
             query_prometheus:
-              # The queries are what makes the answers quick and right. Measured
-              # on NemoChonk with 16 spoken-style questions (2027-01-01): without
-              # them "is Ceph healthy" took 10s instead of 2s, restarted pods
-              # were miscounted, and one lookup returned more than the model's
-              # context holds, which Home Assistant reports as an error.
-              # Add a query here when a question goes wrong. The one for pods
-              # wants them not ready for 10 minutes and leaves out jobs: pods
-              # that were starting and finished backups showed up as faults.
+              # Ready-made queries make the answers fast and right. Add one when a question goes
+              # wrong.
               description: |
                 Query Prometheus with a PromQL expression.
                 Use this first for health, usage, restarts, backups and whether an app runs. Always set queryType to "instant", or it fails. Good queries here, to copy as they are:

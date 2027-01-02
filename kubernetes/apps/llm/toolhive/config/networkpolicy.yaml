@@ -1,37 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# Who may open a connection to the MCP pods.
-#
-# The gateway is anonymous at the pod (virtualmcpserver.yaml) and so is every
-# backend proxy behind it: the x-api-key check lives on envoy-internal, which
-# an in-cluster caller never passes through. Without a policy, any pod in the
-# cluster could call vmcp-mcp-gateway:4483 or mcp-ha-proxy:8080 directly and
-# use the Home Assistant, arr and seerr credentials and the cluster-wide
-# read-only kubectl role. These policies leave that to the callers named here.
-#
-# All toolhive-managed pods carry toolhive=true (the gateway, each backend's
-# proxy Deployment and its server StatefulSet), which is what the first policy
-# selects. The others add what one workload needs on top; Cilium allows the
-# union.
-#
-# Only callers are listed. Until 2026-12-01 the lists also let in every
-# in-cluster peer a pod calls through a Service (the "replies" entries, and
-# the whole mcp-ha, mcp-arr and mcp-seerr policies): on the netkit datapath
-# such a reply was judged by the pod's INGRESS policy. On veth it matches the
-# connection the pod opened. After the move those entries counted no packets
-# while the same pods' egress to those peers counted thousands (the gateway
-# about 14k, arr and seerr about 7k each), so they went.
-#
-# If a tool fails with nothing in its log, look for drops with
-# `cilium-dbg monitor --type drop` on the pod's node (Hubble is off).
-#
-# Applied 2026-11-10. The next day the VirtualMCPServer and all five
-# MCPServers were Ready, the gateway was still aggregating its seven backends
-# for new sessions and its PodMonitor target was up. Every toolhive pod
-# restarted under them on 2026-12-01 (node reboots for the veth move): all
-# came back Ready, arr and seerr through their npm fetch, and the gateway
-# reports its seven backends.
+# The MCP pods ask for no login themselves, so these policies decide who may call them. Why, and how
+# to find a dropped connection: ../README.md#access
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -63,9 +33,7 @@ spec:
       toolhive: "true"
       toolhive-name: mcp-gateway
   ingress:
-    # The callers, each held to the port it uses: 4483 is the vmcp
-    # container's http port, which the Service and httproute.yaml both
-    # target, and 8080 its metrics port.
+    # 4483 is the gateway's http port, 8080 its metrics port.
     - fromEndpoints:
         # Open WebUI's Cluster tools connection, straight to the Service.
         - matchLabels:
