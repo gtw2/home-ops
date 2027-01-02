@@ -9,6 +9,7 @@ resources:
   - ./litellm/ks.yaml
   - ./memini/ks.yaml
   - ./open-webui/ks.yaml
+  - ./opencode/ks.yaml
   - ./searxng/ks.yaml
   - ./litellm-operator/ks.yaml
   - ./llmkube/ks.yaml

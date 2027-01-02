@@ -1,0 +1,10 @@
+# The tools in the pod, downloaded at every start by prepare.sh. Renovate updates them.
+[tools]
+# From GitHub. The aqua: one downloads from opencode.ai, which the network policy leaves out.
+"github:anomalyco/opencode" = "2.7.0"
+"aqua:BurntSushi/ripgrep" = "15.1.0"
+"aqua:fluxcd/flux2" = "2.10.2"
+"aqua:jqlang/jq" = "1.8.2"
+"aqua:kubernetes-sigs/kustomize" = "5.8.3"
+"aqua:kubernetes/kubectl" = "1.38.0"
+"aqua:mikefarah/yq" = "4.55.1"

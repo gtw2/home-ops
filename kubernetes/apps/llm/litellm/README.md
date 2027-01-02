@@ -50,6 +50,7 @@ Clients ask for a model by its real name, so change these in the same commit:
 - kritika: `review` and `confidence` in its HelmRelease, and the fallbacks in
   `.kritika.yaml`
 - memini and Open WebUI's task model
+- OpenCode: `opencode/app/resources/opencode.json`
 - the `models` of the keys in `app/virtualkeys/`
 - for the 3090, `model_group_retry_policy` in `app/litellmproxy.yaml`
 - for the Framework, the conversation agent in Home Assistant's UI, which git

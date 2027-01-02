@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app opencode
+  namespace: &namespace llm
+spec:
+  targetNamespace: *namespace
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  components:
+    - ../../../../components/gateway-login
+    - ../../../../components/kopiur/backup
+  dependsOn:
+    # Makes the key for the model.
+    - name: litellm
+  interval: 1h
+  path: ./kubernetes/apps/llm/opencode/app
+  postBuild:
+    substitute:
+      APP: *app
+      KOPIUR_CAPACITY: 10Gi
+      LOGIN_SECRET_ITEM: *app
+      LOGIN_SECRET_FIELD: OPENCODE_OIDC_CLIENT_SECRET
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  wait: false

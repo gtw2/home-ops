@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./open-webui.yaml
   - ./memini.yaml
+  - ./opencode.yaml
   - ./kritika.yaml
   - ./home-assistant.yaml
   - ./local-agents.yaml
