@@ -83,6 +83,13 @@ kubectl -n kritika-system exec -it deploy/kritika -c kritika -- \
 Without a login, or once the plan is used up, the fallback takes over and kritika
 leaves the plan alone for 15 minutes.
 
+No alert says so: `KritikaModelFallback` is silenced, because every fallback is a
+local model and free. If reviews stop using the plan, look here for the reason:
+
+```sh
+kubectl -n kritika-system logs deploy/kritika | grep "trying the fallback"
+```
+
 ## Updating
 
 kritika changes its settings often. Read the changelog before merging an update:
