@@ -1,22 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# Supplements the chart's policies. Cilium allows the union of every policy
-# that selects a pod, so a rule here widens what the chart allows; keep it
-# narrow (a named peer and port).
-#
-# Egress, for one extra destination: kritika serve reaches Authentik through
-# envoy-external (see the rule below), which the chart's egress ports miss.
-#
-# Until 2026-12-01 this file also let in every peer kritika serve and its
-# runners call (Postgres, kube-dns, LiteLLM, toolhive-embed, envoy, the API
-# server). On the netkit datapath a reply through a Service reached the pod's
-# ingress policy with its source rewritten to the Service IP and was dropped as
-# "Policy denied". On veth a reply matches the connection the pod opened: over
-# the first two reviews after the move, those entries counted no packets while
-# the runners' 8082 traffic counted thousands, so they went.
-#
-# Pods are selected by component as well as name: runner pods also carry
-# app.kubernetes.io/name=kritika, and must not pick up the serve pods' rules.
+# Adds to the chart's own policies, so name the peer and the port. By component too: runner pods
+# share the name and must not get these rules.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -28,9 +13,7 @@ spec:
       app.kubernetes.io/instance: kritika
       app.kubernetes.io/component: server
   egress:
-    # OIDC discovery and token exchange: sso.${SECRET_DOMAIN} resolves to the
-    # envoy-external LoadBalancer IP in-cluster, and Cilium checks egress
-    # against the translated backend port (10443), not the 443 the chart allows.
+    # Authentik, through envoy-external's LAN address. 10443 is the pod port behind 443.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: network

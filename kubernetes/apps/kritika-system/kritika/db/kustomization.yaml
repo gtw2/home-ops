@@ -6,11 +6,8 @@ resources:
   - ./externalsecret.yaml
   - ./database.yaml
   - ./databaserole.yaml
-# kritika keeps the owner credentials it was created with, which its chart
-# reads; CNPG's default secret name, kritika-postgres-app, is kritika_app's.
-# The Cluster comes from components/cnpg, which Flux adds, and is still named
-# ${APP}-postgres when this runs, so match it by kind. Not in the Flux
-# Kustomization's patches: the parent's defaults patch replaces that list.
+# The owner keeps its first credentials, because CNPG's default Secret name belongs to the app
+# role. By kind: the name is filled in later.
 patches:
   - target:
       group: postgresql.cnpg.io

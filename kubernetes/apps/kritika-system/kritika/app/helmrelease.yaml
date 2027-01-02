@@ -6,12 +6,8 @@ metadata:
   name: kritika
 spec:
   interval: 1h
-  # The 5m default is too short under Recreate: the old pod's drain alone can
-  # take 200s (terminationGracePeriodSeconds), then the new digests pull and
-  # the leader runs migrations. A timeout triggers the rollback remediation,
-  # and kritika's migrations only go forward, so the older release comes back
-  # on the newer schema: rolled back from 0.0.116, 0.0.115's runners would
-  # find the policies they write through dropped (migration 0054).
+  # The old pod alone can take 200s to stop. A timeout would roll back to an older version on a
+  # migrated database, which kritika does not support.
   timeout: 15m
   chartRef:
     kind: OCIRepository
@@ -25,13 +21,8 @@ spec:
       strategy: rollback
       retries: 3
   values:
-    # One replica, so a rolling update buys little, and it overlaps the old
-    # pod's workers with the new leader's migrations. Upstream said to stop
-    # older replicas first for 0.0.65 (a docs/database.md note that 0.0.105
-    # dropped), and its #1343 for 0.0.116 that an old replica turned leader
-    # grants the old runner role its table privileges again. Webhooks missed
-    # in the gap are caught by the 10m PR poll.
-    # Helm merges maps, so rollingUpdate must be nulled.
+    # Never two versions at once: the old one would work on the database while the new one migrates
+    # it. Helm merges maps, hence the null.
     strategy:
       type: Recreate
       rollingUpdate: null
@@ -63,99 +54,47 @@ spec:
           privateKey: { env: GITHUB_APP_PRIVATE_KEY }
           webhookSecret: { env: GITHUB_APP_WEBHOOK_SECRET }
       providers:
-        # NemoChonk Nano on the Framework, through LiteLLM: the fallback of the
-        # reviews and the scorer while the 3090 (tower, below) is off the card.
-        # Local, so it reports no cost; tokens still count against the limits.
+        # NemoChonk Nano on the Framework: the fallback while the 3090 is busy with games.
         litellm:
           type: openai
           baseUrl: http://litellm.llm.svc.cluster.local:4000/v1
           apiKey: { env: LITELLM_API_KEY }
-          # Few slots behind the proxy (gufo's 4 sessions, shared with every
-          # other client): a busy server answers 5xx/429, which a retry
-          # outlasts.
+          # A busy server answers 5xx or 429, and a second try usually works.
           retries: 2
-          # Model calls at once, per model: two of the four gufo sessions
-          # llama-strix serves (nemochonk-nano-gufo.yaml), each with the full
-          # 262144-token context, so two reviews do not evict each other's
-          # context as they did on the one-slot llama.cpp fork (148 such
-          # requests in 72h, 2026-10-07), and coding agents and Open WebUI
-          # keep two. Two at once run at ~61 tok/s each against ~84 alone
-          # (2027-01-01).
-          # A provider key since 0.0.119, which removed limits.concurrency.
-          # Stated so the sizing does not follow an upstream default: since
-          # 0.0.125 a root provider that sets none gets 8.
+          # Two of gufo's four sessions; coding agents and Open WebUI get the others.
           concurrency: 2
-          # How long one request can take before kritika gives up and sends it
-          # again. At the 5m default, 57 calls hit that over the 14 days to
-          # 2026-12-04, each sent again while the first was still running.
-          # LiteLLM's latency for this key over those days
-          # (litellm_request_total_latency_metric): 6818 of 6903 calls within
-          # 5m, 85 longer, 2 past 10m. 15m covers them, under LiteLLM's own
-          # request_timeout (1200s, llm/litellm/app/litellmproxy.yaml). A review
-          # step's budget is tower's timeout plus this plus 2m: 27m of
-          # agent.timeout's 90m.
+          # Longer than nearly every request takes, and below LiteLLM's own 20m.
+          # ../../README.md#timeouts
           timeout: 15m
-        # Muse Glimmer 1.5 on the tower's RTX 3090, through the same LiteLLM: the
-        # review model and the scorer
-        # (llm/litellm/app/muse-glimmer-1.5-30b-qengine.yaml, a trial since
-        # 2026-12-29 in place of Qwen4-35B-A3B). A provider of its own so that
-        # the fallbacks are on another provider: kritika's gateway then runs
-        # the fallback itself, in a slot of litellm's concurrency, so fallback
-        # steps cannot crowd the Framework's sessions. A fallback on the same
-        # provider goes out with the request and takes no slot.
+        # Muse Glimmer on the 3090. A provider of its own, so that fallback requests wait for a
+        # free slot on the Framework and do not crowd it.
         tower:
           type: openai
           baseUrl: http://litellm.llm.svc.cluster.local:4000/v1
           apiKey: { env: LITELLM_API_KEY }
-          # While anyone streams, gpu-guard takes the model off the card and
-          # LiteLLM refuses it at once (HTTP 500 in 0.05-0.15s, 2026-12-05). A
-          # retry would only wait out its backoff before the step goes to the
-          # fallback anyway.
+          # While someone streams the model is gone and LiteLLM refuses at once, so go straight to
+          # the fallback.
           retries: 0
-          # Not a limit of the engine: QEngine has 16 slots of up to 262144
-          # tokens in a pool of ~1.88M, and a review's prompt reached 170543
-          # over the 14 days to 2026-12-29 (44k median). But it reads new
-          # prompts one after the other, 55s for each of two at 120k, so a
-          # third review would mostly wait. 2 also keeps reviews as parallel
-          # as they are on the Framework, streams included.
+          # QEngine has 16 slots, but reads long prompts one after the other, so a third review
+          # would mostly wait.
           concurrency: 2
-          # The slowest step it should see: Flash-Next's largest answer in
-          # those 14 days, 13832 tokens, at the 3090's 44 tok/s (decode at
-          # 218k), plus a 162k prompt prefilled anew at its ~3,000 tok/s, is
-          # ~6m. Shorter than litellm's, so a hung card leaves the fallback
-          # most of the step.
+          # The slowest step should take about 6m. Shorter than the Framework's, so a hung card
+          # leaves time for the fallback.
           timeout: 10m
-        # A ChatGPT plan, on trial since 2027-01. Nothing here uses it: a
-        # repository opts in through its own .kritika.yaml, as home-ops does,
-        # so private code (warden) stays on the local models. No key: an admin
-        # signs in once, and the tokens are kept in Postgres:
-        #
-        #   kubectl -n kritika-system port-forward deploy/kritika 1455:1455
-        #   kubectl -n kritika-system exec -it deploy/kritika -c kritika -- \
-        #     /kritika chatgpt login chatgpt
-        #
-        # Until then, or once the plan's allowance is spent, its calls fail
-        # and the fallback takes them. kritika then leaves the plan alone for
-        # 15 minutes.
+        # A ChatGPT plan, used only by repositories that ask for it in their .kritika.yaml. An
+        # admin signs in by hand: ../../README.md#signing-in
         chatgpt:
           type: chatgpt
           # Two reviews and their scores at once, without one waiting.
           concurrency: 4
-          # The same as tower's, its fallback: the two split the scorer's
-          # budget (tuning.worker.confidenceTimeout) by their timeouts, so
-          # each gets half of the 5m. At the 5m default the plan would get a
-          # third.
+          # The same as its fallback's (tower), so each gets half of the scorer's time.
           timeout: 10m
         embedder:
           type: openai
           baseUrl: http://toolhive-embed.llm.svc.cluster.local:8080/v1
           apiKey: { env: EMBEDDER_API_KEY }
-          # Embed calls at once: 2, the unset default until 0.0.125 raised it
-          # to 8. Index runs hold all but one slot (internal/worker/index.go),
-          # so this leaves one for indexing and one for a review's similar-code
-          # lookup. At 8, index runs could send 7 batches at once into the one
-          # 32768-token context that maxBatch and maxBatchChars below are
-          # sized for, which toolhive's tool search and memini share.
+          # One for indexing and one for reviews. More would overfill the embedding model, which
+          # tool search and memini share.
           concurrency: 2
       embedding:
         model: embedder/toolhive-embed
@@ -168,132 +107,48 @@ spec:
         # A small embedder scores nearly everything above the 0.5 default.
         similarFloor: 0.7
       review:
-        # The 3090. Muse Glimmer scored 90% on scripts/llm-eval in one pass
-        # (2026-12-29), Qwen4 before it 92-93%, the same within the noise, and
-        # it is the stronger agent in independent tests (the model file's
-        # header). Whether it reviews better is what the trial is for.
-        # Fallback is per step, not per review: each step tries this model
-        # first, and one that fails goes to the fallback. So a review that runs
-        # during a stream goes to the Framework step by step, and returns to
-        # the 3090 once the model is back (~75s after the last stream ends:
-        # gpu-guard's 60s and the model's start). Follow-ups run on this model
-        # too.
+        # The 3090. Each step tries this first and goes to the fallback if it fails, so a review
+        # during a stream runs on the Framework. ../../README.md#models
         model: tower/muse-glimmer-1.5-30b
         # The Framework's model by its real name: it moves with the active
         # file in llm/litellm/app/kustomization.yaml, as the key's scope does.
         fallback: litellm/nemochonk-nano
-        # No effort here: kritika sends review.effort to the fallback as well.
-        # NemoChonk's review steps are not timed above its server's low, so a
-        # higher effort could run reviews during a stream into agent.timeout,
-        # as xhigh did on Flash-Next, the fallback until 2027-01 (15s to 166s
-        # on the same prompt, 2026-12-05). Glimmer runs at the server's
-        # default, medium. Qwen4 ran at its template's, high: xhigh lost
-        # reviews to runaway tool calls (llm/litellm/app/qwen4-35b-a3b.yaml).
-        # Holds approval from high and critical changes. The default, low,
-        # would hold it from routine updates: the rubric rates a minor of
-        # anything shared, and any 0.x minor, at least medium. A repository's
-        # .kritika.yaml can only lower it. This was confidence.risk until
-        # 0.0.129. A block turns approval on for every repository, not just
-        # those whose .kritika.yaml says approve: true (home-ops and warden
-        # both do).
+        # Never set an effort: the fallback gets it too, and reviews then run out of time. Medium,
+        # because low would hold back routine updates.
         approve:
           risk: medium
-      # After each review, one more call, to confidence.model: the PR, its diff
-      # and the review's account, no tools, for a score of 0-5 and a risk
-      # rating. It cannot drop a finding (a P1 caps the score at 3, a P0 at
-      # 2); approval then needs the threshold below and review.approve's risk
-      # above. No gate: nothing requires the status, as main has no branch
-      # protection or ruleset and automerge PRs are not reviewed.
-      #
-      # The scorer's budget: tuning.worker.confidenceTimeout below, the wait
-      # for a slot (providers.tower.concurrency, shared with the reviews'
-      # steps) included, and 8192 output tokens, thinking included
-      # (tuning.worker.confidenceMaxOutputTokens, at its default).
-      #
-      # Measured 2027-01-01 on 12 real scoring requests, asked again:
-      #
-      #                     usable answers   median   longest
-      #   Glimmer, medium   32 of 44         13s      30s
-      #   NemoChonk, low    12 of 24         110s     158s
-      #   Flash-Next, low   24 of 24         61s      116s
-      #
-      # 7 of Glimmer's 12 misses are QEngine writing the tool's name twice
-      # (bpx03/QEngine#270), the other 5 empty arguments. All of NemoChonk's
-      # ran into the 8192 tokens.
+      # One more request after each review, for a score and a risk. It cannot remove a finding.
+      # Measured: ../../README.md#scoring
       confidence:
-        # No effort, so each server's own: medium for Glimmer, low for
-        # NemoChonk.
-        # The review model grades its own review, a less independent check
-        # than a second model: on #2989 it sided with its own two wrong P1s in
-        # 5 of 8 answers, where Flash-Next and NemoChonk never did. Accepted
-        # so that the Framework can run a coding model. It cannot drop or add
-        # a finding either way.
+        # The review's own model, a less independent check than another one. Accepted, so that the
+        # Framework can run a coding model.
         model: tower/muse-glimmer-1.5-30b
-        # Takes the call while anyone streams, and the second ask after an
-        # answer that cannot be used. About half of its answers run out of
-        # tokens; the review is then unscored and not approved.
+        # Runs out of tokens about half the time. The review then has no score and is not approved.
         fallback: litellm/nemochonk-nano
-        # 4, not the default 5: no P0 or P1 still approves, and a concern of
-        # the scorer's own lowers the score and shows in its reason without
-        # holding the approval.
+        # Not the default 5, so a small doubt lowers the score and shows, without stopping the
+        # approval.
         threshold: 4
       tuning:
         worker:
-          # The scorer's budget, 2m unless set (a tuning key since 0.0.128).
-          # Over the 14 days to 2026-12-04, 5 of 215 completed reviews went
-          # unscored at 2m, 4 cut off mid-call and 1 still waiting for a slot,
-          # and an unscored review is not approved. Scoring took 32s at the
-          # median and 75s at p90 (kritika_review_stage_duration_seconds,
-          # stage confidence). The model and its fallback split it by their
-          # providers' timeouts, so after a hung 3090 (tower, 10m) NemoChonk
-          # (litellm, 15m) gets 3 of the 5 minutes. Its longest call took
-          # 158s (2027-01-01); of 4m it would get 144s.
+          # Waiting for a slot included. Too short, and the review has no score and is not
+          # approved. ../../README.md#timeouts
           confidenceTimeout: 5m
         jobTimeout:
           # Covers scoring and then posting the review, so a minute more than
           # confidenceTimeout. 5m unless set.
           publishHeadroom: 6m
       agent:
-        # The run tool offers the runner image's curl, find, gh, grep and jq
-        # plus the aqua packages in the tools key of .kritika.yaml: flate,
-        # and fd, rg and yq since 0.0.103 dropped them from the image (0.0.70
-        # removed agent.commands; 0.0.87 removed .kritika/mise.toml; 0.0.107
-        # replaced mise with the aqua registry). 0.0.103 also stopped refusing
-        # a command's arguments and the image now has bash, so egress below
-        # is the only bound on what curl reaches.
-        # The 20m default cut reviews off mid-run on the local model: every
-        # step succeeded, they just added up (PRs #1676 and #1677). The runner
-        # deadline follows this plus 5m on its own (true only while parts is 1;
-        # split, it is rounds of parts x timeout, capped at 2h35m).
-        # Measured under the pre-0.0.103 budgets. 0.0.103 raised the defaults
-        # this deployment inherits: agent.tokens 4M -> 6M, agent.prompt 24k ->
-        # 64k, the confidence prompt 48k -> 96k. Larger opening prompts mean
-        # more prefill per step on the local model; re-check against the
-        # first reviews after the bump.
-        # 45m then cut off reviews of larger hand-written PRs: warden's feature
-        # PRs (287-1239 lines over 8-26 files) and #2202 here (174 lines over
-        # 6 files) each stopped at exactly 45m, "agent stopped: canceled",
-        # posting nothing, while small PRs still finished in 3-41m. 90m lets
-        # such a review reach its 60 steps and submit; one that needs less
-        # still ends when it is done.
+        # Large pull requests need more than 45m, and one that stops here posts nothing.
+        # ../../README.md#timeouts
         timeout: 90m
-        # 0.0.45 splits a diff over 64 KiB into up to 8 parts by default, each
-        # taking another slot of the review model. That model was one llama.cpp
-        # slot when this was set, so parts queued behind each other and ended
-        # the review incomplete. The review model now gets two calls at once
-        # (providers.tower.concurrency), so parts above 1 would take both and
-        # leave a second review waiting.
+        # More parts would take both slots and leave a second review waiting.
         parts: 1
       egress:
-        # Where flate fetches this repository's chart sources, beyond the
-        # github.com and api.github.com the app allows. Exact hosts rather than
-        # "*": a PR's head could otherwise point a source anywhere. Each
-        # registry's token realm is on its own host. Re-check when a source
-        # moves to a new registry.
+        # Where flate gets this repository's charts. Named hosts, never "*": a pull request could
+        # point a source anywhere.
         allow:
-          # OCI charts: ghcr.io redirects blobs to pkg-containers, quay.io to
-          # cdnNN.quay.io, gsoci.azurecr.io (silence-operator) to Azure blob
-          # storage, whose account name varies by replica.
+          # OCI charts. Registries send the download to other hosts: ghcr.io, quay.io and Azure
+          # each have their own.
           - ghcr.io
           - pkg-containers.githubusercontent.com
           - quay.io
@@ -312,14 +167,8 @@ spec:
           # No Sigstore host: since 0.0.107 the runner verifies flate's and
           # yq's cosign bundles offline against the trusted root it carries.
       trigger:
-        # No settle (trigger.settle, removed in 0.0.70 and back since
-        # 0.0.110). A review starts as soon as a slot is free, so Konflate's
-        # image check and blast radius (posted a minute or so after a push)
-        # may not be there yet when it reads them. settle would not fix that
-        # for Renovate: it holds the review a push starts, never the one that
-        # opening a PR starts. Nor would it save much: over the 14 days to
-        # 2026-12-04, 3 of 68 pushes came within 2m of the PR's opening or
-        # previous push, and 7 within 10m.
+        # No settle: it would not hold the review that opening a pull request starts, so Konflate's
+        # comment may still be missing then.
         exclude:
           # Renovate merges these itself (.renovate/autoMerge.json5), so a
           # review would only hold the local model's single slot.
@@ -334,30 +183,20 @@ spec:
       app:
         existingSecret: kritika-postgres-app
     runner:
-      # Without these, runner pods are BestEffort with no memory limit. A
-      # runner's flate cache always starts cold, and a cold one-namespace
-      # render of this tree peaked at ~1.7GiB (kritika, cilium; flate 0.6.5).
-      # Pod-level since 0.0.76, so they bound the run tool's commands too.
-      # 0.0.131's parallel parsing doesn't add to that peak: a review parses
-      # its context before the agent runs anything, flate included, and
-      # index runs render nothing.
+      # Rendering one namespace takes about 1.7GiB. Without this the pods would have no limit at
+      # all.
       podTemplate:
         spec:
           resources:
             requests: { cpu: 10m, memory: 512Mi }
             limits: { memory: 3Gi }
-          # gVisor (kube-system/gvisor): the run tool executes commands a PR's
-          # content can steer, so they run against runsc's kernel, not the
-          # node's. Smoke-tested 2026-12-01 with the runner image and
-          # securityContext: DNS and HTTPS work, its tools run, /tmp is
-          # writable.
+          # gVisor, because what is in a pull request can steer the commands that run here.
           runtimeClassName: gvisor
     networkPolicy:
       enabled: true
       type: cilium
-      # 443 for GitHub; 4000 for LiteLLM and 8080 for toolhive-embed, which
-      # kritika serve calls on the runners' behalf. Runner pods only ever reach
-      # DNS and the gateway: since 0.0.116 they report through it, not Postgres.
+      # 443 for GitHub, 4000 for LiteLLM, 8080 for toolhive-embed. Runner pods reach only DNS and
+      # kritika itself.
       egressPorts: [443, 4000, 8080]
     httpRoute:
       enabled: true
@@ -380,13 +219,8 @@ spec:
         enabled: true
       prometheusRule:
         enabled: true
-        # The chart's 600s/15m fires on normal queueing. With one model call
-        # at a time (limits.concurrency: 1 then; the key is now
-        # providers.litellm.concurrency, at 2), over 7 days to 2026-10-13 the
-        # median review took ~13m and 37 of 82 took over 15m, so a batch of
-        # three Renovate PRs waited past it.
-        # One review can run 95m (agent.timeout plus the runner's 5m), so a
-        # wait past 105m held for 30m means a stall, not a queue.
+        # One review can take 95m, so only a longer wait means something is stuck. The chart's 15m
+        # fires for a normal queue.
         queueAgeSeconds: 6300
         queueDelayFor: 30m
       dashboards:
