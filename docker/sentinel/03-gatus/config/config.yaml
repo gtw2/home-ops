@@ -1,8 +1,6 @@
 ---
-# The buddy Gatus. Its entire value is that it is NOT in the cluster: when the
-# cluster is down, or DNS for it has been deleted, this is what still reports.
-# Alerting credentials and the heartbeat endpoint come from secrets.yaml, which
-# Ansible renders from 1Password.
+# The Gatus outside the cluster, which still reports when the cluster is down. Its logins and the
+# heartbeat are in secrets.yaml, from Ansible.
 connectivity:
   checker:
     target: 1.1.1.1:53
