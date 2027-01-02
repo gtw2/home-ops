@@ -1,0 +1,90 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/toolhive.stacklok.dev/virtualmcpserver_v1beta1.json
+# The cluster tools of the voice assistant, for Home Assistant's MCP
+# integration: http://vmcp-voice-gateway.llm.svc.cluster.local:4483/mcp
+#
+# Four tools, without the optimizer that mcp-gateway has: its find_tool costs
+# an extra round for every question, and someone is waiting for the answer.
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: VirtualMCPServer
+metadata:
+  name: voice-gateway
+spec:
+  groupRef:
+    name: voice-tools
+  # Anonymous at the pod; networkpolicy.yaml admits only Home Assistant, besides
+  # toolhive's own pods.
+  incomingAuth:
+    type: anonymous
+  outgoingAuth:
+    source: discovered
+  config:
+    aggregation:
+      # Keeps the tools' own names, without a prefix.
+      conflictResolution: priority
+      conflictResolutionConfig:
+        priorityOrder: ["voice-grafana", "voice-kubectl"]
+      # A tool that is not listed below is not shown and cannot be called
+      # (tried against vmcp v0.82.0).
+      defaultToolVisibility: deny
+      tools:
+        - workload: voice-grafana
+          filter: ["query_prometheus"]
+          overrides:
+            query_prometheus:
+              # The queries are what makes the answers quick and right. Measured
+              # on NemoChonk with 16 spoken-style questions (2027-01-01): without
+              # them "is Ceph healthy" took 10s instead of 2s, restarted pods
+              # were miscounted, and one lookup returned more than the model's
+              # context holds, which Home Assistant reports as an error.
+              # Add a query here when a question goes wrong. The one for pods
+              # wants them not ready for 10 minutes and leaves out jobs: pods
+              # that were starting and finished backups showed up as faults.
+              description: |
+                Query Prometheus with a PromQL expression.
+                Use this first for health, usage, restarts, backups and whether an app runs. Always set queryType to "instant", or it fails. Good queries here, to copy as they are:
+                - Is anything broken, all in one: label_replace(count(ALERTS{alertstate="firing",alertname!~"Watchdog|InfoInhibitor"}) or vector(0), "check", "firing alerts", "", "") or label_replace(count(max by (namespace,pod) (kube_pod_status_ready{condition="false"} == 1 and kube_pod_status_ready{condition="false"} offset 10m == 1 unless on (namespace,pod) kube_pod_owner{owner_kind="Job"})) or vector(0), "check", "pods with a problem", "", "") or label_replace(count(flux_resource_info{ready!="True",suspended!="True"}) or vector(0), "check", "failing Flux resources", "", "") or label_replace(max(ceph_health_status), "check", "Ceph status", "", "") (all 0 means nothing is broken, say so; look up only what is not 0, with the queries below)
+                - Is an app running: max by (namespace,deployment,statefulset) (kube_deployment_status_replicas_available{deployment=~".*plex.*"} or kube_statefulset_status_replicas_ready{statefulset=~".*plex.*"}) (0 is not running, and in namespace games that usually means switched off on purpose; no result means there is no such app, say so without searching further; the one with the plain name is the app, the others are its helpers)
+                - Firing alerts: ALERTS{alertstate="firing",alertname!~"Watchdog|InfoInhibitor"} (no result means none)
+                - Pods with a problem: max by (namespace,pod) (kube_pod_status_ready{condition="false"} == 1 and kube_pod_status_ready{condition="false"} offset 10m == 1 unless on (namespace,pod) kube_pod_owner{owner_kind="Job"}) (no result means none)
+                - Flux, Kustomizations and HelmReleases: count by (kind,ready) (flux_resource_info) (never by name or without the count: it is huge). What fails: count by (kind,exported_namespace,name) (flux_resource_info{ready!="True",suspended!="True"})
+                - Ceph: max(ceph_health_status) (0 healthy, 1 warning, 2 error), and in percent full 100*max(ceph_cluster_total_used_bytes)/max(ceph_cluster_total_bytes)
+                - Restarted pods: sum by (namespace,pod) (increase(kube_pod_container_status_restarts_total[24h])) > 0.5
+                - Backups run every hour, so under 2 hours means all of them work, last night's included. Hours since the oldest last success: topk(3, (time()-kopiur_policy_last_backup_success_timestamp_seconds)/3600), and failing ones: kopiur_snapshot_consecutive_failures > 0 (no result means none). These two are enough
+                - Node memory in percent, all nodes at once, GPU models included: max by (kubernetes_node) (100*(1-node_memory_MemAvailable_bytes/node_memory_MemTotal_bytes))
+                - Biggest memory users in GB: topk(5, sum by (namespace,pod) (container_memory_working_set_bytes{container!=""}))/1e9
+        - workload: voice-kubectl
+          # Not kubectl_top: it does not see the memory of GPU models, and
+          # called the Framework 3% full at 61%.
+          filter: ["kubectl_get", "kubectl_describe", "kubectl_logs"]
+          overrides:
+            kubectl_get:
+              # A list of every pod is 13k tokens and adds 5s.
+              description: >-
+                List or get Kubernetes resources, including custom resources. Always
+                pass a namespace: a list of the whole cluster is too long. To find an
+                app's namespace and pod name, use query_prometheus first. Warning
+                events are often from a normal start or update, so do not report one
+                as a fault unless the pod is still not ready.
+            kubectl_describe:
+              description: >-
+                Describe a Kubernetes resource in detail. Always pass the
+                namespace, the default one is almost empty.
+            kubectl_logs:
+              description: >-
+                Get container logs. Always pass the namespace, the default one
+                is almost empty.
+    operational:
+      failureHandling:
+        # Metrics still answer most questions while kubectl's server restarts.
+        partialFailureMode: best_effort
+  podTemplateSpec:
+    spec:
+      containers:
+        - name: vmcp
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 512Mi

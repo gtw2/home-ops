@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
+# A second registration of two servers that mcp-servers/ runs or registers for
+# mcp-tools, since a server joins only one group. Short host names on purpose,
+# see mcp-servers/grafana/mcpserverentry.yaml.
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServerEntry
+metadata:
+  name: voice-kubectl
+spec:
+  remoteUrl: http://mcp-kubectl-proxy.llm:8080/mcp
+  transport: streamable-http
+  groupRef:
+    name: voice-tools
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServerEntry
+metadata:
+  name: voice-grafana
+spec:
+  remoteUrl: http://mcp-grafana.observability:8000/mcp
+  transport: streamable-http
+  headerForward:
+    addHeadersFromSecret:
+      - headerName: Authorization
+        valueSecretRef:
+          # From mcp-servers/grafana.
+          name: mcp-grafana-auth
+          key: Authorization
+  groupRef:
+    name: voice-tools
