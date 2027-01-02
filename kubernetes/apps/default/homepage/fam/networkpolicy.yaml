@@ -1,13 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# In: only envoy-external, because that is where the login is
-# (securitypolicy.yaml). The kubelet's probes come from the pod's own node,
-# which Cilium always lets in.
-#
-# Out: DNS and the apps on the page, each on the port its status dot asks
-# (siteMonitor in configmap.yaml). Icons and the background are loaded by the
-# browser, not by this pod, so it needs nothing on the internet.
+# In: only envoy-external, where the login is. Out: DNS, and each app on the page at the port its
+# status dot asks.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

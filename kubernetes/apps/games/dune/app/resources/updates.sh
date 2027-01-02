@@ -1,11 +1,6 @@
 #!/bin/bash
-# Container "updates" (cm2network/steamcmd, uid 1000). Tells the web console
-# (../../console), which has no way to the internet, whether Funcom has a newer
-# build. It installs nothing: a start of the pod does (install.sh).
-#
-# A request is an empty file in /link/steam. The reply is two build numbers, the
-# installed and the latest one, with the exit status on the last line, as for
-# the broker's commands (services.sh).
+# Tells the web console if Funcom has a newer build; installs nothing. A request is an empty file
+# in /link/steam, the reply the installed and latest build and the exit status.
 set -uo pipefail
 trap 'exit 0' TERM
 

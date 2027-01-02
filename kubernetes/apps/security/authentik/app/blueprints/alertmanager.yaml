@@ -1,9 +1,6 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# Alertmanager (alertmanager.${SECRET_DOMAIN}): the login in front of it, and who may use it.
-#
-# Alertmanager itself has no login. Envoy does it (components/gateway-login), and
-# this decides who passes it. Whoever gets in can silence every alert, hence
-# admins only.
+# The login in front of Alertmanager, which has none (components/gateway-login). Admins only,
+# because whoever gets in can silence every alert.
 version: 1
 metadata:
   name: alertmanager

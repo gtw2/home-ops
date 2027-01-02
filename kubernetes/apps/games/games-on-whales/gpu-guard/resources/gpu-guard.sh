@@ -1,41 +1,17 @@
 #!/bin/sh
-# gpu-guard: keeps the tower's model off the 3090 while anyone is streaming.
-#
-# A Lobby exists from the moment Moonlight launches an App until that
-# session is quit, and it is what holds the GPU: a client that disconnects
-# without quitting leaves its game running in the Lobby. So:
-# - any Lobby: suspend the InferenceService (llmkube scales its Deployment to
-#   zero, and the pod's exit frees the VRAM);
-# - no Lobby for GRACE seconds: resume it, but only if this guard suspended
-#   it. The annotation MARK records that, so a suspend set by hand stays.
-#
-# Each session pod starts behind the scheduling gate GATE
-# (../mutatingadmissionpolicy.yaml), and this guard removes it once the
-# model has no pod left that can hold VRAM, or after GATE_TIMEOUT either way.
-#
-# Losing the model mid-request fails that request, by design. LiteLLM does
-# not retry it (llm/litellm/app/litellmproxy.yaml), so the client sees the
-# failure at once rather than after a retry against a Service with no pods.
+# Takes the model off the 3090 while a Lobby exists, and brings it back only if this guard took it
+# off. ../../README.md, "Sharing the card with a model"
 set -u
 
 GAME_NS=${GPU_GUARD_GAME_NAMESPACE:?}
 MODEL_NS=${GPU_GUARD_MODEL_NAMESPACE:?}
 ISVC=${GPU_GUARD_INFERENCE_SERVICE:?}
 INTERVAL=${GPU_GUARD_INTERVAL:-2}
-# How long the card must stay free before the model comes back. A session
-# quit and relaunched (a crashed game, a Profile switching Apps) would
-# otherwise start a 19GiB load into VRAM that the next game then needs.
+# Seconds without a Lobby before the model returns, so that a quick relaunch does not meet it while
+# it loads.
 GRACE=${GPU_GUARD_GRACE:-60}
-# The longest a session pod waits for the model to leave. Normally a few
-# seconds: the Lobby, which starts the suspend, exists before its pod does,
-# and llama-server exits on SIGTERM. Once llmkube has deleted the model's
-# pod, the kubelet kills the process within 30s (the pod's default grace;
-# llmkube does not expose it), so a model pod still listed at 40s is a stuck
-# object rather than a process on the card. Keep it above those 30s: any
-# lower, and a slow exit would start a game beside the model, which is what
-# the gate is for. A launch has 25s, so one held to the timeout fails in
-# Moonlight, and the next launch picks up the same Lobby. If llmkube is down,
-# nothing deletes the pod, and the game does start beside the model at 40s.
+# The longest a session pod waits for the model to leave. Keep it above the 30s that a pod may take
+# to stop, or the game can start beside the model.
 GATE_TIMEOUT=${GPU_GUARD_GATE_TIMEOUT:-40}
 MARK=games-on-whales.io/suspended-by-gpu-guard
 GATE=games-on-whales.io/await-vram
@@ -74,9 +50,8 @@ ungate() {
 
 log "watching Lobbies in $GAME_NS for $MODEL_NS/$ISVC (every ${INTERVAL}s, grace ${GRACE}s, gate timeout ${GATE_TIMEOUT}s)"
 while :; do
-    # holders: the model's pods that can still have the card. A Succeeded or
-    # Failed pod (one a node restart left behind) holds nothing. A pod object
-    # outlives its process, so once none is left the driver has the VRAM back.
+    # holders: the model's pods that can still have the card. A pod object outlives its process, so
+    # once none is left the memory is free.
     if ! lobbies=$(kubectl -n "$GAME_NS" get "$LOBBIES" -o name 2>"$ERR") ||
         ! sessions=$(kubectl -n "$GAME_NS" get pods -l "$SESSION_PODS" \
             -o 'jsonpath={range .items[*]}{.metadata.name} {.metadata.uid} {.spec.schedulingGates[*].name}{"\n"}{end}' 2>"$ERR") ||
@@ -99,9 +74,8 @@ while :; do
     marked=${state#* }
 
     if [ -z "$state" ]; then
-        # No InferenceService: the model is turned off. Nothing to suspend,
-        # and gated pods go as soon as no model pod is left. (One that exists
-        # prints at least the space between the two fields.)
+        # No InferenceService: the model is turned off, so there is nothing to suspend. (One that
+        # exists prints at least a space.)
         idle_since=
     elif [ -n "$lobbies" ]; then
         idle_since=

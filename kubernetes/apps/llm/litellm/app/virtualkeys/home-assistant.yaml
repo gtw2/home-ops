@@ -8,9 +8,7 @@ spec:
   keyAlias: Home Assistant
   secretName: litellm-key-home-assistant
   secretKey: api-key
-  # Scoped to the voice assistant's three parts: the model that answers,
-  # speech-to-text and text-to-speech. Home Assistant asks for this key in its
-  # LiteLLM integration, so it is set by hand there.
+  # Only the voice assistant's three models. The key is entered by hand in Home Assistant.
   models:
     - nemochonk-nano
     - whisper-small.en

@@ -1,19 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
-#
-# Replacement for the upstream kube-prometheus-stack `KubeHpaMaxedOut`, which is
-# turned off via `defaultRules.disabled` in ./helmrelease.yaml.
-#
-# The upstream rule only skips HPAs where maxReplicas == minReplicas, so it has
-# no concept of scale-to-zero. Zeroscaler HPAs (kubernetes/components/zeroscaler)
-# run minReplicas 0 / maxReplicas 1, so at rest desired == max and the alert
-# fires forever. This copy adds a `minReplicas != 0` guard so those are excluded
-# structurally - no per-app name list to keep in sync.
-#
-# Kept otherwise byte-identical to the chart's rule (expr, for, severity,
-# annotations) so behaviour for real HPAs is unchanged; synced at chart 96.7.0,
-# whose rule (from 96.6.0) also requires the HPA's ScalingLimited condition.
-# Re-check on chart bumps.
+# The chart's KubeHpaMaxedOut plus `minReplicas != 0`, because apps that scale to zero would always
+# fire it. Compare with the chart's rule on upgrades.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -54,22 +42,8 @@ spec:
             severity: warning
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
-#
-# Replacement for the upstream kube-prometheus-stack
-# `PrometheusNotificationQueueRunningFull`, which is turned off via
-# `defaultRules.disabled` in ./helmrelease.yaml.
-#
-# Prom++ 0.8.19 (deckhouse/prompp#572) gives each Alertmanager its own queue:
-# prometheus_notifications_queue_length gained an `alertmanager` label, and
-# prometheus_notifications_queue_capacity did not. The upstream rule compares
-# the two one-to-one, so the label sets never match and it returns no series:
-# a filling queue would never alert. Upstream Prometheus made the same change
-# and its mixin still ships the old rule (checked 2026-12-01).
-#
-# Every queue gets the full capacity (notifier/sendloop.go), so this compares
-# each queue with it through `ignoring (alertmanager) group_left`. On a build
-# without the label it matches exactly as the upstream rule did. Otherwise
-# byte-identical to the chart's rule. Re-check on chart and Prom++ bumps.
+# The chart's rule, fixed for Prom++: its queue length has an alertmanager label that its capacity
+# lacks, so the original never matches. Compare on upgrades.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

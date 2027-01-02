@@ -29,17 +29,8 @@ spec:
           memory: 1Gi
     modelCache:
       enabled: true
-      # One shared cache instead of perService: the model weights are tens of
-      # GB and every InferenceService that uses the same file should read the
-      # same copy. Shared means one PVC, so it has to be RWX, and
-      # ceph-filesystem is the only RWX class here.
-      #
-      # This is the default for services that do not say otherwise. A service
-      # pinned to one node is better off on that node's disk: llama-strix sets
-      # modelCache.claimName to a local openebs-hostpath claim so its weights
-      # never cross the network. (openebs-hostpath does work on the tainted
-      # Framework - the localpv helper pod copies the target node's taints into
-      # its own tolerations.)
+      # One cache for every service without its own, so it must be RWX. A service tied to one node
+      # sets modelCache.claimName to a local claim instead.
       mode: shared
       accessMode: ReadWriteMany
       storageClass: ceph-filesystem
@@ -49,16 +40,11 @@ spec:
     priorityClasses:
       enabled: true
     prometheus:
-      # Scrapes llama.cpp's /metrics off every inference pod and relabels
-      # inference.llmkube.dev/{service,model,runtime} onto the series. Enable
-      # exactly one discovery path for these pods - do not also turn on
-      # metrics.emitScrapeAnnotations, or every target is scraped twice.
+      # Do not also enable metrics.emitScrapeAnnotations, or every target is scraped twice.
       inferencePodMonitor:
         enabled: true
-        # An engine that serves /metrics on a port of its own names it in the
-        # pod label metrics-port (spec.podLabels on its InferenceService), as
-        # QEngine does (litellm/app/muse-glimmer-1.5-30b-qengine.yaml). Without
-        # this its target, on the API port, would answer 404 and count as down.
+        # For an engine that serves /metrics on another port: it names that port in the pod label
+        # metrics-port.
         relabelings:
           - sourceLabels:
               - __address__

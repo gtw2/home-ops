@@ -24,30 +24,17 @@ spec:
       tag: v1.57.0@sha256:70f755c897146c4903b7237cf1303d9309b8aff478aa4e199a6c1dfe7a66f3f1
     remoteWrite:
       - url: http://victoria-logs.observability.svc.cluster.local:9428
-        # The send queue under tmpDataPath is a hostPath on each node's /var,
-        # unbounded by default (0). At the ~32KB/s the whole cluster sends
-        # (7-day peak, 2026-11-30) 10GB holds weeks of a VictoriaLogs outage
-        # per node; past it the oldest chunks are dropped, not /var filled.
+        # Limits the queue on each node's disk while VictoriaLogs is down. Enough for weeks.
         maxDiskUsagePerURL: 10GB
     collector:
-      # ocis and several app containers log ANSI colour codes (about 236k
-      # lines a day on 2026-11-30), which break text search and render as
-      # escape noise in Grafana. Merged into the chart's collector defaults.
+      # Removes colour codes, which break searching.
       decolorizeFields: [_msg]
-    # Every node, whatever it is tainted with. Promtail tolerated only the
-    # control-plane taints, so the Framework (llm-workload=true:NoSchedule)
-    # never had a collector and nothing from llama-strix reached Loki.
+    # Every node, whatever its taints.
     tolerations:
       - effect: NoSchedule
         operator: Exists
-    # /var/log only. The chart also mounts the host's whole /var/lib
-    # read-only, for runtimes whose log symlinks point there (Docker,
-    # Minikube). On these nodes /var/log/containers links into /var/log/pods
-    # (checked on talos-4, 2026-11-10), and /var/lib holds every pod's mounted
-    # Secrets and tokens under kubelet/, plus etcd on the control planes.
-    #
-    # The chart still mounts /var/lib/vl-collector read-write on its own, for
-    # the checkpoints and the send buffer (extraArgs.tmpDataPath).
+    # Replaces the chart's own list, which also mounts /var/lib. That holds every pod's Secrets,
+    # and etcd.
     defaultVolumes:
       - name: varlog
         hostPath:
@@ -56,12 +43,8 @@ spec:
       - name: varlog
         mountPath: /var/log
         readOnly: true
-    # Root, because the kubelet's log files are root-only, but with nothing
-    # else: the same three settings promtail ran with on these nodes while
-    # reading /var/log/pods and writing its positions to a hostPath. The chart
-    # sets none of them. vlagent writes only under tmpDataPath
-    # (/var/lib/vl-collector: checkpoints and the send queue, v1.53.0
-    # app/vlagent/main.go), so a read-only root filesystem costs it nothing.
+    # Root, because only root can read the log files, but with nothing else. It writes only to its
+    # own folder.
     securityContext:
       allowPrivilegeEscalation: false
       capabilities:

@@ -75,24 +75,12 @@ spec:
               - --default=minecraft-velocity.games.svc.cluster.local:25565
               # Scale-from-zero on StatefulSet when an annotated Service receives a connection
               - --auto-scale-up
-              # Scale-to-zero after the connection drains + idle period. Since
-              # 1.48.0 only player logins reset the idle timer: status pings
-              # (server-list refreshes, warden's 30s polls) no longer hold a
-              # backend awake (itzg/mc-router#625).
+              # Only player logins keep a server awake, not status pings.
               - --auto-scale-down
-              # Global default. Since 1.58.0 a backend can override it with the
-              # mc-router.itzg.me/autoScaleDownAfter annotation on its StatefulSet
-              # (see README); none do today, so this is every backend's timeout.
-              # 60m favors avoiding cold-start churn over pinning idle pods — first-connect
-              # cold start is 60-120s of pod schedule + image pull + JVM start + mod load,
-              # and creative pods sleep cheaply (replicas: 0 holds no compute). If creative
-              # idle drift becomes a problem, give the creative backends 30m with that
-              # annotation and document the trade-off in the README.
+              # For every server. A start takes 60 to 120s, so sleep late. One server can override
+              # it: ../README.md, "Auto-scaling behavior"
               - --auto-scale-down-after=60m
-              # MOTD shown to status pings while a backend is at replicas: 0. Without
-              # this, mc-router does not respond at all and the server appears as
-              # "Can't connect to server" in the client's list. With it set, players
-              # see a friendly message and know to click connect to wake the backend.
+              # Without this a sleeping server looks unreachable in the client's list.
               - --auto-scale-asleep-motd=Server is sleeping — connect to wake it up
             env:
               TZ: "${TIMEZONE}"
@@ -130,12 +118,8 @@ spec:
               limits:
                 memory: 128Mi
     service:
-      # mc-router is the public TCP entrypoint. It reads the handshake hostname,
-      # scales the matching backend StatefulSet from 0→1 if needed, then routes the
-      # client to Velocity (via the proxyServerName annotation on each backend's
-      # Service). Velocity then connects to the now-running backend directly, so
-      # Velocity's modern player-info-forwarding handshake reaches the backend
-      # intact (mc-router never sits between Velocity and the backend).
+      # The public entrypoint: wakes the server for the hostname, then hands the player to
+      # Velocity. It never sits between Velocity and a server.
       app:
         controller: mc-router
         type: LoadBalancer
@@ -147,23 +131,11 @@ spec:
           warden.dev/display: "Minecraft"
           warden.dev/kind: "deployment"
           warden.dev/query-port: "25565"
-          # No control button. mc-router is the entrypoint for every
-          # Minecraft server, including vanilla's wake-on-connect, so
-          # stopping it takes the whole stack unreachable while each
-          # backend still reports itself as running. Status only.
+          # No stop button: this is the way in to every Minecraft server.
           warden.dev/channels: "minecraft"
           warden.dev/address: "mc.${SECRET_GAMING_DOMAIN}"
-          # Tunnelled at the router, not per-server: mc-router already fans out
-          # to vanilla/creative/limbo by SNI hostname, so one tunnelled TCP port
-          # covers every backend behind it. First TCP service on the tunnel -
-          # everything before this was UDP.
-          # Split horizon, and every hostname is listed rather than just mc.*.
-          # The others CNAME to mc.* in public DNS, so a LAN override on mc.*
-          # alone would not catch them - the upstream resolver would follow the
-          # chain and hand back the edge address. Naming each one gives the LAN
-          # a direct A record; mc-router still fans them out by SNI.
-          # No spaces after the commas: external-dns splits this on "," and it
-          # is not worth depending on whether it trims each element.
+          # One tunnelled port serves every server behind the router. At home each name needs its
+          # own record, and no spaces after the commas: external-dns splits on them.
           external-dns.alpha.kubernetes.io/hostname: "mc.${SECRET_GAMING_DOMAIN},vanilla.${SECRET_GAMING_DOMAIN},vanilla-creative.${SECRET_GAMING_DOMAIN},create.${SECRET_GAMING_DOMAIN},create-creative.${SECRET_GAMING_DOMAIN}"
           towonel.io/tunnel: enable
           towonel.io/tunnel-ref: network/home-ops

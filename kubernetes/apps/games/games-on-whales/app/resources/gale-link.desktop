@@ -1,7 +1,5 @@
-# Opens gale:// and ror2mm:// links: the end of a Gale sign-in, and a mod
-# site's install buttons. This second Gale hands the link to the running one
-# and exits. Gale 1.24.0 can't register its own handler here: it needs
-# update-desktop-database, which the image doesn't have.
+# Hands gale:// and ror2mm:// links to the running Gale. Gale cannot register this itself, because
+# the image has no update-desktop-database.
 [Desktop Entry]
 Type=Application
 Name=Gale link

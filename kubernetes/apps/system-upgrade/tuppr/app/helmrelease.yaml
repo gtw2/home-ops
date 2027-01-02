@@ -14,9 +14,7 @@ spec:
     monitoring:
       serviceMonitor:
         enabled: true
-      # Failed, stuck and blocked Talos/Kubernetes upgrades, upgrade jobs
-      # over an hour, and the operator going absent. None fired against the
-      # live metrics on 2026-11-30.
+      # Failed, stuck and blocked upgrades, and a missing operator.
       prometheusRule:
         enabled: true
       dashboards:

@@ -38,9 +38,8 @@ spec:
               - |
                 set -euo pipefail
                 cd /cache
-                # Pinned to a commit and checked against the SHA-256, before
-                # and after a download. Existence alone is what let a truncated
-                # GGUF crashloop memini-rerank on its first deploy.
+                # Checked before and after a download, because a half-finished file would crash the
+                # server.
                 good() { echo "$2  $1" | sha256sum -c --status - 2>/dev/null; }
                 fetch() {
                   url=$1 model=$2 sum=$3
@@ -59,37 +58,13 @@ spec:
                   ggml-silero-v6.2.0.bin 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987
         containers:
           app:
-            # The plain CPU build, NOT main-intel. main-intel registers its
-            # SYCL backend at startup and aborts with "can not find preferred
-            # GPU platform" when no device is present - --no-gpu does not help,
-            # because registration happens before the flag is read.
+            # The plain CPU build: main-intel stops at start when there is no Intel GPU, even with
+            # --no-gpu.
             image:
               repository: ghcr.io/ggml-org/whisper.cpp
               tag: main@sha256:5f21f17c5ed53d7680b0cdd43a525b43ee1c765484897073177647f21815561b
-            # ENTRYPOINT is ["bash","-c"], and PATH already carries
-            # /app/build/bin from the image.
-            #
-            # small.en, for voice questions as well as Open WebUI's dictation:
-            # large-v3-turbo took 6.7s here for a 4s clip, since whisper always
-            # works through a 30s window. Measured on a desktop, 8 threads, on
-            # spoken homelab questions (Kokoro's voices, 2027-01-01):
-            #
-            #                         one question   wrong words of 249
-            #   large-v3-turbo q8_0   5.2s           2 of the first 81, no --prompt
-            #   small.en q8_0         1.0s           0, also with mild noise
-            #   base.en q8_0          0.3s           4
-            #
-            # English only. For other languages use ggml-small-q8_0.bin.
-            #
-            # --prompt is why the names come out right: without it, Immich was
-            #   misheard. Add new app names here.
-            # --vad returns nothing for a clip without speech. Without it,
-            #   silence comes back as "Thank you." or "[BLANK_AUDIO]", which an
-            #   assistant takes for a question. --suppress-nst does not help.
-            #   At its default of 250ms, the minimum length dropped a quick
-            #   "Stop."; at 100ms, knocks, beeps and noise still give nothing.
-            # --no-language-probabilities skips a second pass that doubled the
-            #   time through LiteLLM, which always asks for verbose_json.
+            # The entrypoint is ["bash","-c"]. Add new app names to --prompt, or they are misheard.
+            # Why this model and these flags: ../README.md
             args:
               - |
                 exec whisper-server \

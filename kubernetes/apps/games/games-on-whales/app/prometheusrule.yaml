@@ -1,25 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
-#
-# What the 3090 is doing right now, in words. homepage's "Right now" tiles
-# (default/homepage/app/configmap.yaml) show the `text` label, and the Games
-# and AI dashboard (./dashboard) reads the value, so both always agree.
-#
-# The value says which state it is:
-#   1 playing        a session with someone watching the stream
-#   2 left running   a session nobody has watched for 5 minutes: Moonlight was
-#                    closed without quitting, and the model stays off the card
-#   3 in between     a session that has not sent video yet, or one whose video
-#                    just stopped: closing, or a client that dropped out
-#   4 AI working     5 AI idle     6 AI loading     7 nothing loaded
-#   8 off            the node is not ready
-#
-# Two rules decide the order: the node being off beats everything, because the
-# other metrics lag behind it, and a session beats the model (gpu-guard keeps
-# the two apart, ../gpu-guard).
-#
-# What the engines report comes in as llm:* (llm/litellm/app/prometheusrule.yaml
-# translates each engine), so a new engine needs no change here.
+# What the 3090 is doing, for homepage and the Games and AI dashboard. The states and their order:
+# ../README.md, "What the tiles say"
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -29,9 +11,8 @@ spec:
     - name: games-and-ai-status
       interval: 30s
       rules:
-        # One series per session pod. Names are spelled out here because
-        # PromQL cannot capitalize; a new Profile or App still shows up, under
-        # its own lower-case name. uid tells two sessions of one player apart.
+        # PromQL cannot capitalize, so names are spelled out here. A new Profile or App shows up in
+        # lower case.
         - record: tower:session:info
           expr: |
             max by (pod, uid, phase, player, game) (
@@ -131,9 +112,7 @@ spec:
             or on ()
             label_replace(vector(7), "text", "Nothing loaded", "", "")
 
-        # Both together, for the Local AI tile. The Framework is the model that
-        # should always be there, so its absence comes first, also while the
-        # Tower answers.
+        # For the Local AI tile. The Framework should always be there, so its absence comes first.
         - record: local_ai:status:info
           expr: |
             label_replace(vector(8), "text", "Framework AI is not running", "", "")

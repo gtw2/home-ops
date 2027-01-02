@@ -1,12 +1,9 @@
 #!/bin/bash
-# Firefox, for the sign-ins and downloads Gale sends to a browser, in the
-# Steam (mods) App (../apps.yaml). It is the default handler for web links
-# (mimeapps.list), and Alt+B opens it. README.md, "Mods".
+# Firefox, for the sign-ins and downloads that Gale sends to a browser. README.md, "Mods"
 set -euo pipefail
 
-# Fetched only when the library volume has no copy yet, so this pin decides
-# the first install; from then on Firefox updates itself in place. The sha256
-# is from the release's SHA256SUMS.
+# Only for the first install. After that Firefox updates itself. The checksum is from the release's
+# SHA256SUMS.
 version=162.0.2
 sha256=3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31
 
@@ -39,9 +36,8 @@ if [ "${1:-}" = --install-only ]; then
   exit 0
 fi
 
-# Opened from Gale, this inherits the environment of Gale's AppImage, which
-# points the loader and GTK at the AppImage's own, older libraries. The image
-# sets GTK_IM_MODULE to an input method that only Steam has.
+# Started from Gale, this would use the older libraries of Gale's AppImage. The input method exists
+# only in Steam.
 unset LD_LIBRARY_PATH GDK_BACKEND GDK_PIXBUF_MODULE_FILE GIO_EXTRA_MODULES \
   GI_TYPELIB_PATH GSETTINGS_SCHEMA_DIR GTK_DATA_PREFIX GTK_EXE_PREFIX \
   GTK_IM_MODULE GTK_IM_MODULE_FILE GTK_PATH GTK_THEME XDG_DATA_DIRS

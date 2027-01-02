@@ -1,42 +1,6 @@
 ---
-# Dashboards for the llm namespace. Adapted from joryirving/home-ops, which is
-# a peer repo rather than an upstream, so these are vendored snapshots and are
-# expected to be edited here rather than tracked.
-#
-# Adaptations (see the dashboard/ JSONs), the first two applied at import:
-#   - every prometheus datasource template variable was repointed at this
-#     cluster's datasource, named "prometheus". The originals carried saved
-#     selections of "Prometheus" and "prometheus-main", which do not exist
-#     here and leave every panel empty until the datasource is re-picked
-#     by hand.
-#   - llama-server dropped 3 of its 25 panels (Prompt cache size, Cached
-#     prompt count, Cache evictions / interval). They query a
-#     victoriametrics-logs-datasource in LogsQL; this cluster ran Loki at the
-#     time, and LogsQL is not LogQL, so repointing them would not have made
-#     them work. It runs VictoriaLogs now (datasource uid victorialogs), so
-#     they can be brought back from the source dashboard.
-#   - llama-server gained a "GPU (AMD)" row: load, memory, power and
-#     temperature of the Framework's GPU, all from node-exporter.
-#
-# instanceSelector is grafana.internal/instance, which is what this repo's
-# Grafana matches on. The source repo uses "dashboards: grafana" - copying that
-# verbatim imports nothing, silently.
-#
-# Deliberately NOT imported, and why:
-#   llm-rocm-node   every GPU panel needs amdgpu_* metrics and nothing exports
-#                   them here. The amd-gpu-dra-driver does scheduling, not
-#                   telemetry. Worth revisiting behind an AMD device metrics
-#                   exporter, at which point this becomes the most useful
-#                   dashboard of the set. The basics are in llama-server's
-#                   GPU row. Since the carve-out went to 512MiB, the model's
-#                   memory is node_drm_memory_gtt_used_bytes, not VRAM.
-#   llm-nvidia-node, vllm
-#                   no NVIDIA hardware and no vLLM deployment.
-#   litellm-economics, litellm-selfhosted
-#                   both price tokens against unpoller_device_outlet_outlet_power
-#                   (a UniFi PDU we do not have), and economics additionally
-#                   hardcodes the source author's own subscription costs and a
-#                   USD/CAD conversion.
+# Copies from joryirving/home-ops, edited here. What was changed or left out:
+# ../README.md#dashboards
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard
@@ -82,10 +46,8 @@ spec:
     name: llm-dashboard-litellm-routing
     key: litellm-routing.json
 ---
-# Written here rather than vendored: both machines' models, whichever engine
-# serves them. Its first half reads LiteLLM, which times every engine the same
-# way, and its second half the llm:* names from ./prometheusrule.yaml. A new
-# engine is added there; this dashboard does not change.
+# Both machines' models on any engine: from LiteLLM, and from the llm:* names in
+# prometheusrule.yaml.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard
@@ -101,19 +63,8 @@ spec:
     name: llm-dashboard-local-ai
     key: local-ai.json
 ---
-# Written here rather than vendored: the Strata engine on the 3090
-# (qwen4-35b-a3b-strata.yaml), so it is empty while Glimmer runs there on
-# QEngine. Kept for going back to Qwen4; drop it when Strata is out for good.
-# llama-server still covers the llama.cpp services (llama-strix,
-# memini-rerank, toolhive-embed).
-#
-# The speed panels read Strata's per-request gauges (strata:last_decode_tok_s,
-# strata:live_prefill_tok_s_mean), not a ratio of its counters.
-#   - Decode-time counter: summed per request in one test, but not under the
-#     mixed load, where four requests reported 8.9s for a ~28s run.
-#   - Prompt-time counter: includes restoring cached prompts.
-#   - strata:live_slots stays idle while a lone request runs, so load comes
-#     from vllm:num_requests_running instead.
+# For the Strata engine, so empty while another engine serves the 3090. Drop it with Strata. It
+# reads the per-request gauges: Strata's own time counters are not reliable under load.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard

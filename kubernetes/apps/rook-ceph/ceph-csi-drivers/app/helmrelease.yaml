@@ -18,11 +18,7 @@ spec:
         grpcTimeout: 150
         kernelMountOptions:
           ms_mode: prefer-crc
-        # The Framework is dedicated by llm-workload=true:NoSchedule. Without
-        # this the node plugin DaemonSet never lands there, so no Ceph volume
-        # can be mounted on it - including llmkube's shared model cache, the
-        # only RWX storage in the cluster. Tolerating a taint only permits
-        # scheduling; nothing changes on the other nodes.
+        # Also runs on the Framework, which otherwise could not mount any Ceph volume.
         nodePlugin:
           tolerations:
             - key: llm-workload

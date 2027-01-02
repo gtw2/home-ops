@@ -32,15 +32,8 @@ spec:
               PLEX_ADVERTISE_URL: https://plex.${SECRET_DOMAIN}:443,http://10.10.40.100:32400,http://plex.media.svc.cluster.local:32400
               PLEX_NO_AUTH_NETWORKS: 10.42.0.0/16
             probes:
-              # Asks for something that needs the database. /identity does not, and
-              # kept answering for 2.5 hours on 2026-12-30 while every library
-              # request hung: a database backup and a library scan were each
-              # waiting for a connection the other held. Any HTTP answer passes,
-              # so a 503 during a database migration does not restart Plex. A
-              # normal backup blocks the database for about 10 seconds; this
-              # restarts Plex after about 5 minutes. The pod's own address is in
-              # PLEX_NO_AUTH_NETWORKS; 127.0.0.1 and the kubelet's are not, and
-              # would get a 401 without touching the database.
+              # Needs the database: /identity still answers when that hangs. By the pod's own
+              # address, which needs no login; 127.0.0.1 gets a 401 and proves nothing.
               liveness:
                 enabled: true
                 custom: true
@@ -141,10 +134,6 @@ spec:
     persistence:
       config:
         existingClaim: *app
-        # advancedMounts:
-        #   plex:
-        #     app:
-        #       - path: /config
       plex-cache:
         existingClaim: plex-cache
         advancedMounts:
@@ -177,12 +166,8 @@ spec:
         globalMounts:
           - path: /media
             readOnly: true
-      # Despite the name, this is where Plex's Movies and TV libraries live
-      # (/dvr/Movies, /dvr/TV). Read-only, since Plex only reads them: it has no
-      # DVR recording rules or recordings, allowMediaDeletion is 0, and the
-      # .grab folders DVR left behind were last written in 2024. Radarr, Sonarr
-      # and Bazarr do the writing. Plex decodes every file here, so a file
-      # that exploits it should not be able to change or delete the collection.
+      # Despite the name, the Movies and TV libraries. Read-only, because Plex decodes every file
+      # here and never has to change one.
       dvr:
         type: nfs
         server: tank.internal

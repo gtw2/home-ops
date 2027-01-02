@@ -8,7 +8,5 @@ spec:
   storageClassName: ceph-block
   resources:
     requests:
-      # The models are 253MiB, beside large-v3-turbo (834MiB), which whisper
-      # used until 2027-01. ceph-block rather than a local path, which would
-      # pin the pod to one node. No kopiur backup: they re-download in a minute.
+      # Only a cache: no backup. Not a local path, which would tie the pod to one node.
       storage: 4Gi

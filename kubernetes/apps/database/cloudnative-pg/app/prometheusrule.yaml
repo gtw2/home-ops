@@ -1,8 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
-# The one rule set for every CloudNativePG cluster in every namespace: no
-# expression matches on namespace or cluster, and Prometheus does not scope
-# rules to their own namespace (no enforcedNamespaceLabel).
+# These rules cover every CloudNativePG cluster in every namespace.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -50,10 +48,8 @@ spec:
           for: 1m
           labels:
             severity: warning
-        # Only critical alerts notify. A WAL file that cannot be archived
-        # stays on the primary's volume until it is, and a rebuild restores
-        # no further than the last archived one. The 15 minutes let a Garage
-        # restart pass.
+        # Critical, because only those send a message: a rebuild restores no further than the last
+        # archived WAL file. 15 minutes let a Garage restart pass.
         - alert: LastFailedArchiveTime
           annotations:
             description: Archiving failed for {{ $labels.pod }}
@@ -63,10 +59,8 @@ spec:
           for: 15m
           labels:
             severity: critical
-        # Every cluster takes a base backup @daily (midnight UTC), so 36 hours
-        # is one missed backup and half a day. The plugin's metric has no
-        # cluster label, so take it from the pod name. The second half fires
-        # for a scraped cluster that has no backup at all.
+        # One missed daily backup and half a day. The cluster comes from the pod's name; the second
+        # half fires for one without any backup.
         - alert: PostgresBackupTooOld
           annotations:
             description: The newest base backup of {{ $labels.namespace }}/{{ $labels.cnpg_cluster }} is more than 36 hours old, or it has none.

@@ -18,15 +18,11 @@ spec:
       value: default
     - name: UNIFI_NETWORK_VERIFY_SSL
       value: "false"
-    # Serve streamable HTTP on all interfaces for the toolhive proxy. DNS
-    # rebinding protection checks the Host header against localhost and would
-    # refuse the proxy; only toolhive pods may reach this one
-    # (config/networkpolicy.yaml, mcp-pods).
+    # Listens beyond localhost for the toolhive proxy, which the server's DNS rebinding check would
+    # refuse. networkpolicy.yaml limits who can reach it.
     - name: UNIFI_MCP_HTTP_ENABLED
       value: "true"
-    # HTTP alone, whatever the process tree: without these the server serves
-    # stdio unless it detects that it is PID 1 (it exited at once in a test
-    # where it was not).
+    # Serves HTTP only. Otherwise it picks stdio unless it is PID 1.
     - name: UNIFI_MCP_HTTP_FORCE
       value: "true"
     - name: UNIFI_MCP_STDIO_ENABLED
@@ -39,11 +35,7 @@ spec:
       value: "3000"
     - name: UNIFI_MCP_ENABLE_DNS_REBINDING_PROTECTION
       value: "false"
-    # Read-only, twice over (both checked 2026-12-29, Network 11.1.65). The
-    # login is a view-only account: writing a client's name, a DNS record or a
-    # firewall policy with it got a 403 from the gateway. And these policy gates
-    # refuse every create, update and delete before it gets there
-    # (unifi_create_backup: "Create is disabled by policy for system").
+    # Read-only twice: the UniFi login is view-only, and these refuse every write before that.
     - name: UNIFI_POLICY_CREATE
       value: "false"
     - name: UNIFI_POLICY_UPDATE

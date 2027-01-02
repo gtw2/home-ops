@@ -6,11 +6,8 @@ metadata:
   name: sonarr
 spec:
   interval: 30m
-  # Sonarr migrates its database before it listens, so the startup probe's
-  # 10m is the ceiling on a migration. The Helm timeout and the Deployment's
-  # progress deadline (postRenderers, 600s by default) both outlast it: either
-  # firing first would fail the upgrade, and the rollback below would start
-  # the old image against a migrated schema.
+  # Longer than the startup probe's 10m. A timeout during a migration would roll back to the old
+  # version on a changed database.
   timeout: 15m
   chartRef:
     kind: OCIRepository
@@ -81,12 +78,8 @@ spec:
               SONARR__AUTH__REQUIRED: DisabledForLocalAddresses
               SONARR__LOG__DBENABLED: "False"
               SONARR__LOG__LEVEL: info
-              # Hostname validation (v5/7.x develop, Prowlarr 3.x): without a list it
-              # raises an "Allowed Hosts is not configured" health warning under
-              # DisabledForLocalAddresses, and "*" still warns. Every service DNS form
-              # plus the route; clients use .downloads (Seerr, Bazarr, Maintainerr,
-              # Agregarr, Homepage) or .svc.cluster.local (Prowlarr, Recyclarr).
-              # Localhost and the pod hostname are always allowed.
+              # Every name the clients use, plus the route. Any other gets a 400, and "*" gives a
+              # health warning.
               SONARR__SERVER__ALLOWEDHOSTS: >-
                 sonarr, sonarr.downloads, sonarr.downloads.svc, sonarr.downloads.svc.cluster,
                 sonarr.downloads.svc.cluster.local, sonarr.${SECRET_DOMAIN}
@@ -104,18 +97,14 @@ spec:
                   httpGet:
                     path: /ping
                     port: *port
-                    # The kubelet sends the pod IP as Host, which ALLOWEDHOSTS
-                    # rejects with a 400 before /ping is routed; localhost is
-                    # always allowed.
+                    # The kubelet sends the pod's address, which the list above refuses.
                     httpHeaders: &host [{ name: Host, value: localhost }]
                   initialDelaySeconds: 0
                   periodSeconds: 10
                   timeoutSeconds: 1
                   failureThreshold: 3
               readiness: *probes
-              # /ping is refused until SchemaBuilder.Initialize finishes
-              # (Startup.Configure), so a migration would otherwise spend the
-              # liveness budget of 30s and be killed and restarted. 60 x 10s.
+              # 10 minutes for a database migration, which would otherwise be killed halfway.
               startup:
                 enabled: true
                 custom: true

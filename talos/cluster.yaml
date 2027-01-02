@@ -1,7 +1,6 @@
 ---
-# Cluster-wide values for machineconfig.yaml.j2.
-# Per-node values live in ./nodes/<hostname>.yaml; secrets come from
-# talsecret.sops.yaml at render time and are never written to disk.
+# Values for every node; each node's own are in nodes/. Secrets are added when rendering and never
+# written to disk.
 
 clusterName: kubernetes
 endpoint: https://10.10.40.20:6443
@@ -12,48 +11,16 @@ talosVersion: v1.15.0
 # renovate: datasource=docker depName=ghcr.io/siderolabs/kubelet
 kubernetesVersion: v1.38.0
 
-# Image Factory schematics, selected per node by `profile` in nodes/<node>.yaml.
-# Kernel cmdline args live in the schematic, NOT in machineconfig — changing one
-# mints a new id and needs a Talos upgrade to take effect.
-#
-# The definition behind an id is not kept in this repo. Read it back with
-#   curl https://factory.talos.dev/schematics/<id>
-# The id is the sha256 of exactly that text, so an edited copy POSTed to
-# https://factory.talos.dev/schematics returns the id to put here.
+# Image Factory ids, by the node's `profile`. Read one with `curl
+# https://factory.talos.dev/schematics/<id>`. docs/talos.md, "Changing a schematic"
 schematics:
-  # Intel NUC-class nodes: gvisor, i915, intel-ucode, mei, nfsrahead,
-  # nut-client, thunderbolt. gvisor (2026-11-30) provides runsc for the gvisor
-  # RuntimeClass; the id before it was eedc5a20...91c7.
+  # The MS-01s: gvisor, i915, intel-ucode, mei, nfsrahead, nut-client, thunderbolt.
   intel: 7ba0406ef34d64e1fc6becc6ec0abb6f195280dc895cdb620dbc55f660ab9446
-  # AMD Strix Halo (Framework Desktop): amdgpu, amd-ucode, nfsrahead,
-  # nut-client.
-  # Kernel args reserve 124GiB of the 128GB unified memory for the iGPU
-  # (amdgpu.gttsize=126976, ttm.pages_limit=32505856) with a 96GiB page pool,
-  # plus amd_iommu=off / amd_pstate=active / pcie_aspm=off.
-  #
-  # nvme_core.default_ps_max_latency_us=0 disables NVMe APST. Talos defaults
-  # this to 100000us - 4x the upstream kernel's 25000 - which lets a drive enter
-  # its deepest power state. The Lexar NM790 (Maxio MAP1602) holding the model
-  # cache does not reliably wake from those: on 2026-09-09 it timed out on an
-  # admin Identify, failed controller reset (CSTS=0x0), and XFS shut the
-  # filesystem down. A warm reboot did not recover it; only removing power did.
-  # It is the idle drive that dies - weights are mmap'd once and then served
-  # from page cache, so it can sit hours with no I/O, while the identical
-  # sibling holding EPHEMERAL never idles and has never failed.
+  # The Framework: amdgpu, amd-ucode, nfsrahead, nut-client. Its kernel arguments give the GPU most
+  # of the memory and keep the NVMe awake. docs/talos.md
   amd-ai: a5a5e7ad335558510cd41aa5295262b8dfb9320a7869cf38a433fc17b2529c88
-  # The GPU tower (i7-12700K + RTX 3090, games/games-on-whales): gvisor,
-  # intel-ucode, nfsrahead, nut-client, the NVIDIA open kernel modules and container
-  # toolkit, and uinput, uhid and joydev for game controllers. The modules and
-  # the toolkit are both the production branch: they have to match. Kernel
-  # args are the Intel set without i915.enable_guc, since its iGPU is off in
-  # BIOS and i915 is left out, plus nvme_core.default_ps_max_latency_us=0:
-  # the Steam libraries sit on a Lexar NM790, the drive model that dropped
-  # out on the Framework (amd-ai, above).
-  #
-  # Registered 2026-12-01 with the request in docs/talos.md ("Adding the GPU
-  # node"); the factory returned this id. Before the APST arg it was
-  # 7dbdb3c3...2959 (2026-11-30, adding gvisor), and 549191d6...23a2 before
-  # that (2026-11-28).
+  # The GPU tower. The NVIDIA modules and toolkit must both be "production". The full request:
+  # docs/talos.md, "Adding the GPU node"
   nvidia: c6975427ce967c0dabfe36c5877b3034e196e31caab41a6378673692acb15f00
 
 dnsDomain: cluster.local
@@ -67,12 +34,7 @@ nodeSubnet: 10.10.40.0/24
 certSANs: ["127.0.0.1", "10.10.40.20"]
 apiServerExtraSANs: ["k8s.internal"]
 
-# UPS the nut-client extension watches on every node, as <ups>@<server>, and
-# the NUT user it logs in as. The password is `nutPassword` in nut.sops.yaml.
-# See "UPS shutdown" in docs/talos.md.
-#
-# The server is tank's address on the node subnet, not tank.internal: a node
-# deciding whether to shut down in a power cut should not depend on DNS, or on
-# a router hop to reach it.
+# The UPS and tank's NUT server. By address, because a node must not need DNS during a power cut.
+# docs/talos.md, "UPS shutdown"
 nutMonitor: ups-main@10.10.40.5
 nutUser: talos

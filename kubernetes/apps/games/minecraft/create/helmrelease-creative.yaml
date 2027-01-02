@@ -1,9 +1,6 @@
 ---
-# Creative copy of the create-mod world.
-# - Scaled 0→1 by mc-router on /server CreateCreative; back to 0 after 30m idle.
-# - World is a CoW clone of the create PVC, refreshed via `task minecraft:refresh-creative SOURCE=create`.
-# - Mods + version + image MUST match the survival HR — the cloned world is version-locked.
-#   When updating create, mirror the changes here.
+# Creative copy of the create world. Image, version and mods must match helmrelease.yaml, or the
+# cloned world does not load. ../README.md
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -95,9 +92,7 @@ spec:
               EULA: "true"
               TZ: "${TIMEZONE}"
               TYPE: AUTO_CURSEFORGE
-              # Keep loader in lock-step with create/helmrelease.yaml — the
-              # cloned world is version-locked. See that file for why the
-              # force-reinstall is needed.
+              # Keep the same as in helmrelease.yaml, which also says why the reinstall is forced.
               CF_MOD_LOADER_VERSION: 21.1.230
               CF_FORCE_REINSTALL_MODLOADER: "true"
               MAX_TICK_TIME: "-1"

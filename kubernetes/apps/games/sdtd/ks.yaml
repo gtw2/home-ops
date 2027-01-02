@@ -26,11 +26,8 @@ spec:
   timeout: 5m
   postBuild:
     substitute:
-      # The kopiur component's name for the backed-up volume (sdtd-data) and
-      # its kopia identity, sdtd-data@games:/data. Not `sdtd`: the old
-      # LinuxGSM layout may still be in the repository under sdtd@games:/data,
-      # and the Restore would populate this volume with it (some 20GB, none of
-      # it usable by V3).
+      # The backup's name. Not sdtd: the old server's backup may still be there, and would be
+      # restored here.
       APP: sdtd-data
       # Saves and generated worlds: 18MB for a fresh Navezgane save (local
       # test, 2026-12-19). Generated worlds and played saves grow from there.

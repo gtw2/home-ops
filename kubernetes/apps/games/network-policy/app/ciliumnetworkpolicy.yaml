@@ -1,51 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# Egress lockdown for the game servers.
-#
-# These are the pods that take traffic straight from the internet (the towonel
-# edge and the LoadBalancer IPs), run third-party server builds, and mostly run
-# without runAsNonRoot or dropped capabilities. Until this policy, one of them
-# compromised could open a connection to anything: the MCP gateway (anonymous
-# in-cluster, with a Home Assistant token behind it), the shared dragonfly
-# since retired (no auth, and its NetworkPolicy admitted this namespace),
-# mosquitto (anonymous) and every host on the LAN.
-#
-# Egress only. With no ingress section the pods stay open inbound exactly as
-# before, so the game ports, the towonel agents, Prometheus and warden are
-# untouched.
-#
-# Selected: every app-template pod in the namespace except romm, filebrowser
-# and dune-console, which are web apps behind the gateways, not game servers,
-# and games-on-whales, which is neither.
-# - romm needs Postgres, dragonfly and Authentik. Its egress has its own
-#   policy, games/romm/app/networkpolicy.yaml.
-# - filebrowser needs nothing in-cluster, but it has no login (FB_NOAUTH)
-#   over the valheim volume, and its route is on envoy-internal only.
-#   The last rule below lets every selected pod reach every other, so
-#   selecting it here would open it to the game servers. Its own egress is
-#   not restricted by this file.
-# - dune-console controls the Dune server and needs its database and the API
-#   server. Both directions have their own policy,
-#   games/dune/console/networkpolicy.yaml.
-# - games-on-whales is a streaming operator, not a game server: it needs the
-#   API server, which this policy does not allow. Its egress is in
-#   games/games-on-whales/app/networkpolicy.yaml. Excluding it here while
-#   that app is disabled matches nothing and changes nothing.
-# - app.kubernetes.io/controller is the label app-template puts on its pods.
-#   Requiring it leaves out the kopiur mover Jobs that run here (labelled
-#   app.kubernetes.io/managed-by=kopiur and nothing else of ours). It also
-#   leaves out anything not deployed with app-template: such a workload gets
-#   no policy from this file and keeps unrestricted egress. Every game here
-#   is app-template (all the HelmReleases under games/, 2026-11-11).
-# - NotIn, not a list of games: an app-template game added later is covered
-#   without anyone remembering this file. If it needs something in-cluster,
-#   it fails at first start and gets a rule below.
-#
-# Not tested against live traffic: Hubble is off, so there is no flow log to
-# check it against beforehand. After it applies, watch for drops with
-#   kubectl -n kube-system exec ds/cilium -- cilium-dbg monitor --type drop
-# on the node running the game.
+# Keeps the game servers, which take traffic from the internet, away from the cluster and the LAN.
+# Covers every app-template pod here but the four below. ../README.md
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -78,20 +34,8 @@ spec:
             - port: "53"
               protocol: TCP
 
-    # The internet: Steam, Mojang, mod and update downloads, Discord webhooks.
-    # Every port, since each game picks its own. The exceptions are the
-    # private and link-local ranges, which is what keeps the LAN (10.10.0.0/16,
-    # 192.168.1.0/24) out of reach. Replies to a LAN player who connected in
-    # are part of that inbound connection and are not judged here.
-    #
-    # Pods and nodes are not covered by a CIDR rule at all while
-    # policy-cidr-match-mode is unset, so this grants nothing inside the
-    # cluster whatever the ranges say.
-    #
-    # 224.0.0.0/3 is multicast, the reserved block above it and limited
-    # broadcast, which LAN server discovery uses. Whether such a packet from
-    # a pod would get off the node at all on this routed datapath was not
-    # tested; no game needs to send one, so the range is excluded as well.
+    # The internet on every port, without the private ranges, so not the LAN. Covers no nodes
+    # either, while policy-cidr-match-mode is unset.
     - toCIDRSet:
         - cidr: 0.0.0.0/0
           except:
@@ -102,20 +46,13 @@ spec:
             - 192.168.0.0/16
             - 224.0.0.0/3
 
-    # Each other. mc-router proxies to velocity (the proxyServerName
-    # annotations) and velocity to the Minecraft backends. Scoped to game
-    # servers, so romm and filebrowser are not reachable from one.
+    # Each other: mc-router reaches Velocity, and Velocity the Minecraft servers.
     - toEndpoints:
         - *gameServers
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# The Minecraft servers' LuckPerms database: minecraft-postgres, a
-# CloudNativePG cluster in this namespace (minecraft/database).
-#
-# Cilium checks egress after the Service address is translated, so the rule
-# names the Postgres pods and their port, not the Service: every instance, so
-# a switchover does not cut them off.
+# The Minecraft servers' LuckPerms database. By pod, because Cilium checks after the Service
+# address is translated; every instance, so a switchover works.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -143,9 +80,7 @@ spec:
               protocol: TCP
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# The Dune: Awakening world: dune-postgres (dune/ks.yaml). Pods and port
-# rather than the Service, as for Minecraft above.
+# Dune's world database, by pod like the one above.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -166,10 +101,7 @@ spec:
               protocol: TCP
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# mc-router watches Services and scales the backend StatefulSets through the
-# Kubernetes API (its Role is in minecraft/router/helmrelease.yaml). The API
-# server is on the node IPs, which only the entity selects.
+# mc-router scales the servers through the Kubernetes API.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

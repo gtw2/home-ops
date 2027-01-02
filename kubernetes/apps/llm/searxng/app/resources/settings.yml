@@ -34,10 +34,8 @@ categories_as_tabs:
   videos:
   map:
 
-# This map replaces upstream's whole plugins map, and only the plugins listed
-# here load, so it lists them all. Upstream's defaults as of 2025.12.30, except
-# infinite_scroll, which moved there from ui: and is off upstream. hostnames
-# must stay active for the hostnames: block below to apply.
+# Replaces upstream's whole list, so every plugin we want has to be here. hostnames must stay
+# active for the hostnames: block below.
 plugins:
   searx.plugins.calculator.SXNGPlugin:
     active: true

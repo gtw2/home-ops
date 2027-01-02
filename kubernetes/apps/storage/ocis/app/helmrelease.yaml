@@ -24,10 +24,7 @@ spec:
             fsGroupChangePolicy: OnRootMismatch
             supplementalGroups:
               - 65542 # gladius:external-services
-            # The container runtime's default syscall filter. The container
-            # already drops all capabilities and has a read-only root; this
-            # also blocks the syscalls a container never needs (kernel
-            # keyring, module loading, mounting filesystems and the like).
+            # Blocks system calls a container never needs.
             seccompProfile:
               type: RuntimeDefault
 
@@ -60,10 +57,7 @@ spec:
               tag: 9.0.0@sha256:0a0b1bb4967e560a1298c74e73ee87bc07ca7faffc6ff9327ca0442f74526b71
             env:
               DEMO_USERS: false
-              # Emails about shares and spaces, through network/smtp-relay. It
-              # holds the login and accepts only NOTIFICATIONS_SMTP_SENDER
-              # (externalsecret.yaml). The service that sends them is in
-              # OCIS_ADD_RUN_SERVICES below.
+              # Emails about shares. The relay accepts only NOTIFICATIONS_SMTP_SENDER.
               NOTIFICATIONS_SMTP_HOST: smtp-relay.network.svc.cluster.local
               NOTIFICATIONS_SMTP_PORT: "25"
               NOTIFICATIONS_SMTP_AUTHENTICATION: none
@@ -82,9 +76,8 @@ spec:
               PROXY_LOG_LEVEL: info
               # STORAGE_USERS_OCIS_ROOT: /data
               TZ: ${TIMEZONE}
-              # Authelia OIDC
-              # Auto role assignment:
-              # docs: https://doc.owncloud.com/ocis/next/deployment/services/s-list/proxy.html#automatic-role-assignments
+              # Login through Authentik, which also sets the role:
+              # https://doc.owncloud.com/ocis/next/deployment/services/s-list/proxy.html#automatic-role-assignments
               OCIS_OIDC_ISSUER: https://sso.${SECRET_DOMAIN}/application/o/ocis-web/
               PROXY_AUTOPROVISION_ACCOUNTS: true
               PROXY_OIDC_ACCESS_TOKEN_VERIFY_METHOD: none
@@ -101,27 +94,12 @@ spec:
               STORAGE_USERS_S3NG_ENDPOINT: http://garage.storage.svc.cluster.local:3900
               STORAGE_USERS_S3NG_REGION: us-east-1
               STORAGE_USERS_S3NG_BUCKET: ocis-data
-              # Virus scanning. With async uploads (above) every upload passes
-              # through postprocessing before anyone can see it or sync it;
-              # virusscan adds a scan by clamav (../clamav) as a step.
-              # ocis does not start the antivirus service by default, nor
-              # notifications, hence OCIS_ADD_RUN_SERVICES. Behaviour read from
-              # the v8.2.4 source:
-              # - infected: the file is deleted.
-              # - scan error, e.g. clamav down: retried with backoff, 14
-              #   times over about 22h, then the upload is aborted. Uploads
-              #   wait for clamav; they are never released unscanned.
-              #   From 9.0.0 a scan that takes over 5 minutes also counts as
-              #   an error (ANTIVIRUS_CLAMAV_SCAN_TIMEOUT).
-              # - larger than ANTIVIRUS_MAX_SCAN_SIZE: released unscanned.
-              #   Kept under clamd's StreamMaxLength (1024M, clamd.conf),
-              #   since a longer stream is an error and so ends in abort.
-              # Only new uploads are scanned, not files already stored.
+              # Every upload is scanned before anyone sees it, and waits while clamav is down.
+              # ../readme.md#virus-scanning
               OCIS_ADD_RUN_SERVICES: antivirus,notifications
               POSTPROCESSING_STEPS: virusscan
-              # Where the antivirus service downloads each upload from. The
-              # default is https, which fails every scan here: PROXY_TLS is
-              # off, so the proxy only speaks http.
+              # Where the scanner fetches uploads. The default is https, which fails because
+              # PROXY_TLS is off.
               STORAGE_USERS_DATA_GATEWAY_URL: http://localhost:9200/data
               ANTIVIRUS_SCANNER_TYPE: clamav
               ANTIVIRUS_CLAMAV_SOCKET: tcp://clamav.storage.svc.cluster.local:3310
@@ -176,13 +154,6 @@ spec:
           gethomepage.dev/weight: "50"
 
     persistence:
-      # storage-users:
-      #   type: nfs
-      #   server: ${SECRET_NFS_SERVER}
-      #   path: /mnt/sega/cloud
-      #   globalMounts:
-      #     - path: /data
-      #       subPath: storage-users
       config:
         type: configMap
         name: ocis-configmap

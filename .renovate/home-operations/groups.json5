@@ -7,18 +7,13 @@
       groupName: "github-actions",
       minimumReleaseAge: "3 days",
     },
-    // Catch-all for mise-managed dev tooling (linters, formatters, CLIs). Kept
-    // above the language-toolchain rules so their more specific groupName wins
-    // for go/rust/node (later packageRules override earlier ones).
+    // For every tool from mise. Keep it above the rules for languages: later rules win.
     {
       description: "Mise Tools Group",
       matchManagers: ["mise"],
       groupName: "mise tools",
       groupSlug: "mise-tools",
-      // Same window as the GitHub Actions group above. Fresh releases often
-      // finish uploading per-arch assets and attestations after the tag
-      // appears; locking too early is how mise.lock ends up with missing
-      // platform URLs.
+      // New releases often get their files after the tag. Too early, and mise.lock lacks URLs.
       minimumReleaseAge: "3 days",
     },
     {

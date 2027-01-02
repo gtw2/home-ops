@@ -5,11 +5,8 @@ version: '3'
 set: [pipefail]
 shopt: [globstar]
 
-# OP_CONNECT_HOST / OP_CONNECT_TOKEN for the sentinel playbook's 1Password
-# lookups. Loaded here because task forbids dotenv in included Taskfiles, and
-# because mise's environment is not reliably present under task - which is why
-# KUBECONFIG and SOPS_AGE_KEY_FILE are restated in env: below. A missing file is
-# ignored, so a fresh clone is unaffected.
+# For the sentinel playbook's 1Password lookups. Here, because task does not allow it in included
+# files. May be missing.
 dotenv: ['.secrets.env']
 
 vars:

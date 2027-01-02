@@ -17,10 +17,7 @@ spec:
       publicUrl: https://{{ .Release.Name }}.${SECRET_DOMAIN}
       mcp: true
       verifyImages: true
-      # One render at a time. Each renders the whole repo at base and head and
-      # peaked at 664-1023Mi (7 days to 2026-11-29). Auto is 4 here (no CPU
-      # limit), so #2421, #2423 and #2424, pushed within 20 minutes, overlapped
-      # and were OOMKilled at 1Gi.
+      # One at a time: each render takes up to 1GiB, and several at once ran out of memory.
       maxDiffConcurrency: 1
     secret:
       existingSecret: konflate-webhook-token-secret
@@ -45,13 +42,8 @@ spec:
     monitoring:
       serviceMonitor:
         enabled: true
-    # Keeps the rendered diffs, caches and git mirror across restarts. Without
-    # it, a restart forgot every render, so after the first OOM all 3 open PRs
-    # re-rendered at once and it was OOMKilled 5s after each start. With it,
-    # an open PR re-renders only if its head moved. Since 0.7 nothing prunes
-    # the source cache (config.cacheTtl does nothing): it was 26Mi after ~20h
-    # (2026-11-28), so 5Gi lasts months, and `flate cache gc` against the
-    # volume frees it.
+    # Without it every restart renders all open pull requests again. Nothing empties the cache: if
+    # it fills up, run `flate cache gc` on this volume.
     persistence:
       enabled: true
       size: 5Gi

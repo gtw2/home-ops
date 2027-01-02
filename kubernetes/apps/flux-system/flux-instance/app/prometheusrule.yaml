@@ -31,15 +31,8 @@ spec:
 
     - name: flux-resources.rules
       rules:
-        # A failed rollout, or a rollback: Flux keeps the resource not ready
-        # until the next change to it. 15m because that is longer than any
-        # healthy rollout took (10m at most in the two weeks to 2026-12-29), and
-        # the two failures in that time would both have fired: authentik's
-        # rollback (33m) and sdtd's (91m).
-        #
-        # max by, without the reason: a failing release goes back and forth
-        # between Progressing and Failed, and each reason is its own series, so
-        # the 15m would start over every time.
+        # A failed or rolled-back rollout; healthy ones took 10m at most. max by drops the reason,
+        # which keeps changing and would restart the 15m.
         - alert: FluxResourceNotReady
           expr: |-
             max by (exported_namespace, kind, name) (

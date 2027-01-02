@@ -1,16 +1,6 @@
 #!/usr/bin/env python3
-# Keeps Exiled Exchange 2's overlay at the top of the X stacking order.
-#
-# Sway draws EE2's override-redirect overlay above the fullscreen game, but
-# Xwayland sends a click to the topmost X window under the pointer, and Sway
-# restacks the game above everything whenever it (de)activates it
-# (sway/desktop/xwayland.c, set_activated). EE2 never raises its overlay, so
-# without this its panels show but every click lands on the game. While EE2
-# is not in use its overlay takes no input, so keeping it on top costs the
-# game nothing.
-#
-# Plain Xlib through ctypes, because the image has python3 and libX11 but no
-# xdotool.
+# Keeps Exiled Exchange 2's overlay on top, or every click goes to the game: README.md, "Clicks".
+# Plain Xlib, because the image has no xdotool.
 import ctypes
 import sys
 import time

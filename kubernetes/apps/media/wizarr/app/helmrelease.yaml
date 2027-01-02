@@ -36,12 +36,8 @@ spec:
               TZ: ${TIMEZONE}
               PUID: 1000
               PGID: 100
-              # 2026.12 rate-limits the sign-in and invite pages per client
-              # IP, so take that IP from X-Forwarded-For, which the route
-              # below sets to the client Envoy resolved. Envoy sets nothing
-              # else that Wizarr would read: it passes a client's own
-              # X-Forwarded-Host, -Port and -Prefix through (checked through
-              # the tunnel 2026-12-04), so those stay untrusted.
+              # It limits tries per address, from the header that the route below sets. Do not
+              # trust X-Forwarded-Host, -Port or -Prefix: a visitor can fake those.
               TRUST_PROXY_HEADERS: "true"
               PROXY_FIX_X_HOST: "0"
               PROXY_FIX_X_PORT: "0"
@@ -59,15 +55,6 @@ spec:
                 memory: 180M
               limits:
                 memory: 300M
-    # defaultPodOptions:
-    #   securityContext:
-    #     runAsNonRoot: true
-    #     runAsUser: 1000
-    #     runAsGroup: 1000
-    #     fsGroup: 1000
-    #     supplementalGroups: [1000]
-    #     fsGroupChangePolicy: OnRootMismatch
-    #     seccompProfile: { type: RuntimeDefault }
     service:
       app:
         controller: *app
@@ -85,11 +72,8 @@ spec:
           - backendRefs:
               - identifier: app
                 port: 5690
-            # Envoy forwards the chain it received plus its peer, so for
-            # tunnel traffic the rightmost entry (the one Wizarr trusts) is
-            # the cloudflared pod, shared by every visitor. Replace the chain
-            # with the client Envoy resolved under the ClientTrafficPolicy's
-            # trustedCIDRs, as authentik's route does.
+            # Send Wizarr the address Envoy worked out. Otherwise every visitor through the tunnel
+            # has the same one.
             filters:
               - type: RequestHeaderModifier
                 requestHeaderModifier:

@@ -1,19 +1,7 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
-#
-# 7 Days to Die, run straight from SteamCMD as uid 1000: no LinuxGSM, no root
-# entrypoint and no chown. The vinanrra image this replaces started as root,
-# rewrote users and ran `chown -R` over its home on every start, which is
-# where the permission trouble came from. Its saves, config and server files
-# shared one volume through subPaths, and the kubelet creates a missing
-# subPath directory as root after its fsGroup pass.
-#
-# What runs is chosen by SDTD_VARIANT: vanilla, modded (server-side mods), or
-# one of the two overhauls vinanrra's image offered, undead-legacy and
-# darkness-falls (every player installs the same). Each is a pair of files in
-# ./variants, its Steam branch and its mod list, plus a section of
-# ./settings.conf, the game's settings. Each has its own save (GameName), so
-# switching back resumes the old world. README.md has the details.
+# 7 Days to Die straight from SteamCMD, as uid 1000. SDTD_VARIANT chooses what runs, and each
+# variant has its own save. ../README.md
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -35,9 +23,7 @@ spec:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
-      # start.sh saves the world and shuts down over telnet on SIGTERM. That
-      # took 2s on a fresh world (local test, 2026-12-19); the rest is room
-      # for a big one.
+      # Time for start.sh to save the world and shut down.
       terminationGracePeriodSeconds: 120
     controllers:
       sdtd:
@@ -83,9 +69,8 @@ spec:
                 memory: 128Mi
               limits:
                 memory: 1Gi
-          # Builds the server folder from the branch and the sources, when one
-          # of them changed. Python for its zipfile: Undead Legacy's zip is
-          # past 4GB (zip64), and the steamcmd image has no unzip.
+          # Builds the server folder when the branch or a mod changed. Python, because the steamcmd
+          # image has no unzip.
           mods:
             dependsOn: fetch
             image:
@@ -108,32 +93,20 @@ spec:
             env:
               TZ: ${TIMEZONE}
               SDTD_VARIANT: *variant
-              # The deployment's own serverconfig.xml properties, which the
-              # Service, the probes and start.sh's shutdown depend on:
-              # SDTD_CFG_<Property> sets <Property>, and settings.conf (the
-              # game's settings, README.md "Settings") can't change these.
-              # ServerPassword comes from sdtd-secret the same way.
+              # What the Service, the probes and the shutdown depend on: SDTD_CFG_<Property> sets
+              # <Property>, and settings.conf cannot change it.
               SDTD_CFG_UserDataFolder: /opt/sdtd/data
               # The Service's, the readiness probe's and towonel's.
               SDTD_CFG_ServerPort: "26900"
-              # Not listed. The game would advertise the address Steam sees
-              # it connect from, which is the house's, not towonel's, and no
-              # port is forwarded there. Players connect by name instead
-              # (README.md). It also means no A2S answers: none on any port
-              # at 0 or 1 (local test, 2026-12-19), so warden shows this
-              # server from Kubernetes alone, with no player count.
+              # Not listed: the game would advertise the home address, where no port is open. So
+              # warden gets no player count. ../README.md, "Connecting"
               SDTD_CFG_ServerVisibility: "0"
-              # start.sh saves and shuts down through telnet on 8081. With no
-              # password, the game's default, telnet listens on 127.0.0.1
-              # only, which is what that and `kubectl port-forward` use. A
-              # password would open it on every address.
+              # start.sh shuts down through telnet. Never set a password: without one it listens
+              # only on 127.0.0.1.
               SDTD_CFG_TelnetEnabled: "true"
               SDTD_CFG_TelnetPort: "8081"
               SDTD_CFG_TelnetPassword: ""
-              # Epic's library keeps the server's ID in .eos_sdk under here
-              # (README.md, "Epic sign-in"). On the data volume: in the
-              # container's own home every restart lost it, and had to ask
-              # Epic for a new one.
+              # Keeps the server's Epic ID on the data volume. ../README.md, "Epic sign-in"
               XDG_DATA_HOME: /opt/sdtd/data/epic
             envFrom:
               - secretRef:
@@ -154,10 +127,8 @@ spec:
                     port: 26900
                   periodSeconds: 10
             resources:
-              # Idle with no players (local test, 2026-12-19): 1.9GB vanilla
-              # on Navezgane, 2.7GB Undead Legacy, 2.8GB Darkness Falls. The
-              # game asks for 6GB at minimum and 10-16GB for big worlds and
-              # overhauls; Undead Legacy's host asks 10-12GB.
+              # 2 to 3GB when idle. The game asks for 6GB, and 10 to 16GB for big worlds and
+              # overhauls.
               requests:
                 cpu: "1"
                 memory: 4Gi
@@ -189,11 +160,7 @@ spec:
           towonel.io/net-26901.public-port: "26901"
           towonel.io/net-26902.udp: "true"
           towonel.io/net-26902.public-port: "26902"
-        # The game's documented set. Bound in the local tests: TCP 26900 and
-        # UDP 26902 (LiteNetLib, the game traffic), plus UDP 26900 at
-        # ServerVisibility 1 on V3.5.0 and always on v1.4 and v2.6. 26901 is
-        # kept because the game documents it. v2.6 also binds UDP 11000,
-        # which the game does not document; it is not forwarded.
+        # The ports the game documents.
         ports:
           game-tcp:
             port: 26900

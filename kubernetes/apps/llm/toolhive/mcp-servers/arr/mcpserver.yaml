@@ -5,12 +5,8 @@ kind: MCPServer
 metadata:
   name: arr
 spec:
-  # There is no published image for this MCP server, so the package is fetched
-  # from npm at every pod start. The version is pinned exactly, so a hijacked
-  # dist-tag cannot slip in, but this is still third-party code downloaded and
-  # executed at boot - and npm being unreachable means the pod will not start.
-  # The blast radius is bounded to the *arr API keys below: this pod has no
-  # ServiceAccount token and no cluster access.
+  # No published image, so npm fetches the pinned package at every start. The pod holds only the API
+  # keys below and has no cluster access.
   image: docker.io/library/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
   transport: stdio
   proxyMode: streamable-http

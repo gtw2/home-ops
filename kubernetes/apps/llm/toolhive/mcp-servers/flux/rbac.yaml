@@ -4,15 +4,8 @@ kind: ServiceAccount
 metadata:
   name: flux-mcp
 ---
-# Read-only, deliberately. The upstream reference also ships a flux-mcp-write
-# ClusterRole granting create/patch/update/delete across every Flux API group,
-# which is what powers the MCP's reconcile/suspend/resume tools. It is not bound
-# here: a bad tool call with that role can suspend or delete Kustomizations
-# cluster-wide. Adding it later is one ClusterRole plus one binding, and should
-# be its own commit rather than a quiet edit to this file.
-#
-# Both roles come from mcp-servers/kubectl/rbac.yaml, which is why the flux-mcp
-# Kustomization dependsOn kubectl-mcp.
+# Read-only on purpose: upstream's flux-mcp-write role could suspend or delete any Kustomization.
+# Both roles come from ../kubectl/rbac.yaml.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:

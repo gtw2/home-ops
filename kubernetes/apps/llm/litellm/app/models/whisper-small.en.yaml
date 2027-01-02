@@ -4,9 +4,7 @@ kind: LiteLLMModel
 metadata:
   name: whisper-small.en
 spec:
-  # Speech-to-text (llm/whisper), for Home Assistant's voice assistant. Open
-  # WebUI's dictation goes to the server directly. whisper-server ignores the
-  # model name, so this one has to follow the model in llm/whisper by hand.
+  # whisper-server ignores the name, so change it by hand when the model in llm/whisper changes.
   modelName: whisper-small.en
   proxyRef: litellm
   params:

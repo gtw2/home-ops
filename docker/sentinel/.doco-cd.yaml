@@ -10,12 +10,8 @@ reconciliation:
   interval: 3600
 
 ---
-# doco-cd itself. name must stay the compose project of the running doco-cd,
-# and the compose file's service must stay "app". doco-cd recognises its own
-# container by those two labels and hands over to a successor
-# (SELF_UPDATE_ENABLED) instead of starting a second doco-cd. Auto-discovery
-# above never picks this directory up: docker-compose.app.yaml is not one of
-# the compose file names it scans for.
+# doco-cd itself. Auto-discovery does not find its Compose file, hence this entry. Never rename
+# this or the service "app", or a second doco-cd starts beside the first.
 name: doco-cd
 working_dir: ./docker/sentinel/.doco-cd
 compose_files:

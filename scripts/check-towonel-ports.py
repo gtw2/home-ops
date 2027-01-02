@@ -65,12 +65,8 @@ def main():
     have, problems = published(), []
     decl = declared()
 
-    # The operator keys the agent's spec.udp/spec.tcp entries by this name, and
-    # those are server-side-apply maps (list-type=map, list-map-keys=[name]).
-    # Two Services sharing a port name therefore fight over one map entry and
-    # the later one is rejected with a HostnameConflict event, never reaching
-    # the agent. Nothing at runtime says "duplicate name" - the server just
-    # never appears - so the uniqueness has to be enforced here.
+    # Two Services with the same port name fight over one entry, and the later one never appears.
+    # Nothing reports it.
     by_name = {}
     for _, _, src, name in decl:
         by_name.setdefault(name, []).append(src.split(" (")[0])

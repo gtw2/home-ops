@@ -1,13 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/clusterrole_v1.json
-#
-# Permissions as the Fenrir fork's examples/installation grants them at
-# 3f75c1aa, bound to the ServiceAccounts app-template creates
-# (<release>-<identifier>).
-#
-# wolf-agent: a DRA driver. It publishes its lobby slots as ResourceSlices,
-# writes each allocated lobby's id back into the claim, and follows Sessions to
-# know which lobby a stream belongs to.
+# As in the Fenrir fork's examples/installation. wolf-agent publishes lobby slots and follows
+# Sessions.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -104,9 +98,7 @@ subjects:
     namespace: games
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/role_v1.json
-#
-# moonlight-proxy: records Pairings, reads Profiles and Apps for the app list,
-# and creates the Session and Lobby a launch asks for. Namespaced only.
+# moonlight-proxy: records Pairings, reads Profiles and Apps, creates Sessions and Lobbies.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

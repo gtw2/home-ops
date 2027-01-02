@@ -34,16 +34,8 @@ spec:
           type: RuntimeDefault
     controllers:
       minecraft-create:
-        # Kept always-on (replicas: 1). NeoForge clients refuse to handshake
-        # with any limbo that doesn't speak NeoForge protocol, and running a
-        # NeoForge limbo would mean booting the whole modpack a second time
-        # for the waiting-room — at that point it's cheaper to just leave the
-        # real server running. Cold-start scale-from-zero remains in use for
-        # the creative variant, which is touched rarely enough that the
-        # connection-refused window is acceptable.
-        # StatefulSet kept (not Deployment) so mc-router can still manage it
-        # if we re-enable scale-to-zero later; mc-router requires
-        # metadata.name == spec.serviceName for scale-up to fire.
+        # Always on: modded clients refuse the limbo server, so there is nowhere to wait during a
+        # start. A StatefulSet, because mc-router can scale nothing else.
         type: statefulset
         statefulset:
           serviceName: minecraft-create
@@ -100,25 +92,16 @@ spec:
               TZ: "${TIMEZONE}"
               TYPE: AUTO_CURSEFORGE
               CF_MOD_LOADER_VERSION: 21.1.233
-              # The NeoForge loader is cached on the /data PVC, so once a loader
-              # is installed AUTO_CURSEFORGE reuses it and silently ignores
-              # CF_MOD_LOADER_VERSION. Force a reinstall so the pinned 21.1.230
-              # actually replaces the modpack-declared 21.1.222. Can be dropped
-              # back to "false" once the volume has the correct loader.
+              # Without the forced reinstall, a loader already on the volume wins over
+              # CF_MOD_LOADER_VERSION.
               CF_OVERRIDES_SKIP_EXISTING: "true"
               CF_FORCE_REINSTALL_MODLOADER: "true"
               CF_FORCE_SYNCHRONIZE: "false"
               # Hard-exclude the world path from override handling entirely.
               CF_OVERRIDES_EXCLUSIONS: |-
                 just-create-smp-2/**
-              # Pin the modpack so it never jumps versions unattended. Use the exact
-              # file id (best) or a filename matcher. Bump this deliberately when you
-              # actually want to update — and back up first.
-              # ENABLE_AUTOPAUSE: TRUE
               MAX_TICK_TIME: "-1"
-              # USES_PLUGINS: "true"
-              # MC version + loader are resolved from the modpack manifest;
-              # left here as a fallback.
+              # Only a fallback: the modpack decides the version.
               VERSION: 1.21.1
               MOTD: "Our seasonal Create mod server"
               DIFFICULTY: normal
@@ -141,10 +124,7 @@ spec:
               USE_AIKAR_FLAGS: "true"
               SNOOPER_ENABLED: "false"
               VIEW_DISTANCE: 14
-              ## Mods
-              # Base mod set comes from the Just Create SMP 2 modpack via
-              # AUTO_CURSEFORGE — itzg resolves the manifest, downloads every
-              # included mod, and replaces them when the modpack version bumps.
+              # The Just Create SMP 2 modpack brings the mods.
               CF_SLUG: just-create-smp-2
               # CF_FILENAME_MATCHER: 1.0.2hotfix
               CF_EXCLUDE_MODS: |-
@@ -162,11 +142,6 @@ spec:
                 architectury-api
                 ftb-xmod-compat
                 ftb-library-forge
-              # PLUGINS: |-
-              #   https://cdn.modrinth.com/data/7IbzD4Zm/versions/JZpRIpOD/SignedVelocity-Sponge-10-1.3.0.jar
-              # PLUGINS_OUT_DIR: /data/mods/plugins
-              # https://vanillatweaks.net/share#NpW9a6
-              # VANILLATWEAKS_SHARECODE: NpW9a6 # Anti-Endermen Griefing for 1.21
               ENABLE_QUERY: "true"
               EXISTING_OPS_FILE: SYNCHRONIZE
             envFrom:
@@ -188,10 +163,6 @@ spec:
       minecraft:
         controller: *app
         type: ClusterIP
-        # annotations:
-        #   # See vanilla/helmrelease.yaml for the annotation contract.
-        #   mc-router.itzg.me/externalServerName: "create.${SECRET_GAMING_DOMAIN}"
-        #   mc-router.itzg.me/proxyServerName: "minecraft-velocity.games.svc.cluster.local:25565"
         ports:
           java:
             port: 25565
@@ -208,11 +179,7 @@ spec:
             port: 25585
     serviceMonitor:
       metrics:
-        # No Prometheus exporter mod is available for NeoForge 1.21.1 today —
-        # UnifiedMetrics supports Velocity/Paper/Fabric only, and the wider
-        # Modrinth ecosystem has no NeoForge-compatible scrape exporter for
-        # this MC version. Leave disabled until one ships; the port + endpoint
-        # scaffolding stays so it's a one-line flip once that changes.
+        # There is no Prometheus exporter for this NeoForge version yet.
         enabled: false
         serviceName: *app
         endpoints:

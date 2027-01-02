@@ -29,12 +29,24 @@ step below works around.
 | users, passwords, MFA devices, sessions, invitations | the `authentik` database, restored by CloudNative-PG (barman-cloud) |
 | groups, flows, stages, providers, applications, bindings | these blueprints |
 | OIDC client IDs and secrets | 1Password, each app's own item, through `!Env` |
-| the first admin and an API token | `AUTHENTIK_BOOTSTRAP_*`, commented out in `../externalsecret.yaml` |
+| the first admin and an API token | `AUTHENTIK_BOOTSTRAP_*`, which is not set (see below) |
 
 If the database comes back, blueprints just re-assert what is already there.
 If it doesn't, blueprints rebuild every app's SSO with the credentials the
 apps already hold. People have to enroll again, but nothing has to be
 re-wired on the app side.
+
+For a rebuild without the database, authentik can make the first admin itself
+instead of asking in the browser. Add the two fields to the 1Password item
+`authentik` **first**, then these lines to `../externalsecret.yaml`, under
+`spec.target.template.data` next to the other `AUTHENTIK_` keys. A field that
+is missing in 1Password fails the whole Secret, the database login included. On a
+running instance they do nothing.
+
+```yaml
+AUTHENTIK_BOOTSTRAP_PASSWORD: "{{ .AUTHENTIK_BOOTSTRAP_PASSWORD }}"
+AUTHENTIK_BOOTSTRAP_TOKEN: "{{ .AUTHENTIK_BOOTSTRAP_TOKEN }}"
+```
 
 ## Conventions
 
@@ -82,7 +94,16 @@ and never both.
 
 **Two invitation flows.** `enrollment-invitation` (hand-made) puts new users in
 `authentik Users`, so it's for household. `friends-enrollment` puts them in
-`friends`.
+`friends`. Make an invitation under Directory > Invitations, with the flow
+`friends-enrollment` and **single use**, and send the link it shows. Otherwise anyone
+who gets the link can use it again.
+
+**`access.yaml` on a rebuild.** Without the database, the applications that are
+still made by hand do not exist, so this file fails until you have made them again.
+The household is not affected: an application without bindings is open to everyone.
+
+**Locked out.** `ak create_recovery_key 10 <user>` in the worker pod prints a link
+that logs in without a password or a second factor.
 
 ## Adopting what exists
 

@@ -1,21 +1,7 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/app-template-5.3.0/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
-#
-# Fenrir: Games on Whales' Kubernetes operator for Wolf, the Moonlight
-# streaming server. Three Deployments and a pre-pull DaemonSet:
-#
-#   moonlight-proxy  pairing, app list and launch (GameStream HTTP/HTTPS)
-#   operator         turns a launch into a Lobby and a StatefulSet per session
-#   wolf-agent       wolf itself (compositor + NVENC) and the wolf.dra.io DRA
-#                    driver that hands each session pod its Wayland and
-#                    PulseAudio sockets
-#
-# Built from the DRA rework, which upstream has not released yet (the work is
-# open as games-on-whales/fenrir#56). The images and CRDs come from
-# axolotlite/fenrir at 3f75c1aa, which is that branch plus fixes. The NVIDIA
-# specifics follow rothgar/homelab-flux (clusters/wrtk8s/fenrir), which streams
-# from an RTX 3060 on Talos with this code. See README.md for what is and is
-# not verified here.
+# Fenrir, the operator that runs Wolf: pairing proxy, operator, and wolf itself. Built from a fork
+# that is not released yet. ../README.md
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -82,12 +68,7 @@ spec:
         serviceAccount:
           identifier: moonlight-proxy
         pod:
-          # Moonlight connects RTSP to the address it paired with and takes
-          # only the port from the launch reply, so the proxy and wolf must
-          # answer on one IP. On the host network that IP is the node's:
-          # clients add the GPU node's address. This also keeps GameStream's
-          # UDP off a LoadBalancer hop, and lets wolf see the real client
-          # address, which it checks against the session's.
+          # Moonlight expects the proxy and wolf on one address, so both use the node's.
           hostNetwork: true
           nodeSelector: &gpuNode
             node.kubernetes.io/gpu-vendor: nvidia
@@ -145,14 +126,8 @@ spec:
             - name: gpu
               resourceClaimName: wolf-gpu
         initContainers:
-          # wolf rewrites its own config and generates what it is missing,
-          # so cfg/ has to be writable: copy the certificate in rather than
-          # mounting it there. wolf reads cert.pem/key.pem by default. With
-          # no config.toml present it writes its built-in v7 defaults, which
-          # have the same nvh264enc/nvh265enc/nvav1enc pipelines that the
-          # reference and the Fenrir examples copy into a ConfigMap by hand.
-          # The [[profiles]] in those defaults go unused: under Fenrir the
-          # proxy serves the app list and the operator creates the lobbies.
+          # wolf rewrites its own config, so the folder must be writable and the certificate is
+          # copied in. Without a config.toml it writes its defaults, which fit.
           config:
             image: &wolfImage
               repository: ghcr.io/games-on-whales/wolf
@@ -194,16 +169,11 @@ spec:
                 valueFrom:
                   fieldRef:
                     fieldPath: metadata.uid
-              # Where it writes each lobby's CDI spec (the sockets a session
-              # pod gets). Must be one of containerd's cdi_spec_dirs, which
-              # here are /var/cdi/static and /var/cdi/dynamic
-              # (talos/machineconfig.yaml.j2), not the default /var/run/cdi.
+              # Must be one of containerd's cdi_spec_dirs (talos/machineconfig.yaml.j2).
               CDI_DIR: /var/cdi/dynamic
               SOCKETS_DIR: /var/run/wolf-sockets
               WOLF_SOCKET_PATH: /etc/wolf/wolf.sock
-              # Concurrent sessions this node offers. GeForce drivers allow 8
-              # NVENC encodes at once; 24GB of VRAM runs out well before that
-              # with real games, so this is a ceiling, not a target.
+              # Sessions at once. The card's memory runs out before its 8 encodes do.
               MAX_LOBBIES: "4"
               QUEUE_TIMEOUT_SECONDS: "30"
               LOG_LEVEL: "2"
@@ -226,27 +196,20 @@ spec:
               privileged: true
           wolf:
             image: *wolfImage
-            # :stable rather than the sha-d6d41de the Fenrir examples pin: on
-            # the reference RTX 3060, d6d41de panics in waylanddisplaysrc
-            # negotiation even with every NVIDIA fix below in place.
+            # Not the sha-d6d41de of Fenrir's examples, which crashes on NVIDIA.
             env:
               TZ: ${TIMEZONE}
               XDG_RUNTIME_DIR: /var/run/wolf-sockets
               WOLF_SOCKET_PATH: /etc/wolf/wolf.sock
               WOLF_RENDER_NODE: ${WOLF_RENDER_NODE}
-              # Under Fenrir the proxy answers on 47984/47989. wolf's own
-              # GameStream HTTP servers go unused, and on the shared host
-              # network they would collide with the proxy.
+              # wolf's own HTTP ports are unused, and would collide with the proxy on the host
+              # network.
               WOLF_HTTP_PORT: "48989"
               WOLF_HTTPS_PORT: "48984"
               NVIDIA_DRIVER_CAPABILITIES: all
               NVIDIA_VISIBLE_DEVICES: all
-              # NVIDIA's GBM backend. The DRA driver mounts it at
-              # /usr/lib/gbm, which is not on Debian's default search path
-              # (Mesa's /usr/lib/x86_64-linux-gnu/gbm), and unlike the classic
-              # container toolkit it does not set this variable. Without it
-              # DMABuf format negotiation comes back empty and wolf's Wayland
-              # pipeline fails "not-negotiated".
+              # Where the driver mounts NVIDIA's GBM backend. Without it wolf's video fails with
+              # "not-negotiated".
               GBM_BACKENDS_PATH: /usr/lib/gbm
             probes:
               readiness:
@@ -258,10 +221,8 @@ spec:
                   initialDelaySeconds: 5
                   periodSeconds: 10
             resources:
-              # The CPU request is a weight, not what wolf uses: 0.54 cores at
-              # most in the two weeks to 2026-12-26 (2-minute average). Every
-              # stream goes through it, so it should not wait behind games that
-              # request up to 6 (apps.yaml).
+              # A weight, not what it uses: every stream goes through wolf, so it must not wait
+              # behind games.
               requests:
                 cpu: 4
                 memory: 1Gi
@@ -270,17 +231,11 @@ spec:
               claims:
                 - name: gpu
             securityContext:
-              # It creates the virtual gamepads through /dev/uinput, which is
-              # why it does not also request devic.es/uinput: privileged, it
-              # sees the host's /dev already. Upstream and the reference both
-              # run it privileged.
+              # Creates the virtual gamepads through the host's /dev/uinput.
               privileged: true
 
-      # Keeps the session images cached on the GPU node. A launch has 25s to
-      # produce a running session pod (moonlight-proxy's Session wait), and a
-      # cold pull of the multi-GB Steam image blows through that: Moonlight
-      # shows an error and the next attempt finds the image half-pulled.
-      # Add each App's image here.
+      # Keeps every App's image on the node, because a launch has 25s and a pull takes longer. Add
+      # each new App's image here.
       image-prepull:
         type: daemonset
         # Needs no API access at all.
@@ -386,9 +341,7 @@ spec:
           wolf-agent:
             agent:
               - path: /var/lib/kubelet/plugins_registry
-      # libglvnd's EGL vendor file for NVIDIA. The classic container toolkit
-      # adds it when graphics capabilities are requested; the DRA driver does
-      # not, so libEGL falls back to Mesa and wolf's compositor panics with
+      # NVIDIA's EGL vendor file, which the DRA driver does not add. Without it wolf crashes with
       # "Failed to create EGLDisplay".
       egl-vendor:
         type: configMap

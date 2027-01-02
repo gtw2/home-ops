@@ -1,13 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
-#
-# konflate's page, API and MCP endpoint answer only home and the VPN. They have
-# no login, and the pod holds banjo-bot's key, which can push to main. GitHub's
-# webhook has its own route (httproute.yaml).
-#
-# By address, and not by moving the route to envoy-internal: home DNS can point
-# one hostname at one gateway only. How Envoy finds the address is described in
-# llm/litellm/app/httproute.yaml, which does the same.
+# Only home and the VPN: konflate has no login, and its pod holds a key that can push to main. By
+# address, as in llm/litellm/app/httproute.yaml.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:

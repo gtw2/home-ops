@@ -1,16 +1,6 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# LiteLLM admin UI (litellm.${SECRET_DOMAIN}): OIDC provider, the litellm_role
-# scope it reads, and who may log in.
-#
-# The provider and application are adopted, and match the live ones
-# (inventory, 2026-10-22). The scope mapping is NEW: LiteLLMProxy has always
-# asked for litellm_role, and llm/README.md lists the mapping as a
-# prerequisite, but it was never created, so every SSO login got LiteLLM's
-# default role.
-#
-# Friends are not bound here. They get API keys from git
-# (llm/litellm/app/virtualkey.yaml) and never need the UI; the API is gated
-# by those keys, not by SSO.
+# LiteLLM's admin UI: the provider, the litellm_role scope it reads, and who may log in. Friends
+# are left out: they use API keys and never need the UI.
 version: 1
 metadata:
   name: litellm
@@ -26,9 +16,7 @@ entries:
     identifiers:
       name: authentik Users
 
-  # Read by GENERIC_USER_ROLE_ATTRIBUTE in LiteLLMProxy. internal_user_viewer,
-  # not internal_user, for everyone else: viewers can see their usage but not
-  # mint keys, and keys are minted in git.
+  # Everyone but admins can see their usage but not make keys. Those are made in git.
   - model: authentik_providers_oauth2.scopemapping
     id: scope-litellm-role
     identifiers:
@@ -49,9 +37,7 @@ entries:
       name: LiteLLM OIDC Provider
       client_type: confidential
       client_secret: !Env BLUEPRINT_LITELLM_CLIENT_SECRET
-      # Written out for a rebuild: a new provider allows no grant type, and
-      # authentik then refuses every login (kopia.yaml). LiteLLM uses the code
-      # flow and does not ask for offline_access, so it needs no other.
+      # Needed on a rebuild: a new provider allows no grant type and refuses every login.
       grant_types:
         - authorization_code
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]

@@ -8,9 +8,7 @@ metadata:
     app.kubernetes.io/instance: *app
     app.kubernetes.io/name: *app
 spec:
-  # The Service is created by the operator, not by this Kustomization, so these
-  # are its labels rather than ones set here. Check them against the live
-  # Service (and the port name) the first time this reconciles.
+  # The operator creates the Service, so these are its labels.
   selector:
     matchLabels:
       <<: *labels

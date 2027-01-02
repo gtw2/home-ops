@@ -39,8 +39,13 @@ from `main`: a merge rolls out within minutes.
   `kustomization.yaml` or a component.
 - Images are pinned by tag and digest. Renovate's config is
   `.renovaterc.json5` and `.renovate/`.
-- Comments in manifests record why a value was chosen, often from
-  measurements (memory, slots, timeouts). Keep them accurate when changing
-  the value they describe.
+- Comments are two lines at most, and only for what the next editor would get
+  wrong without them. Measurements, rejected options and how a part works go
+  in the `README.md` next to the app, and the comment points there. What
+  changed, and what it was before, goes in the commit message. Leave out dates
+  and upstream issue stories.
+- When a value changes, update the comment and the README note that explain it.
+- Upstream's own comments in copied config files (`minecraft/*/config`,
+  `sdtd/app/settings.conf`) stay as they are.
 - Commits and PR titles follow Conventional Commits
   (`fix(container): ...`, `chore(renovate): ...`).

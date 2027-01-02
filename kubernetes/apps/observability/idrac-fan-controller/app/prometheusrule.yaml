@@ -1,14 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
-#
-# The container exports no metrics, so there is nothing to scrape. What is worth
-# alerting on is the failure mode described in ../readme.md: the fans are held at
-# a static speed and the process that is supposed to be adjusting them is gone.
-#
-# These rules are zeroscaler-aware. `replicas == 0` is the *expected* state while
-# iDRAC is off the network (see ../ks.yaml), so a bare replicas==0 alert would
-# fire on every legitimate scale-down. Each rule below distinguishes "scaled away
-# on purpose" from "should be running and isn't".
+# Catches fans held at a fixed speed with nothing adjusting them. Zero replicas is normal while
+# iDRAC is off the network, so each rule tells the two apart.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -17,10 +10,7 @@ spec:
   groups:
     - name: idrac-fan-controller.rules
       rules:
-        # iDRAC is answering, so the zeroscaler should have this at 1 replica.
-        # It doesn't — the pod is failing to schedule, crashlooping, or its
-        # Secret is missing. The fans are on Dell's default profile (safe) but
-        # the controller is not doing its job.
+        # iDRAC answers, so the controller should run. The fans are safe on Dell's profile.
         - alert: IdracFanControllerNotRunning
           expr: |-
             kube_deployment_status_replicas_available{namespace="observability", deployment="idrac-fan-controller"} == 0
@@ -34,11 +24,8 @@ spec:
           labels:
             severity: critical
 
-        # The BMC is off the network. The zeroscaler has scaled the controller
-        # away, and its SIGTERM trap could not reach iDRAC to restore Dell's
-        # profile — so the fans are most likely still pinned at their last
-        # commanded speed with nothing adjusting them. This is the one that
-        # precedes a thermal incident.
+        # The controller could not hand the fans back before it was scaled away, so they are
+        # probably fixed at their last speed. This can come before overheating.
         - alert: IdracUnreachable
           expr: |-
             probe_success{job="idrac_probe"} == 0

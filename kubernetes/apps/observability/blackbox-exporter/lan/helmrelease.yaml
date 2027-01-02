@@ -22,10 +22,8 @@ spec:
               - HTTP/2.0
             follow_redirects: true
             preferred_ip_protocol: ip4
-        # A page behind the authentik login at Envoy: passes only when it sends
-        # the visitor to authentik, so a page that opens without its login fails
-        # too. Does not follow the redirect, because each visit to authentik
-        # leaves a session in its database for a day (measured 2026-12-29).
+        # For a page behind the authentik login at Envoy: fails if the page opens without it. Does
+        # not follow the redirect, because each visit would leave a session in authentik.
         http_login:
           prober: http
           timeout: 5s

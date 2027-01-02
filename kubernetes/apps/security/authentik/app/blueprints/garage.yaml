@@ -1,10 +1,6 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# Garage web UI (garage.${SECRET_DOMAIN}): the login in front of it, and who may use it.
-#
-# The UI's own login is off. Envoy does the login
-# (storage/garage/app/securitypolicy.yaml), and this decides who passes it. The
-# UI holds Garage's admin token, so it can read and delete every object there
-# (database backups, oCIS files), hence admins only.
+# The login in front of Garage's web UI, whose own is off (storage/garage/app/securitypolicy.yaml).
+# Admins only, because it can delete backups and oCIS files.
 version: 1
 metadata:
   name: garage

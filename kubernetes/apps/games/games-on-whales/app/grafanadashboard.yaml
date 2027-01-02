@@ -1,8 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
-#
-# Written here, not vendored. The state colours and names repeat the list in
-# prometheusrule.yaml: a new state needs an entry in both.
+# A new state needs an entry in dashboard/games-and-ai.json and in prometheusrule.yaml.
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard
 metadata:

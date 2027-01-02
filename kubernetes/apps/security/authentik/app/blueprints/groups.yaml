@@ -1,21 +1,11 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# Every group that is not authentik's own. Membership is not here: users and
-# who belongs where live in the database, which is what a restore brings back.
-#
-# Left out because upstream blueprints already own them: authentik Admins
-# (system/bootstrap.yaml), authentik Agent-Users and authentik Read-only
-# (default/rbac-role-*.yaml).
-#
-# Other blueprints that bind a group re-declare it with state: created, so
-# they never depend on this file having applied first. That matters on a
-# rebuild, where the files apply in no particular order.
+# Every group that authentik does not make itself, without the members: those are in the database.
+# Files apply in any order, so others declare the groups they need again.
 version: 1
 metadata:
   name: groups
 entries:
-  # The household. enrollment-invitation puts new users here, and access.yaml
-  # lets this group into every application, so this group has to stay household
-  # only.
+  # The household only: access.yaml lets this group into every application.
   - model: authentik_core.group
     identifiers:
       name: authentik Users

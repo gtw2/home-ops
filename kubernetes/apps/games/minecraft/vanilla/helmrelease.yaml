@@ -34,9 +34,7 @@ spec:
           type: RuntimeDefault
     controllers:
       minecraft-vanilla:
-        # Scaled 0→1 by mc-router on /server Vanilla; back to 0 after 30m idle.
-        # mc-router only knows how to scale StatefulSets, and requires
-        # metadata.name == spec.serviceName to fire the scale-up.
+        # mc-router scales only StatefulSets whose name equals their serviceName.
         type: statefulset
         statefulset:
           serviceName: minecraft-vanilla
@@ -101,9 +99,8 @@ spec:
               SEED: "722314537282636262"
               LEVEL: "vanilla"
               MODE: "survival"
-              # LuckPerms server-context identifier. Substituted into luckperms.conf
-              # at startup by itzg's sync-and-interpolate (CFG_ prefix). Distinct value
-              # per HR so creative copies don't share permission contexts with survival.
+              # Goes into luckperms.conf. Different for each server, so the creative copy has its
+              # own permissions.
               CFG_LUCKPERMS_SERVER: "vanilla"
               SPAWN_PROTECTION: 0
               FORCE_REDOWNLOAD: "true"
@@ -122,12 +119,8 @@ spec:
               ## Mods
               REMOVE_OLD_MODS: "true"
               MODRINTH_DEFAULT_VERSION_TYPE: release
-              # fabricexporter:D7LrQrIU is FabricExporter 1.0.20 — explicit MC
-              # 1.21.11 support, no kotlin dependency. Listens on 25585 by
-              # default (matches the metrics Service port below). UnifiedMetrics
-              # has no Fabric build for 1.21.x; FabricExporter is the active
-              # alternative. NB: comments inside the |- block are parsed as
-              # project slugs by itzg — keep them out of the block.
+              # fabricexporter is pinned by version ID. UnifiedMetrics has no Fabric build for this
+              # version. No comments inside the list: each line is read as a project.
               MODRINTH_PROJECTS: |-
                 fabric-api
                 luckperms:OrIs0S6b
@@ -166,15 +159,9 @@ spec:
           # Hostname mc-router watches for in the player's handshake. When a player connects
           # to this hostname, mc-router scales this Service's backing StatefulSet 0→1.
           mc-router.itzg.me/externalServerName: "vanilla.${SECRET_GAMING_DOMAIN}"
-          # Where mc-router actually routes the client connection. Velocity then handles
-          # /server hopping and player-info-forwarding to the (now-running) backend directly.
-          # This preserves modern forwarding (mc-router is NOT in the Velocity↔backend path).
+          # mc-router sends players to Velocity, which then connects to this server.
           mc-router.itzg.me/proxyServerName: "minecraft-velocity.games.svc.cluster.local:25565"
-          # NOTE: mc-router above already scales this StatefulSet 0->1 when a
-          # player connects. Warden's button is a second, manual control over
-          # the same replica count — useful for stopping, largely redundant for
-          # starting, and the two do not conflict: warden's panel reports
-          # whatever the replica count actually is, whoever set it.
+          # mc-router also starts this server when a player connects. The two do not conflict.
           warden.dev/enabled: "true"
           warden.dev/game: "minecraft"
           warden.dev/display: "Minecraft (Vanilla)"

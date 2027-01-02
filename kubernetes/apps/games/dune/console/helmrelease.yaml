@@ -1,10 +1,6 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
-#
-# The web console of dune-awakening-selfhost-docker, for the server in ../app:
-# game settings, players, bases, messages, starting and stopping. The image is
-# that project's release as it is, with two scripts of ours that connect it to
-# a server that does not run in Docker. ../README.md, "The console".
+# The web console for the server in ../app. ../README.md, "The console"
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

@@ -27,41 +27,25 @@ spec:
             image:
               repository: docker.io/grafana/mcp-grafana
               tag: 2.10.0@sha256:9386f8f1779b6bdbe25e50b54754348bbea39f1e37894f4e1601c18e2cef983d
-            # Upstream's own flags, not docker run arguments. The default
-            # address is localhost:8000, which would refuse every connection
-            # from outside the pod, so it has to bind 0.0.0.0 explicitly.
-            # streamable-http is native here - no sse bridge needed.
+            # The default address is localhost, which would refuse every caller.
             args:
               - --transport=streamable-http
               - --address=0.0.0.0:8000
               - --endpoint-path=/mcp
-              # Host/Origin validation is on by default and defaults to loopback
-              # variants of --address, so every in-cluster caller gets a bare
-              #   403 forbidden: host not allowed
-              # This is DNS-rebinding protection, and it applies to every route
-              # on this listener. The allowlist is the Host header the gateway
-              # actually sends, which is the short-form Service name its
-              # MCPServerEntry points at - not the FQDN. Deliberately not "*".
+              # The host name the MCP gateway sends. Any other gets "403 forbidden: host not
+              # allowed".
               - --allowed-hosts=mcp-grafana.observability:8000,mcp-grafana.observability.svc.cluster.local:8000
-            # Caller authentication. Without it upstream logs, at error level,
-            # that anyone able to reach this address can invoke its tools and
-            # use its Grafana credentials - and says a future release will make
-            # that a startup error rather than a warning.
+            # Callers need this token. Without it, anyone who reaches the address could use its
+            # tools.
             envFrom:
               - secretRef:
                   name: mcp-grafana-auth
             env:
               GRAFANA_URL: http://grafana-service.observability.svc.cluster.local:3000
-              # Read from file rather than inlined: upstream re-reads this on
-              # every request, so when the operator rotates the token the
-              # server picks it up without a restart.
+              # A file, because it is read again for every request, so a new token needs no
+              # restart.
               GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE: /var/run/secrets/grafana/token
-            # TCP, not httpGet. A plain GET /mcp is not a valid MCP request -
-            # streamable-http wants POST with an initialize body, or a GET
-            # carrying Accept: text/event-stream - so an httpGet probe never
-            # gets a 2xx and the liveness probe kills a perfectly healthy
-            # server on a loop. A TCP probe proves the listener is up, which is
-            # all a probe can honestly assert here.
+            # TCP, because a plain GET /mcp never answers 2xx and would kill a healthy server.
             probes:
               liveness: &probe
                 enabled: true

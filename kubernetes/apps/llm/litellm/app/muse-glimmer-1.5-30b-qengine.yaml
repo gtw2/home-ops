@@ -1,58 +1,13 @@
 ---
-# Muse Glimmer 1.5 30B (Meta, INT4) on the tower's RTX 3090 on QEngine
-# (github.com/bpx03/QEngine): a trial against Qwen4-35B-A3B on Strata
-# (./qwen4-35b-a3b-strata.yaml), started 2026-12-29. Only one of the 3090's
-# options may be active (./kustomization.yaml). All are llm/llama-3090, so
-# games/gpu-guard and its Role (./gpu-guard-rbac.yaml) do not change with the
-# swap. The name clients call does.
-#
-# Why: a higher score in independent tests (Artificial Analysis' index, 31
-# against 24) with about a quarter of the tokens per task, on an engine
-# written for this card.
-#
-# Measured in a test pod on 2026-12-29 with these settings, against Strata's
-# Qwen4 on the same requests:
-#
-#                                        Glimmer        Qwen4
-#   scripts/llm-eval, one pass           90%            92-93%
-#   decode, one request                  205-266 tok/s  205-231
-#   decode, two at once, each            144-150        119-123
-#   back to a cached 7,000-word chat     0.05s          1.3s
-#   reading 12,000 new words             8.7s           8.9s
-#   pod created to Ready                 12-13s         111s
-#   pod gone after its delete            1.5s           ~4s
-#
-# The eval score is the same within its noise. Two prompts of 120k tokens at
-# once are read one after the other, 55s each, so the second waits.
-#
-# Why QEngine and not Strata, which serves Glimmer too: the same INT4 weights
-# (Meta's GGUF) on Strata 0.2.46, drafting on, same card and requests, the
-# same day, at --context 262144:
-#
-#                                        QEngine        Strata, 2 slots  1 slot
-#   decode, one request                  205-266 tok/s  102-121          91-106
-#   reading 12,000 new words             8.7s           29.1s            19.0s
-#   back to a cached chat                0.05s          read again       0.2s
-#   pod gone after its delete            1.5s           6.0s             -
-#
-# With more than one slot Strata reads prompts in 256-token chunks and did
-# not find earlier chats in its RAM cache.
-#
-# What to watch: the engine is two months old, and it can read a cached
-# conversation again after switching between many (bpx03/QEngine#246).
-#
-# After joryirving/home-ops (kubernetes/apps/base/llm/litellm/
-# muse-glimmer-1-5.yaml, f8a85a8d), which runs it on the same card class. What
-# differs here is the non-root user, the pinned downloads and the card's
-# sharing with wolf and gpu-guard.
+# Muse Glimmer 1.5 30B (INT4) on the 3090 with QEngine. Measurements against Qwen4 and Strata:
+# ../README.md#the-3090
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
   name: llama-3090
 spec:
-  # Meta's own INT4 checkpoint, which QEngine reads as published. Pinned to
-  # the commit its docs name as tested. The cache key ccf3c49a1510ae52 (the
-  # first 16 hex digits of the source's SHA-256) is the folder below.
+  # Pinned to the commit QEngine tested. Its cache folder is ccf3c49a1510ae52, the start of the
+  # source's SHA-256.
   source: hf://meta-models/Muse-Glimmer-1.5-30B-INT4@a40eef960bfbb0afd41ced4ba1fc168f46d968bf
   files:
     - model-00001-of-00004.safetensors
@@ -75,9 +30,7 @@ spec:
     model-00004-of-00004.safetensors: 6508c18bc571cbda27c20d9108741641b9ac0cf4bc180efc1cf032512650acd5
     tokenizer.json: c9dbee66967b58f31a7c27f723c3760da3526ccd0427578e8905b0abb0031c4d
   format: safetensors
-  # The InferenceService skips llmkube's model init (skipModelInit), so
-  # nothing downloads at pod start: a prefetch Job puts the files on the
-  # tower's cache, and the pod mounts that claim itself.
+  # A prefetch Job fills this cache; the pod downloads nothing at start (skipModelInit).
   modelCache:
     claimName: llmkube-tower-cache
   prefetch: true
@@ -100,9 +53,8 @@ spec:
         - name: gpu
           resourceClaimTemplateName: tower-gpu
 ---
-# The assistant (1.75GB), which writes the drafts. Without it QEngine starts
-# all the same and writes less than half as fast. A Model of its own because
-# it is a second repository; no InferenceService refers to it.
+# The assistant that writes the drafts. Without it QEngine starts but runs at less than half the
+# speed.
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
@@ -138,11 +90,7 @@ metadata:
     krr/ignore: "true"
 spec:
   modelRef: llama-3090
-  # spec.suspend is gpu-guard's and must stay out of this file (see
-  # ./qwen4-35b-a3b.yaml).
-  #
-  # generic: llmkube runs the image's own entrypoint, which has an init (tini)
-  # and stops on SIGTERM, with the arguments below.
+  # Never set spec.suspend here: it belongs to gpu-guard. generic runs the image's own entrypoint.
   runtime: generic
   # Built on CUDA 13.1, which the tower's 595.112.07 driver (13.2) supports.
   image: ghcr.io/bpx03/qengine:2.7.3@sha256:74eb84c2baf362848938cc76526f76a0985bcae684f89dd969f189b8ca33719a
@@ -182,10 +130,7 @@ spec:
       value: /data/qengine
     - name: QE_MODEL
       value: /data/ccf3c49a1510ae52
-    # The assistant's folder. As an environment variable, like the one below:
-    # 2.7.3 has flags for both (--drafts or --assistant, --idle-ram), but
-    # 2.7.2 does not know them, and both versions read these, so a rollback
-    # still starts. --idle-ram also counts GB, not GiB.
+    # Environment variables rather than flags, because QEngine 2.7.2 does not know the flags.
     - name: GLIMMER_DRAFTER
       value: /data/34a3c25bad015d33
     # Host RAM for idle conversations, in GiB. The default, 35% of the node's
@@ -195,18 +140,14 @@ spec:
   args:
     - --served-name
     - muse-glimmer-1.5-30b
-    # low, medium, high or xhigh (the model's default); it always thinks.
-    # medium scored 90% on scripts/llm-eval against 91% at xhigh, one pass
-    # each, and the ten answers took 40% of the time (at most 3,024 tokens
-    # against ~9,000). A request can ask for more with reasoning_effort.
+    # Scored the same as xhigh in 40% of the time. A request can ask for more with
+    # reasoning_effort.
     - --reasoning-effort
     - medium
     # Per conversation. All of them share what VRAM is left after the weights.
     - --max-ctx
     - "262144"
-    # No pictures: nothing sends them to this model, and QEngine fetches an
-    # image URL from any address, the cluster's own included
-    # (bpx03/QEngine#240). The Framework's model reads them.
+    # No pictures: QEngine would fetch an image URL from any address, the cluster's included.
     - --vision
     - "0"
   # The 30GiB for idle conversations and ~4GiB for the server itself (4.2GiB

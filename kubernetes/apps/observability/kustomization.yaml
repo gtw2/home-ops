@@ -24,11 +24,8 @@ resources:
   - ./victoria-logs/ks.yaml
   - ./vmalert/ks.yaml
 patches:
-  # nvidia-gpu-exporter claims the 3090 through DRA with adminAccess, which
-  # Kubernetes gates on a per-namespace opt-in rather than letting a claim grant
-  # itself privileged device visibility. The Namespace comes from components/common,
-  # where it is named `not-used` until kustomize's namespace transformer
-  # renames it - so the patch must target that pre-rename name.
+  # Allows nvidia-gpu-exporter's admin-access claim on the 3090. The Namespace is still called
+  # not-used when this patch runs.
   - target:
       kind: Namespace
       name: not-used

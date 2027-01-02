@@ -1,9 +1,5 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# The family page (fam.${SECRET_DOMAIN}): the login in front of it, and who may
-# use it.
-#
-# homepage has no login here. Envoy does it
-# (default/homepage/fam/securitypolicy.yaml), and this decides who passes it.
+# The login in front of the family page, which has none (default/homepage/fam/securitypolicy.yaml).
 version: 1
 metadata:
   name: homepage-fam
@@ -31,9 +27,8 @@ entries:
       # login (kopia.yaml).
       grant_types:
         - authorization_code
-      # Envoy's session lasts as long as this token: there is no refresh token.
-      # So someone taken out of the group keeps the page for up to 7 days. It
-      # only holds links, and each app checks its own login.
+      # Envoy's session lasts as long as this, so someone taken out of the group keeps the page for
+      # up to 7 days. It only holds links.
       access_token_validity: days=7
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
       invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]

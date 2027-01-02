@@ -1,9 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/externaldns.k8s.io/dnsendpoint_v1alpha1.json
-# First public name this server has had - it was reachable only as a raw
-# residential IP before. Points at the towonel edge; unifi-dns answers the same
-# name on the LAN with the LoadBalancer address, so nobody at home is routed
-# through the VPS.
+# The public name points at the towonel edge. At home, unifi-dns answers with the LoadBalancer.
 apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
 metadata:

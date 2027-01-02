@@ -170,6 +170,16 @@ Notes on the profile:
   is a multi-minute network read (~5.7 min for a 40GB model on 1GbE, ~70s on
   5GbE), and on a tainted single-GPU node the pod is pinned here anyway, so
   ceph-block's "survives reschedule" argument buys little.
+- **The NVMe drives must not sleep deeply.** The schematic sets
+  `nvme_core.default_ps_max_latency_us=0`. Talos allows four times the usual
+  delay, and then the Lexar NM790 can fall into a sleep it does not wake from:
+  on 2026-09-09 the one with the models dropped out, and only removing power
+  brought it back. The idle drive is the one at risk, because a model is read
+  once and then served from memory.
+- **The OOM rule has no `memory_max.hasValue()` check,** which is the default.
+  GPU pods here all have a memory limit and would score 0, so nothing would be
+  killed. If it fires under normal load, raise its threshold, but leave room: set
+  too high, the node freezes first.
 - **`localHostpathMatch` is a full CEL expression**, single-quoted on render. An
   expression beginning with `!` is a YAML *tag* if emitted bare — talosctl
   accepts it, other parsers reject it, and they do not agree on the value.
@@ -325,6 +335,29 @@ installs it. tuppr will not do the second step, because it compares versions
 and not schematics. Between the two steps tuppr (0.5.13) refuses to upgrade
 that node at all, with `install image ... does not embed the runtime
 schematic`, so do not merge a Talos version bump while nodes are half-way.
+
+## Talos access from the cluster
+
+`kubernetesTalosAPIAccess` lists the namespaces that may ask for a Talos
+credential and the roles they may ask for. Talos does not match the two: any
+listed namespace may ask for any listed role.
+
+| Role | For |
+| --- | --- |
+| `os:admin` | tuppr, in `system-upgrade` |
+| `os:operator` | the GitHub runners, in `actions-runner-system` |
+| `os:reader` | the Talos MCP server, in `llm` |
+
+Only Kubernetes RBAC keeps the other two from taking `os:admin`: no
+ServiceAccount in `llm` or `actions-runner-system` may create a
+`serviceaccounts.talos.dev`. Check that before you give one there more rights.
+
+## Image cleanup
+
+The kubelet removes unused images once `/var` is 65% full, down to 55%. The
+defaults (85 and 80) are too late: the Ceph monitors keep their data on `/var`,
+and Ceph warns when less than 30% is free. With that warning tuppr upgrades
+nothing. In November 2026 old images took up 523GB of 690GB on `talos-2`.
 
 ## UPS shutdown
 

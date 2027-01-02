@@ -13,59 +13,17 @@ resources:
   - ./prometheusrule.yaml
   # LiteLLMVirtualKey: one file per consumer
   - ./virtualkeys
-  # Model + InferenceService + LiteLLMModel: the weights, the pod that serves
-  # them, and the name clients call them by.
-  #
-  # Exactly ONE of these may be active: each runs as the Service llama-strix
-  # on the Framework's one GPU. Each also carries its LiteLLMModel under the
-  # model's real name, so /v1/models always says what is loaded. Swapping to
-  # another model changes the name clients call: move kritika, memini, Open WebUI's task model and the keys in ./virtualkeys
-  # to it in the same commit.
-  #
-  # To change models, or to roll back, move the comment - do not revert the
-  # commit. The manifests are meant to stay in the tree: a revert would also
-  # take the flash-next config and everything learned writing it, and we would
-  # rebuild it from scratch the next time. Swapping the line is the whole
-  # operation; the weights of every option stay cached on the node, so going
-  # back costs one reconcile and no re-download.
-  #
-  #   ./qwen3.8-flash-next-gufo.yaml  Flash-Next       gufo            UD-Q4_K_XL  ~103.6GiB
-  #   ./nemochonk-nano-gufo.yaml      NemoChonk Nano   gufo            UD-Q4_K_XL  ~56.2GiB
-  #   ./qwen3.6-35b-a3b.yaml          Qwen3.6-35B-A3B  llama.cpp       UD-Q4_K_XL  ~22.9GiB
-  #
-  # Flash-Next on gufo needs the BIOS carve-out at its minimum
-  # (docs/talos.md). It also holds the node at ~92% memory by design, so
-  # NodeMemoryHighUtilization (over 90%) fires for as long as it is loaded:
-  # going back to it needs a Silence for that alert on kubernetes_node
-  # framework in observability/silence-operator/silences.
-  #
-  # Files are named for the model they serve, not the service name, so the
-  # line below says what is actually running.
+  # The Framework's model: exactly one active. To swap, move the comment and change the names
+  # clients use in the same commit. ../README.md#changing-a-model
   # - ./qwen3.8-flash-next-gufo.yaml
   - ./nemochonk-nano-gufo.yaml
   # - ./qwen3.6-35b-a3b.yaml
-  # The tower's RTX 3090, beside whichever model the Framework runs: its own
-  # Service, llama-3090, and off the card while anyone streams
-  # (games/games-on-whales/README.md, "Sharing the card with a model").
-  #
-  # Exactly ONE of these may be active: all are llm/llama-3090, so gpu-guard
-  # does not change with the swap. The same rule as above: move the comment,
-  # keep every file. Both Qwen4 files serve qwen4-35b-a3b. A swap to or from
-  # Glimmer changes the name clients call: move kritika's review.model and
-  # confidence.model, the two fallbacks in the repository's .kritika.yaml,
-  # model_group_retry_policy in ./litellmproxy.yaml and the keys in
-  # ./virtualkeys in the same commit.
-  #
-  #   ./muse-glimmer-1.5-30b-qengine.yaml  QEngine    16 slots sharing ~1.88M   ~40GiB RAM
-  #                                                   tokens, drafts
-  #   ./qwen4-35b-a3b-strata.yaml          Strata     4 slots of 262144, MTP,   ~64-96GiB RAM
-  #                                                   pictures
-  #   ./qwen4-35b-a3b.yaml                 llama.cpp  2 slots sharing 262144    ~20GiB RAM
+  # The 3090's model: exactly one active, and off the card while anyone streams. Swap it the same
+  # way.
   - ./muse-glimmer-1.5-30b-qengine.yaml
   # - ./qwen4-35b-a3b-strata.yaml
   # - ./qwen4-35b-a3b.yaml
-  # games/gpu-guard's access to it. Keep this while the guard runs, even with
-  # the model commented out (the file's header says why).
+  # Keep this while games/gpu-guard runs, even with the model commented out.
   - ./gpu-guard-rbac.yaml
   # LiteLLMModel only: backends whose server is defined elsewhere
   - ./models

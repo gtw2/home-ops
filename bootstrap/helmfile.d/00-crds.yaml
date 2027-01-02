@@ -1,10 +1,8 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/helmfile
 
-# This helmfile is for extracting and installing Custom Resource Definitions (CRDs) from Helm charts.
-# It is not intended to be used with helmfile apply or helmfile sync.
-# scripts/bootstrap-apps.sh picks the CRDs out of the rendered charts. A postRenderer cannot do it here: Helm 4 accepts only plugins.
-# Command: helmfile --file bootstrap/helmfile.d/00-crds.yaml template --quiet | yq eval-all --exit-status 'select(.kind == "CustomResourceDefinition")' | kubectl apply --server-side --field-manager bootstrap --force-conflicts -f -
+# Only for scripts/bootstrap-apps.sh, which takes the CRDs out of these charts. Never apply or sync
+# it.
 
 helmDefaults:
   args: ['--include-crds', '--no-hooks'] # Prevent helmfile apply or sync

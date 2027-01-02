@@ -51,11 +51,7 @@ spec:
             port: http-webhook
           initialDelaySeconds: 10
           timeoutSeconds: 5
-    # Same external-dns v0.22.0 annotation-prefix change as cloudflare-dns; see
-    # the comment there. This instance is not visibly erroring - the unifi
-    # provider accepts the private A records it fell back to - but it silently
-    # stopped honouring envoy-internal's target=internal.${SECRET_DOMAIN}, so
-    # pin the prefix here too rather than let the two drift apart.
+    # Keep this prefix, as in cloudflare-dns: with the new default every annotation is ignored.
     extraArgs:
       - --annotation-prefix=external-dns.alpha.kubernetes.io/
     triggerLoopOnEvent: true
@@ -65,11 +61,8 @@ spec:
       - service
     txtOwnerId: main
     txtPrefix: k8s.main.%{record_type}-
-    # The gaming domain is here so LAN clients can be answered directly for
-    # tunnelled game servers, bypassing the towonel round trip to Virginia.
-    # Only names explicitly annotated on a Service are picked up - this
-    # instance's sources are gateway-httproute and service, and cloudflare-dns
-    # deliberately has no service source, so the public answer is unaffected.
+    # The gaming domain, so players at home reach the servers directly. Only names annotated on a
+    # Service; the public answer stays the same.
     domainFilters:
       - ${SECRET_DOMAIN}
       - ${SECRET_GAMING_DOMAIN}

@@ -16,9 +16,7 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  # wait: true is the point of this split — the bot's Kustomization dependsOn
-  # this one, so the 0/1 admission ceiling is provably in place before warden's
-  # ServiceAccount or its scale permission exist at all.
+  # The bot waits for this, so the limit exists before its permissions do.
   wait: true
   interval: 30m
   retryInterval: 1m
@@ -38,11 +36,7 @@ spec:
     - name: warden-guard
     - name: external-secrets-stores
       namespace: external-secrets
-  # NOTE: deliberately no targetNamespace. These resources span two
-  # namespaces — the bot and its Secret live in `default`, its Roles live in
-  # `games` — and targetNamespace would rewrite every one of them to `default`,
-  # silently moving the Roles away from the workloads they grant access to.
-  # Each manifest sets its own namespace explicitly instead.
+  # No targetNamespace: it would move the Roles out of games. Each manifest names its own.
   path: ./kubernetes/apps/default/warden/app
   prune: true
   sourceRef:

@@ -25,10 +25,8 @@ spec:
   telemetry:
     accessLog:
       settings:
-        # Envoy Gateway's default fields (1.10, EnvoyJSONLogFields), with one
-        # change: the path is logged without its query string, where apps pass
-        # tokens and login codes. A custom format replaces the default one, so
-        # every other field has to be listed too.
+        # The default fields, but with the path cut before its query string, where apps pass tokens
+        # and login codes. A custom format must list every field.
         - format:
             type: JSON
             json:
@@ -171,9 +169,8 @@ spec:
   targetSelectors:
     - group: gateway.networking.k8s.io
       kind: Gateway
-  # Each entry needs its own sub-object, even an empty one: buildCompression
-  # (1.9.3 and 1.10.0) skips an entry without it, so a bare `- type: Gzip` here
-  # would silently turn that codec off, where the old `compression` field did not.
+  # Each entry needs its own sub-object, even an empty one. Without it that compression is silently
+  # off.
   compressor:
     - type: Brotli
       brotli: {}

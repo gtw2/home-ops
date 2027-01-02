@@ -7,11 +7,8 @@ metadata:
 spec:
   groupRef:
     name: mcp-tools
-  # Anonymous at the pod. Callers from inside the cluster (open-webui) reach the
-  # Service directly and are trusted; callers from the LAN come through
-  # envoy-internal, where securitypolicy.yaml enforces the x-api-key header.
-  # Which pods count as "inside the cluster" is networkpolicy.yaml: open-webui
-  # and envoy-internal, not every pod that can resolve the Service.
+  # networkpolicy.yaml limits who reaches the pod, and securitypolicy.yaml checks the API key of
+  # callers from the LAN.
   incomingAuth:
     type: anonymous
   outgoingAuth:
@@ -22,40 +19,17 @@ spec:
       conflictResolutionConfig:
         prefixFormat: "{workload}_"
     optimizer:
-      # "openai" is a WIRE PROTOCOL, not a vendor: the enum is tei|openai, and
-      # llama.cpp serves the OpenAI-shaped /v1/embeddings endpoint. Nothing
-      # leaves the cluster and there is no OpenAI account involved.
-      #
-      # No OPENAI_API_KEY is set anywhere. Per the CRD, an empty key omits the
-      # Authorization header, which is exactly what a keyless in-cluster
-      # endpoint like llama-server wants. Pointing at toolhive-embed directly
-      # rather than through litellm also drops a hop and a virtual key.
+      # "openai" is the protocol llama.cpp speaks, not the vendor. The endpoint needs no key.
       embeddingProvider: openai
       embeddingModel: toolhive-embed
       embeddingService: http://toolhive-embed.llm.svc.cluster.local:8080/v1
-      # 600s, not the reference's 180s. The corpus here outgrew that budget:
-      # 423 tools across six backends measured at 138s, and adding memini as a
-      # seventh took it to 504, which lands around 165s and tipped over - every
-      # session then died with "build session optimizer ... context deadline
-      # exceeded" after initialize hung for the full 181s.
-      #
-      # This is a per-request ceiling on one embedding call, not a latency
-      # budget: the index is built once and cached, so sessions after the first
-      # return in about a second regardless. Sized for room to add backends
-      # rather than to just clear today's corpus.
-      #
-      # These counts predate kubectl-mcp-server 2.0.0, which cut that backend
-      # from 275 tools to the 57 its --toolsets enable, so the corpus is now
-      # smaller than measured and 600s is headroom rather than a clearance.
+      # For one embedding call. The first session embeds every tool at once, and at about 500 tools
+      # that took longer than 180s.
       embeddingServiceTimeout: 600s
       # The knob that matters at 22 tok/s: how many tool definitions get spent
       # from the context budget on every turn. 8 is the CRD default.
       maxToolsToReturn: 8
-  # The gateway's own Dragonfly (components/dragonfly, wired up in
-  # toolhive/ks.yaml as toolhive-config-dragonfly). It has no auth, hence no
-  # passwordRef: its NetworkPolicy admits only the gateway's pods. The key
-  # prefix dates from sharing an instance with litellm and is kept so the
-  # keys stay recognisable.
+  # Its own Dragonfly, without a password: a NetworkPolicy admits only the gateway.
   sessionStorage:
     provider: redis
     address: toolhive-config-dragonfly.llm.svc.cluster.local:6379
@@ -65,14 +39,7 @@ spec:
     spec:
       containers:
         - name: vmcp
-          # Declares the metrics port so Prometheus can discover it. The
-          # process already listens on 8080 and answers /metrics with a 200,
-          # but the operator's pod spec declares only containerPort 4483
-          # ("http"), and kubernetes_sd only ever emits candidates for
-          # DECLARED container ports. With 8080 undeclared, the PodMonitor
-          # matched nothing whether it asked by name or by targetPort number -
-          # Prometheus reported 0 active / 44 dropped, and the only port in
-          # the discovered labels was 4483.
+          # Prometheus finds only declared ports, and the operator declares just 4483.
           ports:
             - name: metrics
               containerPort: 8080
@@ -83,31 +50,12 @@ spec:
               memory: 256Mi
             limits:
               memory: 1Gi
-          # The optimizer's tool index is an in-memory SQLite database, but
-          # SQLite still spills large sorts to a temp file. With a read-only
-          # root and no writable /tmp, any find_tool search broad enough to
-          # spill - keywords like "kubectl" or "get", or none at all - failed
-          # with "FTS5 query failed: disk I/O error (6410)", which is
-          # SQLITE_IOERR_GETTEMPPATH. Narrow searches never noticed.
+          # SQLite spills large tool searches to /tmp; without it they fail with "disk I/O error".
           volumeMounts:
             - name: tmp
               mountPath: /tmp
-        # Keeps the optimizer's tool index warm. The index is built in memory
-        # by the FIRST session after the pod starts, and at 513 tools that
-        # build takes 3-4 minutes - so after every restart the first
-        # open-webui attempts hung in initialize and failed with "Failed to
-        # connect to MCP server 'mcp-gateway'" long before it finished.
-        # Concurrent first sessions each build their own copy too, so retrying
-        # made it slower (a second build overlapped the first and took 252s).
-        #
-        # There is no eager-build option on the CRD, so this opens a session
-        # itself: once as soon as the pod is up, then every 5 minutes so an
-        # index dropped by a backend change is rebuilt before a user needs it.
-        # Against a warm index this is a ~0.5s round trip.
-        #
-        # busybox wget cannot send DELETE, so each probe leaves one idle
-        # session behind for the gateway's session TTL to expire. The 660s
-        # timeout clears the 600s embeddingServiceTimeout.
+        # The first session after a start builds the tool index, which takes minutes, so this opens
+        # one at once and again every 5 minutes. ../README.md#tool-search
         - name: warmup
           image: public.ecr.aws/docker/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
           command:

@@ -1,10 +1,6 @@
 ---
-# The shape of the deployment, and nothing that identifies it.
-#
-# Every Discord ID arrives from warden-secret via envFrom — see
-# externalsecret.yaml. Nothing here is sensitive, deliberately: a guild,
-# channel and role ID together identify a private community, and git history
-# is forever.
+# No Discord IDs here: together they identify a private community. They come from
+# externalsecret.yaml.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -23,35 +19,12 @@ data:
     discover_namespaces:
       - games
 
-    # Which channels an annotation is allowed to name. A channel is permitted
-    # if its name is listed here, or its id is in allowed_channel_ids /
-    # WARDEN_ALLOWED_CHANNEL_IDS. This is the anti-spam boundary: it is what
-    # stops cluster-write access pointing a panel at an arbitrary channel.
-    #
-    # Names rather than ids on purpose. A channel name is not sensitive the
-    # way a guild/channel/role id is, so the boundary can live here in git
-    # where it is readable and reviewable.
-    #
-    # Listing a channel here does NOT move anything into it — a game lands
-    # here only if its Service carries `warden.dev/channels`. It also does not
-    # grant Discord permissions: warden still needs View Channel and Send
-    # Messages there, and both of these carry deny-overwrites today.
+    # The channels that annotations may name, so they cannot post just anywhere. Names, not IDs,
+    # because this file is public. Listing one gives no permissions on Discord.
     allowed_channels:
       - minecraft
       - steam-servers
 
-    # Empty on purpose. Every server comes from `warden.dev/*` annotations on
-    # its own Service (see the warden repo's discovery.md), so adding a game is
-    # one annotation in that game's HelmRelease rather than an edit here too,
-    # and removing the annotation cleans up the panel by itself.
-    #
-    # A server may still be listed here if it has no annotated Service.
-    # Discovery wins on a key collision, since the annotation sits next to the
-    # workload it describes.
-    #
-    # Channels: a server with no `warden.dev/channel-ids` lands in
-    # WARDEN_CONTROL_CHANNEL_ID. To post one to several channels, or to a
-    # game-specific channel, list the ids in that annotation — but note the
-    # annotation lives in git, so use a `$${VAR}` substituted from the SOPS
-    # `cluster-secrets` Secret rather than writing an id in plaintext.
+    # Empty on purpose: servers come from the annotations on their own Services. An ID in one goes
+    # in as $${VAR} from cluster-secrets, never as a number.
     servers: []

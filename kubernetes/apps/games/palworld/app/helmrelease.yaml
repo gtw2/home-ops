@@ -17,10 +17,8 @@ spec:
         seccompProfile: { type: RuntimeDefault }
     controllers:
       palworld:
-        # Left out of the manifest so a warden Stop survives a Helm upgrade: with
-        # a value here, every upgrade sets it back. Deployments only. On a
-        # StatefulSet this chart renders an empty `replicas:`, which wakes the
-        # server on every upgrade instead.
+        # Left out, so a server stopped in warden stays stopped through a Helm upgrade. This works
+        # only on a Deployment.
         replicas: null
         annotations:
           reloader.stakater.com/auto: "true"
@@ -151,18 +149,10 @@ spec:
           warden.dev/control: "true"
           warden.dev/channels: "steam-servers"
           warden.dev/password-env: "JOIN_PALWORLD"   # join password, spoilered on the panel
-          # What the panel shows players. Without it the panel would show the
-          # internal query address (the REST port on a ClusterIP name), which
-          # is accurate and useless to someone trying to connect.
+          # What players see. Without it the panel shows an internal address.
           warden.dev/address: "palworld.${SECRET_GAMING_DOMAIN}:8211"
-          # Tunnelled. restapi (8212) is deliberately NOT listed: it is an admin
-          # API reachable without Steam auth, and putting it on a public edge
-          # would expose server administration to the internet. Only ports named
-          # here are published - annotating the Service does not tunnel all of it.
-          # Split horizon: read only by unifi-dns, which answers the LAN with
-          # this LoadBalancer address while the public record points at the
-          # edge. cloudflare-dns has no service source, so this never reaches
-          # public DNS.
+          # Never tunnel restapi (8212): it is the admin API. The name below is only for the LAN;
+          # the public record points at the towonel edge.
           external-dns.alpha.kubernetes.io/hostname: palworld.${SECRET_GAMING_DOMAIN}
           towonel.io/tunnel: enable
           towonel.io/tunnel-ref: network/home-ops

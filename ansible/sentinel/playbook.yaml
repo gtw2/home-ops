@@ -56,9 +56,8 @@
           owner: root
           group: root
           mode: "0755"
-        # The towonel container runs as 10001:10001 and writes node.key,
-        # operator.key, invite_hash.key and hub.db here. Wrong ownership is a
-        # silent first-boot failure.
+        # The towonel container's user, which writes its keys here. With another owner the first
+        # start fails silently.
         - path: "{{ towonel_data_dir }}"
           owner: "10001"
           group: "10001"
@@ -124,11 +123,8 @@
         driver: bridge
         state: present
 
-    # The doco-cd Compose file declares this volume external, and Compose never
-    # creates an external volume: without this, a new host fails "Run doco-cd
-    # Compose" with 'external volume "doco-cd_data" not found'. Upstream's
-    # bootstrap script creates it the same way. It holds the repository cache
-    # and the handover journal, so an existing one is never recreated.
+    # Compose never creates an external volume. Holds the cache and the handover journal, so an
+    # existing one stays.
     - name: Create doco-cd data volume
       community.docker.docker_volume:
         name: doco-cd_data
@@ -162,24 +158,8 @@
         port: "22"
         proto: tcp
 
-    # Container ports are deliberately NOT listed here, and the rules that used
-    # to be are removed below.
-    #
-    # Docker publishes a port by DNAT in nat/PREROUTING and an ACCEPT in the
-    # FORWARD chain inserted ahead of ufw's, so published ports never traverse
-    # the INPUT chain ufw governs. A "ufw allow 2456" rule alongside a published
-    # 2456 does nothing at all - the port is reachable either way. Keeping such
-    # rules is worse than useless: they read like the thing holding the door
-    # shut, so someone eventually deletes a compose ports: line and expects ufw
-    # to still be covering it.
-    #
-    # The real control for container traffic is the ports: list in
-    # docker/sentinel/01-towonel/docker-compose.yaml, which is in git, reviewed,
-    # and cross-checked against the towonel.io annotations by
-    # scripts/check-towonel-ports.py in CI.
-    #
-    # ufw still matters for anything NOT published by Docker - sshd above being
-    # the case that exists today.
+    # No container ports here: Docker's published ports bypass ufw, so a rule only looks as if it
+    # protects something. README.md, "Adding a tunnelled game server"
     - name: Remove ufw rules that only look like they do something
       community.general.ufw:
         rule: allow
@@ -203,12 +183,8 @@
         state: enabled
         policy: deny
 
-    # doco-cd replaces its own container from git: SELF_UPDATE_ENABLED, plus
-    # the "doco-cd" deployment in docker/sentinel/.doco-cd.yaml. Compose runs
-    # here only when no doco-cd has self-update on. That means a new host, or
-    # an instance started without it, which must be recreated with it once
-    # before it can take over its own stack. Against a self-updating doco-cd,
-    # Compose would replace it outside its own health-gated handover.
+    # doco-cd replaces itself from git. Compose runs here only when no doco-cd does that yet.
+    # README.md, "How doco-cd updates itself"
     - name: Find doco-cd
       community.docker.docker_host_info:
         containers: true
@@ -234,10 +210,8 @@
           - docker-compose.yaml
         pull: always
         state: present
-      # A container listed by "Find doco-cd" can be gone by the time it is
-      # inspected, for example a handover removing its predecessor. Its
-      # result then has no container, which would fail the play here, so only
-      # containers that still exist count.
+      # A container can be gone by now, for example after a handover. Count only those that still
+      # exist.
       when: >-
         doco_cd_found.results | selectattr('exists')
         | map(attribute='container.Config.Env') | flatten
@@ -258,9 +232,8 @@
       retries: 30
       delay: 5
 
-    # doco-cd 0.134.0 dropped API_SECRET and the Compose file sets no API key
-    # in its place, so nothing reads this file. It goes only after the new
-    # container is healthy, so a failed upgrade leaves it for a rollback.
+    # Nothing reads this file any more. Removed only once the new container is healthy, so going
+    # back still works.
     - name: Remove retired doco-cd API secret
       ansible.builtin.file:
         path: "{{ doco_cd_config_dir }}/api_secret"

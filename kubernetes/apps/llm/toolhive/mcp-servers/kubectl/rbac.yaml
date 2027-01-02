@@ -4,17 +4,8 @@ kind: ServiceAccount
 metadata:
   name: kubectl-mcp-readonly
 ---
-# Broad read-only access, split across two ClusterRoles. Kubernetes Secrets
-# (core v1) are excluded from both, as are exec/attach/proxy subresources.
-#
-# The split is mandatory, not stylistic: a ClusterRole carrying an
-# aggregationRule has its rules field owned by the aggregation controller,
-# which overwrites anything written alongside it. Both roles bind to the same
-# ServiceAccount.
-#
-# - kubectl-mcp-readonly: aggregation only, same selector as the built-in "view"
-#   role, so it grows automatically as operators ship aggregate-to-view roles.
-# - kubectl-mcp-readonly-explicit: what the aggregation does not cover.
+# Two roles, because the aggregation controller overwrites any rule written next to an
+# aggregationRule. Neither includes Secrets, exec, attach or proxy.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -78,12 +69,8 @@ rules:
       - get
       - list
       - watch
-  # Every non-core API group reported by this cluster on 2026-09-09, plus
-  # toolhive.stacklok.dev, whose CRDs arrive with this same change. Generated
-  # from `kubectl api-resources`, not copied from another cluster - resources
-  # "*" is safe here because Secret objects only exist in the core group.
-  # authentication.k8s.io and authorization.k8s.io are omitted: both are
-  # create-only review APIs where read verbs grant nothing.
+  # Every non-core API group in the cluster, from `kubectl api-resources`. Add the group of a new
+  # operator here unless it ships an aggregate-to-view role.
   - apiGroups:
       - acme.cert-manager.io
       - actions.github.com
