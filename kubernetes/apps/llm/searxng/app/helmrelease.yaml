@@ -25,9 +25,7 @@ spec:
             env:
               SEARXNG_BASE_URL: https://search.${SECRET_DOMAIN}
               SEARXNG_PORT: &port 8080
-              # SearXNG's own Dragonfly (components/dragonfly), db 0. VALKEY_URL
-              # since SearXNG moved to the valkey client (2025-07); REDIS_URL
-              # still works but logs a deprecation warning.
+              # Its own Dragonfly (components/dragonfly).
               SEARXNG_VALKEY_URL: "redis://searxng-dragonfly.llm.svc.cluster.local:6379/0"
             envFrom:
               - secretRef:
@@ -65,9 +63,8 @@ spec:
     service:
       app:
         annotations:
-          # The route's own check, on envoy-internal, only confirms there is no
-          # public DNS record. This one confirms that SearXNG answers. The
-          # limiter skips /healthz.
+          # Checks that SearXNG answers. The route's own check only confirms there is no public DNS
+          # record.
           gatus.home-operations.com/endpoint: |-
             group: services
             url: http://searxng.llm.svc.cluster.local.:8080/healthz
@@ -78,12 +75,8 @@ spec:
     route:
       app:
         hostnames: ["search.${SECRET_DOMAIN}"]
-        # Internal only. SearXNG has no login, and its limiter stops nobody here:
-        # it sees every visitor as Envoy's pod IP, which pass_ip in limiter.toml
-        # allows. Before making this public again, set trusted_proxies to the pod
-        # CIDR there, and X-Forwarded-For on this route as authentik's does: a
-        # malformed header still gets past trusted_proxies alone (tested
-        # 2026-12-22). open-webui uses the Service, not this route.
+        # Internal only: no login, and the limiter sees only Envoy's address. To make it public,
+        # first set trusted_proxies in limiter.toml and X-Forwarded-For as authentik's route does.
         parentRefs:
           - name: envoy-internal
             namespace: network

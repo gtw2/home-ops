@@ -1,18 +1,6 @@
 ---
-# litellm.${SECRET_DOMAIN}, split by who may ask. The model API is public, so
-# coding tools work from anywhere with a key. Everything else on the port (the
-# admin UI, its login, the API docs, key, user and model management) answers
-# only home and the VPN.
-#
-# Written here instead of in LiteLLMProxy's spec.route, which makes one route
-# for every path and takes no annotations. Do not name a route here "litellm":
-# with spec.route empty, the operator deletes any HTTPRoute with the proxy's
-# name on every reconcile, without checking that it made it (0.0.28).
-#
-# Both routes, and httproute-metrics.yaml's, share a listener and a hostname.
-# Gateway API gives the longer path match precedence, so litellm-api's paths
-# never reach litellm-home's policy.
-#
+# The model API is public with a key; every other path answers only home and the VPN. Never name a
+# route "litellm": the operator deletes it. ../README.md#who-can-reach-what
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -30,9 +18,7 @@ spec:
       namespace: network
       sectionName: https
   rules:
-    # Named one by one and not as /v1, because LiteLLM keeps management under
-    # /v1 too: /v1/mcp/server, /v1/agents, /v1/tool/policy, /v1/access_group
-    # (1.110.4). To publish another endpoint, add it here.
+    # Listed one by one, because LiteLLM has management paths under /v1 too.
     - matches:
         # OpenAI-compatible tools
         - path:
@@ -84,14 +70,8 @@ spec:
           port: 4000
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
-#
-# By address, and not by moving litellm-home to envoy-internal: home DNS can
-# point one hostname at one gateway only.
-#
-# The address is the one Envoy resolves under the ClientTrafficPolicy's
-# trustedCIDRs. At home that is the device itself; through the tunnel it is the
-# visitor Cloudflare appended, whatever X-Forwarded-For the visitor sent
-# (tested 2026-12-28).
+# By address, because home DNS can send one hostname to one gateway only. Envoy takes the address
+# from its trustedCIDRs, so a visitor cannot fake it.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:

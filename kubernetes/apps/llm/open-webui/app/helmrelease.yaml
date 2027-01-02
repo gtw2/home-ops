@@ -28,52 +28,16 @@ spec:
                   secretKeyRef:
                     name: openwebui-postgres-app
                     key: uri
-              # Most of open-webui's settings are PersistentConfig: env seeds
-              # the database on FIRST launch and is ignored on every start
-              # after that, so changing a value here silently does nothing.
-              # This makes env authoritative again, which is the only way the
-              # connection below can live in git. Everything not declared here
-              # falls back to upstream defaults rather than a stored value.
+              # Makes these variables count at every start. By default Open WebUI reads most of
+              # them once and then keeps what its database says.
               ENABLE_PERSISTENT_CONFIG: "false"
-              # Authentik is the way in (the OAUTH_* settings in
-              # externalsecret.yaml), so the local signup endpoint is off and
-              # the password form is hidden. Upstream defaults both to on, and
-              # with persistent config off those defaults applied at every
-              # start: anyone could POST /api/v1/auths/signup on the public
-              # hostname. With OAUTH_MERGE_ACCOUNTS_BY_EMAIL, an account
-              # registered that way under an invited person's address is the
-              # one their first SSO login attaches to and promotes, while
-              # the password its creator chose still signs in (v0.13.3,
-              # utils/oauth.py and routers/auths.py).
-              #
-              # Either one being false makes signup answer 403. OAuth account
-              # creation is ENABLE_OAUTH_SIGNUP and unaffected.
-              #
-              # What these two do not do (v0.13.3):
-              # - Take a password away. Sign-in checks ENABLE_PASSWORD_AUTH
-              #   only, left on as the way in when Authentik is down, and the
-              #   form is hidden rather than gone: /auth?form=signin still
-              #   renders it (src/routes/auth/+page.svelte). An account
-              #   registered before this change keeps its password until it
-              #   is deleted in Admin > Users, and stays the one that
-              #   address's first SSO login attaches to.
-              # - Leave local signup as a way to create the first admin. On
-              #   an empty database it answers 403 without the login form,
-              #   unless ENABLE_INITIAL_ADMIN_SIGNUP is true. The first SSO
-              #   login is made admin instead (utils/oauth.py), so a rebuilt
-              #   database is bootstrapped through Authentik.
+              # Sign-in is through Authentik. Without these two, anyone could register on the
+              # public name. What they do not cover: ../README.md#sign-in
               ENABLE_SIGNUP: "false"
               ENABLE_LOGIN_FORM: "false"
-              # v0.13.5 adds /api/v1/automations/hooks/{id}/{token}, on by
-              # default: the token in the URL is the only credential, and a
-              # call runs the automation as its owner, on the public hostname.
-              # It answers only for an automation an admin gave a webhook, but
-              # nothing here uses one, so it stays off until something does.
+              # Off: these webhooks are public, with a token in the URL as the only check.
               ENABLE_AUTOMATION_WEBHOOKS: "false"
-              # Models come from litellm in the llm namespace, which fronts the
-              # llama.cpp InferenceService on the Framework. OPENAI_API_KEY is
-              # the litellm virtual key, pulled from the secret below - the
-              # proxy rejects an unkeyed request even in-cluster.
+              # Through LiteLLM, which wants a key from callers in the cluster too.
               ENABLE_OPENAI_API: true
               OPENAI_API_BASE_URL: http://litellm.llm.svc.cluster.local:4000/v1
               # Straight from the Secret the litellm operator mints in this
@@ -83,68 +47,25 @@ spec:
                   secretKeyRef:
                     name: litellm-key-open-webui
                     key: api-key
-              # The ollama endpoint was the out-of-cluster instance on
-              # framework.internal:11434, retired when that host joined the
-              # cluster.
               ENABLE_OLLAMA_API: false
-              # Titles, tags, follow-ups and search queries. These went to the
-              # workstation's 3090 (qwen3.6-35b-a3b) to keep them off the
-              # Framework: when llama-strix had a single slot, each of these
-              # short calls swapped out the context of whatever long
-              # conversation held it. The 3090 has left the workstation for
-              # game streaming, so they share llama-strix's sessions with the
-              # chats until it serves a model in the cluster ("The 3090" in
-              # llm/README.md).
+              # Titles, tags, follow-ups and search queries.
               TASK_MODEL_EXTERNAL: nemochonk-nano
-              # Context compaction: once a chat's history passes the threshold,
-              # the older messages are summarised by the chat model and the
-              # newest 40% (the retention default) are kept verbatim.
-              #
-              # Since v0.12.0, with native function calling, it is also checked
-              # between tool-call rounds, not only before the reply starts, and
-              # a history holding tool results
-              # is judged on the full estimate rather than the last reported
-              # usage, so cluster-tool chats compact mid-reply instead of growing
-              # past the context.
-              #
-              # The threshold is independent of the model's context size, and
-              # it is compared against an ESTIMATE - characters / 4 - which
-              # undercounts code, JSON tool output and non-English text. So it
-              # sits well under nemochonk-nano's 229376-token input limit
-              # (262144 context less 32768 reserved for output) rather than
-              # near it: 160000 leaves ~43% for the estimate to be wrong by.
+              # Summarises older messages once a chat passes the threshold. Keep it well under the
+              # model's 229376 tokens: it compares an estimate that counts code and JSON too low.
               ENABLE_CONTEXT_COMPACTION: true
               CONTEXT_COMPACTION_TOKEN_THRESHOLD: 160000
-              # v0.13.0 raises the default cap on one reply's tool-call rounds
-              # from 256 to 1024. Each round is a request to the Framework,
-              # which everything else here shares, so a looping model should
-              # stop at the old limit.
+              # Stops a looping model sooner than the default of 1024 rounds.
               CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS: 256
               # Open-webui settings
               ENABLE_RAG_WEB_SEARCH: true
               ENABLE_SEARCH_QUERY: true
               RAG_WEB_SEARCH_ENGINE: searxng
               SEARXNG_QUERY_URL: http://searxng:8080/search?q=<query>
-              # The memini Memory filter's base_url valve defaults to this, and
-              # to http://localhost:8080 - open-webui itself - without it, where
-              # every recall and capture fails silently (fallback_on_error).
-              # A default only: a base_url already saved in the function's
-              # valves wins, and valves live in the database, not here.
-              # The timeout_ms valve defaults to 30000, under memini's 45s
-              # MEMINI_RERANK_TIMEOUT: set ~55000 in the function's settings, as
-              # MEMINI_TIMEOUT_MS is, or a slow rerank returns no memory at all.
+              # Without this the Memory filter asks Open WebUI itself and fails silently. Set its
+              # timeout_ms to about 55000 in the function's settings. ../README.md#memory
               MEMINI_BASE_URL: http://memini.llm.svc.cluster.local:8080
-              # MCP tools from toolhive in the llm namespace. Talking to the
-              # gateway Service directly keeps this in-cluster, so it bypasses
-              # envoy and needs no API key - auth_type none is correct here,
-              # not an oversight. The gateway's own optimizer means this stays
-              # two tools (find_tool/call_tool) no matter how many MCP servers
-              # join the group.
-              #
-              # For MCP connections open-webui uses "url" verbatim and ignores
-              # "path", so the /mcp suffix belongs in the url. "config.enable"
-              # must be true or the server is parsed and then skipped.
-              # This only works because ENABLE_PERSISTENT_CONFIG is false above.
+              # The MCP gateway, straight to its Service, so no key. Open WebUI ignores "path", so
+              # /mcp belongs in the url, and it skips the server unless config.enable is true.
               TOOL_SERVER_CONNECTIONS: |-
                 [
                   {
@@ -162,13 +83,7 @@ spec:
                     }
                   }
                 ]
-              # Speech-to-text against whisper in this namespace. Open WebUI
-              # POSTs to {base}/audio/transcriptions, which is why the server
-              # runs with --inference-path /v1/audio/transcriptions rather than
-              # whisper.cpp's default /inference.
-              #
-              # These are PersistentConfig variables and only work from here
-              # because ENABLE_PERSISTENT_CONFIG is false above.
+              # Dictation, through whisper in this namespace.
               AUDIO_STT_ENGINE: openai
               AUDIO_STT_OPENAI_API_BASE_URL: http://whisper.llm.svc.cluster.local:8080/v1
               # whisper.cpp serves without auth; the field must be non-empty.
@@ -176,24 +91,13 @@ spec:
               AUDIO_STT_MODEL: whisper-1
               ENABLE_WEBSOCKET_SUPPORT: "true"
               WEBSOCKET_MANAGER: "redis"
-              # Open WebUI's own Dragonfly (components/dragonfly), db 0. On the
-              # shared instance its socket.io channel ("socketio") was also
-              # RomM's, so each server received the other's broadcasts.
+              # Its own Dragonfly. On a shared one it would receive RomM's socket.io messages.
               WEBSOCKET_REDIS_URL: "redis://open-webui-dragonfly.llm.svc.cluster.local:6379/0"
             envFrom:
               - secretRef:
                   name: "{{ .Release.Name }}-secret"
-            # Without a probe the pod is Ready as soon as the container runs,
-            # while the backend is still migrating and loading (about 15s on
-            # 2026-11-17), so the route sends requests to a closed port and
-            # Flux calls the rollout good before it serves. v0.13.5's /ready
-            # returns 503 until startup completes and the database and Redis
-            # (the websocket manager) answer a ping. Readiness only: a
-            # liveness or startup probe could kill a pod mid-migration. The
-            # v0.13.5 chat-history migration has 20 chats (827 kB) to convert,
-            # measured 2026-11-27: one batch of 100, well inside Helm's 5m
-            # timeout, past which the rollback remediation would bring back a
-            # v0.13.4 whose migrations do not know the new schema revision.
+            # Ready only once startup is done and the database answers. Readiness only: another
+            # probe could kill the pod during a migration.
             probes:
               readiness:
                 enabled: true

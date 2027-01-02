@@ -9,9 +9,5 @@ spec:
   # The operator mints the key through the proxy admin API and writes it here.
   secretName: litellm-key-open-webui
   secretKey: api-key
-  # No models list: open-webui is the general chat UI and should pick up new
-  # models as they are added, without re-minting the key each time. Scope a
-  # key to specific models when it belongs to one automated consumer.
-  #
-  # No PushSecret: open-webui moved into this namespace, so it reads this
-  # Secret directly and the key no longer needs to travel through 1Password.
+  # No models list, so it gets new models by itself. No PushSecret: Open WebUI runs in this
+  # namespace and reads the Secret directly.

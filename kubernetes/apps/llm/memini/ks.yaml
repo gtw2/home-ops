@@ -11,9 +11,7 @@ spec:
     labels:
       app.kubernetes.io/name: *app
   components:
-    # Creates the PVC named ${APP} on ceph-block with a Restore dataSourceRef,
-    # which persistence.data.existingClaim points at. Same pattern as
-    # games/icarus and downloads/sabnzbd.
+    # Creates the PVC ${APP}, restored from its backup.
     - ../../../../components/kopiur/backup
   dependsOn:
     # Model + InferenceService CRDs for the reranker.

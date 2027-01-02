@@ -1,11 +1,7 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
-# Text-to-speech for the voice assistant, with an OpenAI-style API
-# (/v1/audio/speech). Clients reach it through LiteLLM, as `kokoro`
-# (litellm/app/models/kokoro.yaml). CPU only: about a quarter of the length of
-# the speech it makes, so 1.6s for a 7s answer (desktop, 8 threads,
-# 2027-01-01). The model and its voices are in the image; it starts without
-# internet access.
+# Text-to-speech for the voice assistant, reached through LiteLLM. CPU only, and the model is in
+# the image: about 1.6s for a 7s answer.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
