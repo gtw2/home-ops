@@ -1,0 +1,15 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: local-agents
+spec:
+  proxyRef: litellm
+  keyAlias: Local agents
+  # Copied to the workstation by hand: observability/local-agents/README.md
+  secretName: litellm-key-local-agents
+  secretKey: api-key
+  models:
+    - nemochonk-nano
+  # The engine has four sessions, and kritika uses up to two of them.
+  maxParallelRequests: 2
