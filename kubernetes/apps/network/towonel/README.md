@@ -33,6 +33,10 @@ address, so players in the house skip the detour.
 
 ## Moving to another VPS
 
-1. Change the address in `dns/dnsendpoint.yaml`.
-2. Dragonwilds and Dune take an address and no name, and an alert rule names the
+1. Set up the new VPS first: change both addresses in
+   `ansible/sentinel/inventory.yaml` and follow `ansible/sentinel/README.md`.
+2. Copy `/opt/towonel/data` from the old one. Without it every agent has to enroll
+   again.
+3. Only then change both records in `dns/dnsendpoint.yaml`.
+4. Dragonwilds and Dune take an address and no name, and an alert rule names the
    VPS too: `git grep` for the old address.
