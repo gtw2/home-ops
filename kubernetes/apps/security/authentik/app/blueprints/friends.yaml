@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# Enrollment for friends, by invitation. Not for the household: README.md, "Two invitation flows".
-# Never put an invitation in git, it is a credential.
+# Enrollment for friends, not for the household: README.md, "Two invitation flows". Make every
+# invitation single-use, and never put one in git: it is a credential.
 version: 1
 metadata:
   name: friends

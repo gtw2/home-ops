@@ -82,7 +82,9 @@ and never both.
 
 **Two invitation flows.** `enrollment-invitation` (hand-made) puts new users in
 `authentik Users`, so it's for household. `friends-enrollment` puts them in
-`friends`.
+`friends`. Make an invitation under Directory > Invitations, with the flow
+`friends-enrollment` and **single use**, and send the link it shows. Otherwise anyone
+who gets the link can use it again.
 
 **`access.yaml` on a rebuild.** Without the database, the applications that are
 still made by hand do not exist, so this file fails until you have made them again.

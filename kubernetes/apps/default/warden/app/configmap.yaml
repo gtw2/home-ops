@@ -24,7 +24,7 @@ data:
       - games
 
     # The channels that annotations may name, so they cannot post just anywhere. Names, not IDs,
-    # because this file is public. ../README.md
+    # because this file is public. Listing one gives no permissions on Discord.
     allowed_channels:
       - minecraft
       - steam-servers
