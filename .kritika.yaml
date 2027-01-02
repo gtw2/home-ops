@@ -2,34 +2,16 @@
 # yaml-language-server: $schema=https://kritika.home-operations.com/kritika.schema.json
 trigger:
   exclude:
-    # gtw2's drafts wait until they are marked ready. A head that already has a
-    # review does not get another one then, so reviewing the draft would take
-    # away the one review by GPT-6.2 Sol (own-prs below). "@<bot> review" on a
-    # draft still works.
+    # gtw2's drafts wait until they are ready, or the draft would use up the one review by GPT-6.2
+    # Sol (below). "@<bot> review" still works on a draft.
     - name: own-drafts
       expr: pr.draft && pr.author == "gtw2" && pr.event != "manual"
 review:
   # A review with nothing blocking or important approves, so a clean PR
   # shows up as approved; a later review that finds something withdraws it.
   approve: true
-  # Trial since 2027-01: GPT-6.2 Sol, on a ChatGPT plan, reviews the pull
-  # requests gtw2 opens. Between 2026-11-11 and 2027-01-01 the local models'
-  # findings on those were withdrawn or dismissed 90 times out of 178 (19 of
-  # the 27 P1s). Claude co-writes nearly all of them, so a model of another
-  # vendor is also a more independent check. Keep it if clearly fewer than
-  # half are withdrawn after a month.
-  #
-  # Renovate's stay on the instance's model: the Claude Renovate Triage
-  # workflow already checks those findings, and they would spend the plan's
-  # shared allowance. By author rather than !pr.bot, so that nobody else can
-  # spend it with a pull request to this public repository.
-  #
-  # Once per pull request: when it opens or is marked ready, and when asked.
-  # Later pushes get the instance's model. A review took 23 to 45 credits,
-  # because the plan hardly reuses a conversation that is sent again with
-  # every step (home-operations/kritika#872), and 6 reviews in 4 hours ran
-  # into the plan's 5-hour limit (2027-01-02). "@<bot> review own-prs" gets
-  # Sol for a later push.
+  # On trial: GPT-6.2 Sol reviews the pull requests gtw2 opens, once each.
+  # kubernetes/apps/kritika-system/README.md, "The ChatGPT trial"
   agents:
     - name: own-prs
       model: chatgpt/gpt-6.2-sol
@@ -52,18 +34,12 @@ confidence:
   effort: medium
 skills:
   scope:
-    # Given whole to every review, not only Renovate's: a hand edit under
-    # kubernetes/ or talos/ needs its rendering, dependents and tuppr
-    # sections too. A scope cannot say "a renovate/ branch or these paths":
-    # its paths and when must both hold. A scoped skill was already given
-    # whole (since 0.0.55), so this adds its ~3.5k prompt tokens to the
-    # other reviews and no tool call to any.
+    # Given whole to every review, because edits by hand need its rendering and dependents sections
+    # too.
     reviewing-pull-requests:
       load: true
-# Since kritika 0.0.61 AGENTS.md is no longer loaded automatically. What a
-# review must enforce is restated here, because rules are read from the merge
-# base and a pull request cannot rewrite them; AGENTS.md is offered as
-# context (read from the head) for the layout only.
+# Rules are read from the merge base, so a pull request cannot change its own. kritika does not
+# load AGENTS.md as rules, so repeat here what it must enforce.
 rules:
   - id: sops-secrets
     rule: >-
@@ -92,25 +68,12 @@ rules:
     rule: >-
       Commits and PR titles follow Conventional Commits, such as
       fix(container): ... or chore(renovate): ...
-# Tools the runners add to the -tools image's curl, find, gh, grep and jq.
-# Read from the merge base like the rules, so a change here applies from the
-# next PR on. Since 0.0.107 each is an aqua registry package, aqua:<owner>/
-# <repo>, pinned to the release's tag exactly as the release names it (v
-# prefix or not); any other key fails the file. No lock: the runner checks
-# each download against GitHub's asset digest or the recipe's checksum file,
-# and verifies a cosign bundle the recipe declares (flate, yq) offline.
-# Each run installs these through the gateway, so their hosts must be in the
-# chart's egress.allow: api.github.com and github.com for the digest and
-# release-assets.githubusercontent.com for the download. A tool whose recipe
-# declares GitHub artifact attestations also needs the host their bundles
-# are on. Check a new tool against that list.
+# Tools for the reviewer, as aqua:<owner>/<repo> at a release's exact tag. Read from the merge
+# base. A new one may need a host in egress.allow of kritika's HelmRelease.
 tools:
   # renovate: datasource=github-releases depName=home-operations/flate
   aqua:home-operations/flate: v0.8.4
-  # 0.0.103 rebuilt the -tools image on Red Hat Hardened Images without fd,
-  # rg and yq, which the reviewing-pull-requests skill tells reviews to use.
-  # The pins started at the versions that image last shipped (fd 10.5.0,
-  # rg 15.2.0, yq 4.54.1); Renovate has moved them on since.
+  # The reviewing-pull-requests skill uses fd, rg and yq, which kritika's image lacks.
   # renovate: datasource=github-releases depName=sharkdp/fd
   aqua:sharkdp/fd: v10.5.2
   # renovate: datasource=github-releases depName=BurntSushi/ripgrep
