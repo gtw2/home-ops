@@ -1,7 +1,5 @@
-# NOTE: {$VAR} is Caddyfile syntax - the $ goes INSIDE the braces, and Caddy
-# substitutes it before parsing begins. It is not a typo for shell's ${VAR},
-# which Caddy would read as a literal. ({env.VAR} is a different, runtime form.)
-# The Gatus config next door genuinely does use ${VAR}; both are correct.
+# {$VAR} is right here, with the $ inside. Caddy would take ${VAR} literally. The Gatus config next
+# door does use ${VAR}.
 {
     email {$ACME_EMAIL}
     # Caddy's own HTTP/HTTPS servers move off 80/443 so the layer4 app can own
@@ -21,9 +19,8 @@
                     upstream 127.0.0.1:8443
                 }
             }
-            # Everything else is a tunnelled service: pass the TLS through
-            # untouched so the certificate stays in the home cluster and this
-            # VPS never sees plaintext.
+            # Everything else goes through untouched, so the certificate stays at home and this VPS
+            # cannot read the traffic.
             @tls tls
             route @tls {
                 proxy {

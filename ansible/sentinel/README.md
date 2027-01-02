@@ -106,6 +106,14 @@ sudo docker compose -p doco-cd logs -f
 `compose -p` needs no Compose file. Following the project rather than one
 container ID also picks up the successor when a handover starts it.
 
+Before you change its Compose file:
+
+- **Keep the project name `doco-cd` and the service name `app`.** It finds its own
+  container by them, and would otherwise start a second one.
+- **Set no `container_name`.** It would then stop before the successor is healthy.
+- **Do not go back to an image before 0.124** without the old health check
+  (`/doco-cd healthcheck`), because `/healthcheck` is not in it.
+
 ## Adding a tunnelled game server
 
 Two steps:
