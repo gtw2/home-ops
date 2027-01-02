@@ -22,8 +22,9 @@ warden.dev/query-port: "2457"          # leave out if the game answers no status
 warden.dev/password-env: "JOIN_VALHEIM"
 ```
 
-- **Channels** must be listed in `allowed_channels` in `app/configmap.yaml`, so an
-  annotation cannot post just anywhere. The bot also needs View Channel and Send
+- **Channels** must be allowed first, so an annotation cannot post just anywhere:
+  by name in `allowed_channels` in `app/configmap.yaml`, or by ID in
+  `WARDEN_ALLOWED_CHANNEL_IDS`. The bot also needs View Channel and Send
   Messages in the channel on Discord.
 - **Passwords** are named, never written out. Add the value to
   `app/externalsecret.yaml`, as `JOIN_*` for players or `QUERYAUTH_*` for status

@@ -31,5 +31,9 @@ the internet is open to the server:
 Look for blocked connections on the pod's node:
 
 ```sh
-kubectl -n kube-system exec <cilium pod> -- cilium-dbg monitor --type drop
+pod=the-pods-name; ns=media
+node=$(kubectl -n "$ns" get pod "$pod" -o jsonpath='{.spec.nodeName}')
+cilium=$(kubectl -n kube-system get pod -l k8s-app=cilium \
+  --field-selector spec.nodeName="$node" -o name)
+kubectl -n kube-system exec "$cilium" -- cilium-dbg monitor --type drop
 ```

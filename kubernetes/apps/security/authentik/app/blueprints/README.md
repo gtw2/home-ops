@@ -38,7 +38,8 @@ re-wired on the app side.
 
 For a rebuild without the database, authentik can make the first admin itself
 instead of asking in the browser. Add the two fields to the 1Password item
-`authentik` **first**, then these lines to `../externalsecret.yaml`. A field that
+`authentik` **first**, then these lines to `../externalsecret.yaml`, under
+`spec.target.template.data` next to the other `AUTHENTIK_` keys. A field that
 is missing in 1Password fails the whole Secret, the database login included. On a
 running instance they do nothing.
 
