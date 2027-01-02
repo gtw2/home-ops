@@ -1,0 +1,9 @@
+# For local agents: mise -E agent exec -- <agent>. Goes on top of .mise.toml.
+# kubernetes/apps/observability/local-agents/README.md
+[env]
+KUBECONFIG = "{{config_root}}/kubeconfig.agent"
+# Not unset, or talosctl and sops would look in the home folder instead.
+TALOSCONFIG = "/dev/null"
+SOPS_AGE_KEY_FILE = "/dev/null"
+OP_CONNECT_HOST = false
+OP_CONNECT_TOKEN = false

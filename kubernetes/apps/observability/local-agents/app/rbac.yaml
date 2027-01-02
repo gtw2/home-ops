@@ -1,0 +1,60 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: local-agent
+# No pod uses it. Its tokens come from `task kubernetes:agent-kubeconfig`.
+automountServiceAccountToken: false
+---
+# Both roles are in llm/toolhive/mcp-servers/kubectl/rbac.yaml. They leave out Secrets, exec and
+# proxy, and have no verb that changes anything.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: local-agent-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubectl-mcp-readonly
+subjects:
+  - kind: ServiceAccount
+    name: local-agent
+    namespace: observability
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: local-agent-readonly-explicit
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubectl-mcp-readonly-explicit
+subjects:
+  - kind: ServiceAccount
+    name: local-agent
+    namespace: observability
+---
+# Prometheus queries through the API server. Never without resourceNames: the proxy would also
+# reach pages that have no login of their own, such as code-server's shell.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: local-agent-prometheus
+rules:
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames: ["prometheus-operated:9090"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: local-agent-prometheus
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: local-agent-prometheus
+subjects:
+  - kind: ServiceAccount
+    name: local-agent
+    namespace: observability

@@ -13,6 +13,7 @@
 /nodes.yaml
 # Kubernetes
 kubeconfig
+kubeconfig.agent*
 talosconfig
 # Misc.
 .private/

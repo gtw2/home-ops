@@ -20,6 +20,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: kubectl-mcp-readonly-explicit
+# What you add here, flux-mcp and observability/local-agents can read too.
 rules:
   - nonResourceURLs:
       - /api

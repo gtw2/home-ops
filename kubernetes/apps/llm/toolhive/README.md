@@ -21,7 +21,7 @@ voice/          the voice assistant's own small gateway
 | Server | Reaches | Credential |
 |---|---|---|
 | `kubectl` | the Kubernetes API, read-only | its ServiceAccount |
-| `flux` | Flux resources, read-only | the same two ClusterRoles |
+| `flux` | Flux resources, read-only | the same two ClusterRoles, which `observability/local-agents` uses too |
 | `talos` | talosctl, read-only | a Talos ServiceAccount with `os:reader` |
 | `grafana` | dashboards, metric and log queries | a Grafana Viewer token |
 | `unifi-network` | the UniFi network, read-only | a view-only UniFi login |
