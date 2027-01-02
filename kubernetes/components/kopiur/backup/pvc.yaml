@@ -4,11 +4,7 @@ kind: PersistentVolumeClaim
 metadata:
   name: ${APP}
   labels:
-    # The existing PVCs are Bound with a VolSync ReplicationDestination
-    # dataSourceRef, and PVC spec is immutable - server-side applying this over
-    # them would be rejected and fail the Kustomization. IfNotPresent leaves
-    # existing PVCs alone; the Restore populator below only matters when a PVC
-    # is created from scratch on a rebuild.
+    # Leaves existing volumes alone: their dataSourceRef cannot change, so applying it would fail.
     kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
 spec:
   accessModes:

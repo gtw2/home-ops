@@ -1,10 +1,7 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
-# For the first deploy of a cluster, which has no backup to restore: create an
-# empty database with initdb. Remove this component once the first base backup
-# exists; the alert fires until then. Without the annotation, the empty-archive
-# check still guards the folder, so a cluster rebuilt with this left on cannot
-# archive over its backups.
+# For a first deploy, which has no backup to restore. Remove it once the first base backup exists;
+# an alert fires until then.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:

@@ -10,11 +10,8 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # Deliberately depends on NOTHING. The VPS needs towonel.${SECRET_DOMAIN} to
-  # resolve before Caddy can complete ACME, and the operator cannot start until
-  # the hub has handed us an API key - so if these records sat behind the
-  # operator the three would deadlock. A DNSEndpoint is just a record; it has no
-  # reason to wait for the workload.
+  # Depends on nothing, on purpose: the VPS needs this name for its certificate before it can give
+  # the operator a key.
   interval: 1h
   path: ./kubernetes/apps/network/towonel/dns
   prune: true

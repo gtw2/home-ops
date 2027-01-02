@@ -56,12 +56,8 @@ spec:
       app:
         primary: true
         forceRename: smtp-relay
-        # A NodePort, not a LoadBalancer, because the clients outside the
-        # cluster are nas and tank. They sit on the nodes' own subnet, and
-        # LoadBalancer addresses are only announced to the gateway over BGP, so
-        # a host on that subnet looks for one with ARP and nothing answers.
-        # unifi-dns points the name at the nodes that run a relay pod (Local
-        # below), which also keeps the client's address for networkpolicy.yaml.
+        # NodePort, for nas and tank: they are on the nodes' own subnet, where LoadBalancer
+        # addresses do not answer. Local (below) keeps the client's address for networkpolicy.yaml.
         type: NodePort
         annotations:
           external-dns.alpha.kubernetes.io/hostname: smtp-relay.${SECRET_DOMAIN}
@@ -85,15 +81,8 @@ spec:
     configMaps:
       config:
         data:
-          # No queue. The message goes to the provider while the client waits,
-          # so a refusal or an outage comes back to the client as an error it
-          # can log or retry. A queue would accept the message first, and then
-          # lose it with the pod or after the last retry without telling anyone.
-          #
-          # Listens without TLS or a login: networkpolicy.yaml decides who may
-          # connect. The timeouts are well under maddy's defaults (5m, 5m, 12m),
-          # which are longer than clients wait. The provider refuses a From
-          # address the account does not own, so only that sender is let in.
+          # No queue, so the client hears about a failure at once and no mail is lost silently. No
+          # login or TLS: networkpolicy.yaml decides who may connect.
           maddy.conf: |
             state_dir /tmp/state
             runtime_dir /tmp/run

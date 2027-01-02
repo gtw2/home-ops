@@ -8,10 +8,7 @@ spec:
   groups:
     - name: cilium.rules
       rules:
-        # A selected node the gateway does not list never connects, so this also
-        # catches the two sides drifting apart (nodeSelector in networking.yaml).
-        # The node label comes from the relabeling the Cilium chart puts on its
-        # ServiceMonitor by default (prometheus.serviceMonitor.relabelings).
+        # Also catches a node here that the gateway does not list.
         - alert: CiliumBGPSessionDown
           expr: |-
             cilium_bgp_control_plane_session_state == 0
@@ -23,10 +20,8 @@ spec:
           labels:
             severity: critical
 
-        # When a node's agent stops, its series disappears instead of going to 0,
-        # and the rule above matches nothing. The nodes are those of the
-        # nodeSelector in networking.yaml. 10m, because a reboot also hides the
-        # series: 2 to 4 minutes at most in the two weeks to 2026-12-22.
+        # A stopped agent has no series, so the rule above misses it. Same nodes as the
+        # nodeSelector in networking.yaml. 10m outlasts a reboot.
         - alert: CiliumBGPSessionMissing
           expr: |-
             kube_node_info{node=~"talos-[1-4]"}

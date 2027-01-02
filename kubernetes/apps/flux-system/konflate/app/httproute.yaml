@@ -1,10 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
-#
-# The one public path: GitHub's webhook for the banjo-bot app. konflate checks
-# its signature (KONFLATE_WEBHOOK_SECRET). Every other path is the chart's
-# route, which answers only home and the VPN (securitypolicy.yaml). This one
-# wins for its path, because Gateway API puts an exact match first.
+# The only public path: GitHub's webhook, whose signature konflate checks. The chart's own route
+# answers only home and the VPN (securitypolicy.yaml).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -25,9 +22,7 @@ spec:
             type: Exact
             value: /webhook
       filters:
-        # The app posts to /webhook, and konflate listens on /hooks: until
-        # 2026-12-29 each one got a 405, so konflate only saw new commits on
-        # its 30-minute refresh.
+        # GitHub posts to /webhook, and konflate listens on /hooks.
         - type: URLRewrite
           urlRewrite:
             path:

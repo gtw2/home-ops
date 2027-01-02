@@ -1,32 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/autoscaling/horizontalpodautoscaler_v2.json
-#
-# Scales a workload to zero when the thing it depends on is unreachable, and back
-# to one when it returns. Driven by blackbox-exporter `probe_success` surfaced
-# through prometheus-adapter on the external metrics API.
-#
-# Requires the HPAScaleToZero feature gate on kube-apiserver and
-# kube-controller-manager (see talos/patches/controller/cluster.yaml).
-#
-# Defaults target the NAS: `probe_success{job="nfs_probe"}`, from the `lan-nfs`
-# Probe in kubernetes/apps/observability/blackbox-exporter/lan/probes.yaml.
-# Override per-app via postBuild.substitute:
-#   ZEROSCALER_TARGET      - Deployment name, when it differs from ${APP}
-#   ZEROSCALER_KIND        - scale target kind (default Deployment)
-#   ZEROSCALER_JOB_NAME    - Probe jobName to watch (default nfs_probe)
-#   ZEROSCALER_METRIC_NAME - external metric name (default probe_success)
-#   ZEROSCALER_SCALE_DOWN_WINDOW - seconds the probe must stay down before the
-#                            workload is scaled away (default 0). Over 30 days
-#                            to 2026-10-12, 9 of the NAS probe's 10 failures
-#                            were a single 30s sample; one lasted 9 minutes.
-#
-# The job label is the whole contract: the HPA SUMS every series the external
-# metric returns, so exactly one target may carry a given jobName. A second
-# healthy target on the same job pins the workload at 1 replica forever - no
-# error, no event, the scaler just silently stops working. Observed during a
-# dry run, where a retired probe target lingered for Prometheus' ~5min
-# staleness window and held everything up until it aged out. Give any new
-# probe its own jobName rather than adding a target to an existing one.
+# Scales an app to zero while what it depends on is unreachable, by default the NAS. Exactly one
+# target per jobName. Usage: ../README.md#zeroscaler
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

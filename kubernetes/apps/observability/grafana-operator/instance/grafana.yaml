@@ -8,8 +8,7 @@ metadata:
     # Every GrafanaDashboard / GrafanaDatasource in this repo selects on this
     grafana.internal/instance: grafana
 spec:
-  # The tag of docker.io/grafana/grafana the operator deploys. Upgrades open
-  # a PR (.renovate/autoMerge.json5): a minor can migrate the database.
+  # The Grafana image's tag. Upgrades wait for a review, because a minor can migrate the database.
   # renovate: datasource=docker depName=docker.io/grafana/grafana
   version: 13.4.1
   # Admin credentials come from grafana-secret below; the operator reads them
@@ -88,13 +87,8 @@ spec:
                   value: "true"
                 - name: GF_FEATURE_TOGGLES_ENABLE
                   value: publicDashboards
-                # Grafana 12 reads this into its preinstall list at start
-                # (pkg/setting/setting_plugins.go), "<id>" or "<id> <version>".
-                # The panels take the catalog's latest at each start. The logs
-                # datasource is pinned: the victorialogs datasource
-                # (grafanadatasource.yaml) is this plugin, and an unpinned
-                # entry would have moved it on any restart. Renovate follows
-                # the pin through .renovate/grafanaPlugins.json5.
+                # "<id>" takes the latest at each start, "<id> <version>" is pinned. The logs
+                # datasource is pinned, and Renovate follows it (.renovate/grafanaPlugins.json5).
                 - name: GF_INSTALL_PLUGINS
                   value: grafana-clock-panel,grafana-piechart-panel,grafana-worldmap-panel,natel-discrete-panel,pr0ps-trackmap-panel,vonage-status-panel,victoriametrics-logs-datasource 0.36.1
                 - name: GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS

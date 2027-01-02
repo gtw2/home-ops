@@ -41,88 +41,30 @@ spec:
       security:
         cephx:
           daemon:
-            # Rotate daemon (mon/mgr/osd/mds) keys to the secure aes256k
-            # cipher introduced in Ceph 20.2 Tentacle. Clears the HEALTH_ERR
-            # AUTH_INSECURE_SERVICE_KEY_TYPE.
+            # Ceph's own keys, on the safe aes256k cipher. ../../README.md#the-aes256k-cipher
             keyRotationPolicy: KeyGeneration
             keyGeneration: 2
           csi:
-            # Rotate the four CSI client keys (rbd/cephfs, node/provisioner)
-            # to the secure aes256k cipher for CVE-2025-30156.
-            #
-            # keyType MUST be set explicitly. The rook-ceph-cluster chart
-            # defaults it to `aes` ("required when Kubernetes nodes don't run
-            # Linux kernel 7.0+"), and that default overrides the mon map's
-            # auth_preferred_cipher. Omitting it here does not fall back to
-            # the preferred cipher — it silently re-applies aes, which is how
-            # generation 2 ended up insecure. Talos 1.14 backported aes256k
-            # to its 6.18 kernel, so the chart default's premise is not true
-            # for this cluster.
+            # The four CSI keys. Always name the cipher: without this line the chart silently goes
+            # back to the unsafe aes.
             keyType: aes256k
             keyRotationPolicy: KeyGeneration
-            # Generation 3 was the aes256k rotation (a generation bump is what
-            # deterministically triggers one; the CRD only promises changing
-            # keyType "may"). Deliberately NOT bumped further here:
-            # keepPriorKeyCountMax acts on prior keys that already exist, so
-            # dropping it to 0 retires generation 2 on its own; bumping the
-            # generation would mint a generation 4 and immediately create a
-            # fresh prior, defeating the point.
+            # Raising this makes new keys, and keeps none of the old ones (below).
             keyGeneration: 3
-            # Generation 3 (aes256k) is live and verified — RBD and CephFS
-            # both provisioned, mounted and written. Dropping the retained
-            # generation-2 aes keys is what actually clears
-            # AUTH_INSECURE_CLIENT_KEY_TYPE.
-            #
-            # This also removes the fallback, which is the real test: a plugin
-            # that cannot negotiate aes256k now fails visibly instead of
-            # quietly continuing on the old key. Reversible — raising this
-            # back re-creates a prior key, unlike allowedCiphers, which needs
-            # a mon restart to undo.
+            # 0 deletes the old keys, so a client that cannot use the new ones fails visibly.
             keepPriorKeyCountMax: 0
           rbdMirrorPeer:
-            # Done: rotated to generation 2 / aes256k and no longer reported
-            # by AUTH_INSECURE_CLIENT_KEY_TYPE. It has no chart default for
-            # keyType, so it correctly picked up the mon map's
-            # auth_preferred_cipher — which is what csi above could not.
-            # No keepPriorKeyCountMax here; the CRD only offers it on csi.
+            # Needs no cipher: the chart sets none here, so it uses the cluster's. The CRD has no
+            # keepPriorKeyCountMax for it.
             keyRotationPolicy: KeyGeneration
             keyGeneration: 2
-          # Final step of CVE-2025-30156: stop the mons accepting the
-          # vulnerable aes cipher at all. Until this is set, the mon map
-          # advertises auth_allowed_ciphers = [aes, aes256k] and the
-          # authentication bypass remains reachable regardless of what key
-          # types the clients happen to use.
-          #
-          # Safe to set now, and only now: all 17 auth entities (mon, mgr,
-          # osd, mds, admin, exporter, crash, the four csi keys and
-          # rbd-mirror-peer) are on aes256k, and `ceph health detail` reports
-          # zero entities with insecure key types. Setting this while any
-          # client still held an aes key would lock that client out.
-          #
-          # This is the one step in the sequence that is not cheaply
-          # reversible. Recovery from a lockout is the
-          # mon_auth_emergency_allowed_ciphers config, which is NOT
-          # runtime-settable — it requires restarting the mons. Reverting
-          # this file alone would not restore access.
-          #
-          # Expect the CephCluster to enter Progressing while the mons are
-          # reconfigured, which fails Flux's health gate and briefly marks
-          # dependent kustomizations not-ready. That is transient; judge it by
-          # `ceph health`, not the Flux tree.
+          # Refuses the unsafe aes cipher. Before adding a client, make sure its key is aes256k.
+          # Undoing this needs more than a revert: ../../README.md#the-aes256k-cipher
           allowedCiphers: [aes256k]
       healthCheck:
         muteHealthWarning:
-          # All four CVE-2025-30156 warnings are resolved: every auth entity
-          # is on aes256k and the mon map allows only aes256k.
-          #
-          # policy is flipped to unmute rather than the entries being deleted.
-          # Ceph's mutes here are sticky, so removing the keys would only stop
-          # Rook managing them — the warnings would stay suppressed in Ceph
-          # indefinitely, hiding any future regression. Rook needs an explicit
-          # unmute to clear them.
-          #
-          # Once `ceph health detail` shows no mute list, these entries can be
-          # dropped entirely; at that point there is nothing left to unmute.
+          # Unmuted, not removed: Ceph keeps a mute until told otherwise. Remove these once `ceph
+          # health detail` lists no mutes.
           AUTH_INSECURE_CLIENT_KEY_TYPE:
             policy: unmute
           AUTH_INSECURE_KEYS_ALLOWED:

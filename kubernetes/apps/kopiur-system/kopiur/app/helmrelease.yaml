@@ -10,9 +10,7 @@ spec:
     name: kopiur
   interval: 1h
   install:
-    # kopiur ships its 9 CRDs in the chart's crds/ directory, which Helm installs
-    # once and never touches again. This is alpha software whose CRD surface may
-    # still change between releases, so let Flux replace them on upgrade.
+    # Replaces the CRDs on an upgrade, which Helm alone never does.
     crds: Create
     remediation:
       retries: 3
@@ -25,9 +23,7 @@ spec:
   values:
     features:
       credentialProjection:
-        # Required for SnapshotPolicy.spec.credentialProjection: lets the operator
-        # copy the ClusterRepository's KOPIA_PASSWORD Secret from kopiur-system into
-        # each mover Job's namespace, instead of an ExternalSecret per app.
+        # Copies the repository's password into each app's namespace for its backup jobs.
         enabled: true
     monitoring:
       serviceMonitor:

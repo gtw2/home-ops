@@ -1,23 +1,7 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
-# An authentik login in front of an app that has none of its own.
-#
-# Set in the ks.yaml's postBuild.substitute:
-#   APP                client ID and application slug in authentik, and the
-#                      hostname under the domain
-#   LOGIN_ROUTE        the app's HTTPRoute, default ${APP}
-#   LOGIN_SECRET_ITEM  1Password item with the client secret, default authentik
-#   LOGIN_SECRET_FIELD the field in it
-#
-# What a component cannot add, because it belongs to other apps:
-#   - security/authentik/app/blueprints/<app>.yaml, which decides who may log in,
-#     its line in ../kustomization.yaml and its secret in ../externalsecret.yaml
-#   - the 1Password field. Add it first: without it Envoy answers 500 here, and
-#     authentik's own Secret stops updating.
-#   - the page's line in observability/blackbox-exporter/lan/probes.yaml, under
-#     lan-pages-login
-# Pods can still reach the app's Service directly, unless a NetworkPolicy says
-# otherwise.
+# An authentik login for an app that has none. What to set, and what to add in other apps:
+# ../README.md#gateway-login
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:

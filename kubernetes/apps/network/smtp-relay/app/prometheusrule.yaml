@@ -8,10 +8,8 @@ spec:
   groups:
     - name: smtp-relay.rules
       rules:
-        # A refusal by the provider (a changed password, a sender it does not
-        # accept), an outage, or a client with the wrong sender. The counter
-        # does not exist until the first failure and then starts at 1, which
-        # increase() cannot see, hence the second half.
+        # The provider refused, is down, or a client used the wrong sender. The second half catches
+        # the first failure, which increase() cannot see.
         - alert: SMTPRelayMailFailed
           expr: |-
             increase(maddy_smtp_failed_commands{command=~"MAIL|RCPT|DATA"}[15m]) > 0

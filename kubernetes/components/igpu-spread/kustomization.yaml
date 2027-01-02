@@ -1,14 +1,7 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
-# Labels an app-template HelmRelease's pods igpu-workload and spreads them
-# softly across nodes, adapted from joryirving's components/igpu-spread. Use
-# it beside components/igpu: admin-access claims are not counted as using a
-# device, so nothing else stops every iGPU workload landing on one MS-01's
-# iGPU while the other three idle. ScheduleAnyway only prefers the node with
-# the fewest; it never leaves a pod Pending, and it acts at scheduling only.
-# A strategic merge rather than joryirving's JSON patch, which needs
-# defaultPodOptions to exist already; immich sets its pod options per
-# controller.
+# Spreads iGPU apps over the nodes where possible. Use it with ../igpu, whose claims the scheduler
+# does not count.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 patches:

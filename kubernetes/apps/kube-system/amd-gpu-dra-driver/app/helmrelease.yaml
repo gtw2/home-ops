@@ -24,17 +24,12 @@ spec:
       retries: 3
   values:
     cdi:
-      # Must match containerd's cdi_spec_dirs from talos/machineconfig.yaml.j2
-      # (/var/cdi/static, /var/cdi/dynamic). The chart defaults to /var/run/cdi
-      # and the reference implementation uses /run/cdi — either would leave
-      # containerd unable to find the generated CDI specs, so the GPU would
-      # never be injected into the pod.
+      # Must be one of containerd's cdi_spec_dirs (talos/machineconfig.yaml.j2), or the GPU never
+      # reaches the pod.
       dynamicPath: /var/cdi/dynamic
     kubeletPlugin:
-      # Only the Framework Desktop has an AMD GPU. gpu-vendor rather than the
-      # reference's topology.kubernetes.io/gpus: NodeRestriction blocks a
-      # kubelet from self-setting labels outside its allowlist, so that label
-      # cannot exist on this cluster — see docs/talos.md.
+      # Only the Framework. Not topology.kubernetes.io/gpus, which a kubelet may not set
+      # (docs/talos.md).
       nodeSelector:
         node.kubernetes.io/gpu-vendor: amd
       # The node is tainted so only LLM workloads land on it; the driver has to

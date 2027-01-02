@@ -12,10 +12,8 @@ spec:
   values:
     instance:
       distribution:
-        # The chart's version "2.x" resolves to the newest Flux this bundle
-        # ships, so the bundle decides the version: v0.38.1 stopped at 2.7.5
-        # and left the cluster there. Kept at the operator's version, and moved
-        # with it by the Flux Operator Renovate group.
+        # Decides the Flux version: "2.x" is the newest one in this bundle. Renovate moves it
+        # together with the operator.
         artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.66.0
       cluster:
         networkPolicy: false
