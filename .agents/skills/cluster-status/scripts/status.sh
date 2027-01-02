@@ -16,6 +16,14 @@ check() { # <order> <title> <command...>
   printf '== %s\n%s\n' "$title" "$text" >"$file"
 }
 prom() { "$here/prom.sh" "$1"; }
+# Prints a number only if it is above the limit. No number at all is a failure, not health.
+above() { # <limit> <query>
+  local value
+  value=$(prom "$2") || { echo "$value"; return 1; }
+  value=${value%%[[:space:]]*}
+  [[ $value =~ ^[0-9.]+$ ]] || { echo "Prometheus has no data for this"; return 1; }
+  awk -v v="$value" -v l="$1" 'BEGIN { if (v > l) print v }'
+}
 nodes() {
   kubectl get nodes --request-timeout=20s -o json | jq -r '.items[] |
     select((.status.conditions[] | select(.type == "Ready").status) != "True" or .spec.unschedulable) |
@@ -37,9 +45,9 @@ check 2 "Nodes with a problem" nodes &
 check 3 "Flux resources that fail" prom 'count by (kind,exported_namespace,name) (flux_resource_info{ready!="True",suspended!="True"})' &
 check 4 "Pods not ready for 10 minutes" prom 'max by (namespace,pod) (kube_pod_status_ready{condition="false"} == 1 and kube_pod_status_ready{condition="false"} offset 10m == 1 unless on (namespace,pod) kube_pod_owner{owner_kind="Job"})' &
 check 5 "Restarts in the last 24 hours" prom 'sum by (namespace,pod) (increase(kube_pod_container_status_restarts_total[24h])) > 0.5' &
-check 6 "Ceph: 0 healthy, 1 warning, 2 error" prom 'max(ceph_health_status)' &
+check 6 "Ceph: 1 is a warning, 2 an error" above 0 'max(ceph_health_status)' &
 check 7 "Backups that fail" prom 'kopiur_snapshot_consecutive_failures > 0' &
-check 8 "Hours since the oldest last backup: under 2 is fine" prom 'max((time()-kopiur_policy_last_backup_success_timestamp_seconds)/3600)' &
+check 8 "Hours since the oldest last backup, if over 2" above 2 'max((time()-kopiur_policy_last_backup_success_timestamp_seconds)/3600)' &
 check 9 "Postgres clusters with a problem" postgres &
 check a "Secrets that do not sync" secrets &
 wait

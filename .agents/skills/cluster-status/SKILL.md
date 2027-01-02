@@ -11,6 +11,9 @@ more; say what you found and what you would do, and ask.
 Run the commands from the root of this repository, because `kubectl` gets its
 config there.
 
+`Forbidden` means that you have the read-only login. That is on purpose: never look
+for another kubeconfig or login. Tell the user what you could not read.
+
 ## The whole cluster
 
 ```sh

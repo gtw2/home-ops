@@ -10,14 +10,22 @@ want=${3:-$(gh api repos/{owner}/{repo}/commits/main --jq .sha)}
 k() { kubectl --request-timeout=20s "$@"; }
 k -n "$ns" get kustomization "$app" -o name >/dev/null 2>&1 ||
   { echo "FAILED: no Kustomization $ns/$app, or no access to the cluster"; exit 1; }
-mark() { case $1 in *"$want") echo "has the commit" ;; *) echo "NOT at the commit: ${1##*:}" ;; esac; }
+mark() {
+  case $1 in
+    "") echo "FAILED: the cluster gave no revision" ;;
+    *"$want") echo "has the commit" ;;
+    *) echo "NOT at the commit: ${1##*:}" ;;
+  esac
+}
 
 echo "Commit:        $want"
 echo "Flux source:   $(mark "$(k -n flux-system get gitrepository flux-system -o jsonpath='{.status.artifact.revision}')")"
 echo "Kustomization: $(mark "$(k -n "$ns" get kustomization "$app" -o jsonpath='{.status.lastAppliedRevision}')")"
 k -n "$ns" get kustomization "$app" -o json | jq -r '.status.conditions[] | select(.type == "Ready") | "  Ready=\(.status) \(.message)"'
 echo "HelmRelease:"
-k -n "$ns" get helmrelease "$app" -o json | jq -r '
+k -n "$ns" get helmrelease "$app" -o name >/dev/null 2>&1 ||
+  echo "  FAILED: none with this name. Look in the app's folder for the right one."
+k -n "$ns" get helmrelease "$app" -o json 2>/dev/null | jq -r '
   (.status.conditions[] | select(.type == "Ready") | "  Ready=\(.status) \(.message)"),
   (.status.history[:3][] | "  revision \(.version): \(.status), \(.lastDeployed)")'
 echo "Pods:"

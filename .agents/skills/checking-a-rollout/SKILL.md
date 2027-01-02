@@ -52,6 +52,8 @@ Kustomizations. Their names are in its `ks.yaml`.
 - Try what the change was for: open the page, run the query, look at the metric. This
   reaches a page inside the cluster, without a login or the domain:
   `kubectl get --raw /api/v1/namespaces/<namespace>/services/<service>:<port>/proxy/<path>`
+  If the answer is `Forbidden`, you have the read-only login: ask the user to open the
+  page, and never look for another login.
 - Run `.agents/skills/cluster-status/scripts/status.sh` for anything that broke
   beside it.
 
