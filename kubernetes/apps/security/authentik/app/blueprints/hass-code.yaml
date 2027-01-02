@@ -1,11 +1,6 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# Home Assistant code-server (hass-code.${SECRET_DOMAIN}): the login in front
-# of it, and who may use it.
-#
-# code-server itself runs with --auth none. Envoy does the login
-# (home-automation/home-assistant/app/securitypolicy.yaml), and this decides
-# who passes it. It is an editor and a shell on Home Assistant's /config, hence
-# admins only.
+# The login in front of code-server, which has none. Admins only: it is a shell on /config. Envoy
+# asks for it in home-automation/home-assistant/app/securitypolicy.yaml.
 version: 1
 metadata:
   name: hass-code

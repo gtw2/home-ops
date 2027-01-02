@@ -1,10 +1,6 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# The web console of the Dune server (dune-console.${SECRET_DOMAIN}): the login
-# in front of it, and who may use it.
-#
-# The console itself runs with its login switched off. Envoy does the login
-# (games/dune/console/securitypolicy.yaml), and this decides who passes it. It
-# can change and delete anything in the world, hence admins only.
+# The login in front of the Dune console, whose own is off. Admins only: it can delete anything in
+# the world. Envoy asks for it in games/dune/console/securitypolicy.yaml.
 version: 1
 metadata:
   name: dune-console

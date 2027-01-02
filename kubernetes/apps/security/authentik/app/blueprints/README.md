@@ -94,7 +94,16 @@ and never both.
 
 **Two invitation flows.** `enrollment-invitation` (hand-made) puts new users in
 `authentik Users`, so it's for household. `friends-enrollment` puts them in
-`friends`.
+`friends`. Make an invitation under Directory > Invitations, with the flow
+`friends-enrollment` and **single use**, and send the link it shows. Otherwise anyone
+who gets the link can use it again.
+
+**`access.yaml` on a rebuild.** Without the database, the applications that are
+still made by hand do not exist, so this file fails until you have made them again.
+The household is not affected: an application without bindings is open to everyone.
+
+**Locked out.** `ak create_recovery_key 10 <user>` in the worker pod prints a link
+that logs in without a password or a second factor.
 
 ## Adopting what exists
 

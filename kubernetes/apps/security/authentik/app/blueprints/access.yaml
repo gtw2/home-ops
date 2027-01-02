@@ -1,20 +1,6 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# Who may log in to the applications that have no blueprint of their own yet.
-#
-# Until this, no application had a single policy binding (inventory,
-# 2026-10-22), so every active user could log in everywhere. That was harmless
-# while every user was household. It stops being harmless the moment friends
-# exist. These bindings keep it exactly as it was for every account there is
-# today: each one is in authentik Admins or authentik Users. Anyone in neither
-# group, which means friends, is refused.
-#
-# When an application gets its own blueprint, move its bindings there (see
-# open-webui.yaml) and drop it from this list.
-#
-# On a rebuild without the database, applications that are still hand-made
-# do not exist yet, so a !Find below comes back empty and this file fails
-# until they are recreated. The household is unaffected: with no bindings an
-# application is open, which is how it was before.
+# Who may log in to the applications without a blueprint of their own. When one gets its own, move
+# its bindings there. On a rebuild: README.md, "access.yaml on a rebuild"
 version: 1
 metadata:
   name: access

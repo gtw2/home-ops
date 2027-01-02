@@ -111,22 +111,12 @@ spec:
       D=/data/b945aaceec58a130
       trap 'timeout 5 strata launch --stop >/dev/null 2>&1; exit 0' TERM INT
       mkdir -p "$HOME" || exit 1
-      # Strata reads the picture reader only from beside the shards, and
-      # llmkube stages it at the repository root (defilantech/LLMKube#2654).
-      # A hard link: the same volume, so not a second 0.9GB. Missing until
-      # the prefetch is done; the pod restarts until then.
+      # Strata wants the picture reader beside the shards (defilantech/LLMKube#2654). A hard link,
+      # so not a second copy. Missing until the download is done; the pod restarts until then.
       [ -e "$D/UD-IQ4_XS/mmproj-BF16.gguf" ] ||
         ln "$D/mmproj-BF16.gguf" "$D/UD-IQ4_XS/mmproj-BF16.gguf" || exit 1
-      # --no-tui daemonizes the server and returns once it serves.
-      #
-      # --context is per slot, and 262144 is the trained context. Jory runs
-      # 393216, but the engine says that past 262144 "no rope scaling is
-      # active: positions past it rotate by angles the model never saw" (the
-      # launcher's own warning that it adds rope scaling is wrong there).
-      # kritika's longest prompt so far is 162k.
-      #
-      # The launcher also warns that "--parallel 4 is not used": wrong for
-      # this build. The engine runs --batch 4, one MTP drafter per slot.
+      # --no-tui starts the server in the background and returns once it serves. --context is for
+      # each slot; never set it above 262144, which the model was trained on.
       strata launch --family qwen4-35b-a3b --model ud-iq4_xs \
         --model-path "$D/UD-IQ4_XS" --data-dir /data/strata \
         --context 262144 --parallel 4 --kv int8 --vision cpu --drafting mtp \

@@ -46,9 +46,8 @@ def open_socket(ifindex):
 
 
 def solicit(s, ifindex):
-    # The interface's link-local address is tentative until DAD finishes, and
-    # sending from it fails with EADDRNOTAVAIL until then. Routers advertise
-    # unsolicited as well, so giving up only delays the first route.
+    # Sending fails until the interface's address is ready. Giving up is fine: routers also
+    # advertise on their own, a little later.
     for _ in range(10):
         try:
             s.sendto(struct.pack("!BBHI", ND_ROUTER_SOLICIT, 0, 0, 0), ("ff02::2", 0, 0, ifindex))

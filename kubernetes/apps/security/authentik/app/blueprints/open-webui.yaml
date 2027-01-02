@@ -1,11 +1,5 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# Open WebUI (chat.${SECRET_DOMAIN}): OIDC provider, application, and who may
-# log in.
-#
-# Adopts the live objects. Every attribute below was compared with the live
-# provider and application (inventory, 2026-10-22) and matches, so applying
-# changes nothing about them. What does change is the bindings: until now
-# there were none.
+# Open WebUI: provider, application and who may log in.
 version: 1
 metadata:
   name: open-webui
@@ -27,10 +21,8 @@ entries:
     identifiers:
       name: friends
 
-  # Found by client_id, which 1Password already holds for open-webui's own
-  # ExternalSecret. That adopts the live provider whatever it is named, and on
-  # a rebuild recreates it with the same credentials, so open-webui needs no
-  # change at all.
+  # Found by client_id, so it takes over the live provider whatever its name, and a rebuild makes
+  # it again with the same credentials.
   - model: authentik_providers_oauth2.oauth2provider
     id: provider
     identifiers:
@@ -39,17 +31,14 @@ entries:
       name: Open-WebUI OIDC
       client_type: confidential
       client_secret: !Env BLUEPRINT_OPEN_WEBUI_CLIENT_SECRET
-      # Written out for a rebuild: a new provider allows no grant type, and
-      # authentik then refuses every login (kopia.yaml). Open WebUI uses the code
-      # flow and does not ask for offline_access, so it needs no other.
+      # Needed on a rebuild: a new provider allows no grant type and refuses every login.
       grant_types:
         - authorization_code
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
       invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
       signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
-      # Never change this on a live provider: it is how Open WebUI recognises
-      # a returning user, and a new value makes every one of them a stranger.
-      # hashed_user_id is also the default, so a rebuild gets the same.
+      # Never change this: Open WebUI knows its users by it, and would take every one of them for a
+      # stranger.
       sub_mode: hashed_user_id
       issuer_mode: per_provider
       redirect_uris:
@@ -72,10 +61,8 @@ entries:
       meta_launch_url: https://chat.${SECRET_DOMAIN}
       policy_engine_mode: any
 
-  # The household as everywhere else (access.yaml), plus friends. This is the
-  # one application friends can reach. Keep the group list in step with
-  # OAUTH_ALLOWED_ROLES in llm/open-webui/app/externalsecret.yaml, which
-  # refuses anyone whose groups match none of it.
+  # The household, and friends. Keep the groups in step with OAUTH_ALLOWED_ROLES in
+  # llm/open-webui/app/externalsecret.yaml, which refuses everyone else.
   - model: authentik_policies.policybinding
     identifiers:
       target: !KeyOf app

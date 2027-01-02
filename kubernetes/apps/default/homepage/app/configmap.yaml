@@ -36,13 +36,8 @@ data:
   # that need a list.
   services.yaml: |
     - Right now:
-        # The line of text on each tile comes from a recording rule
-        # (games/games-on-whales/app and observability/vmalert/app,
-        # prometheusrule.yaml), so a tile and the dashboard it opens never
-        # disagree. The docs say customapi cannot
-        # highlight a block; as of v2.11.0 it can. playing, working and idle
-        # are levels of our own, see custom.css below. Every line gets a level,
-        # because custom.css finds the lines by it.
+        # The text comes from a recording rule, as on the dashboard. Every line needs a level,
+        # which custom.css finds it by: playing, working and idle are our own.
         - Tower 3090:
             href: https://grafana.${SECRET_DOMAIN}/d/games-and-ai
             icon: mdi-gamepad-variant
@@ -156,9 +151,8 @@ data:
                       - level: warn
                         when: regex
                         value: "."
-              # Four counts over 24 hours in one LogsQL query, URL-encoded. It
-              # is readable in observability/vmalert/app/dashboard: the panels
-              # with the same four names ask the same.
+              # Four counts over 24 hours in one LogsQL query. Readable in the panels with the same
+              # names, in observability/vmalert/app/dashboard.
               - type: customapi
                 url: http://victoria-logs.observability:9428/select/logsql/stats_query?query=_time%3A24h%20%28%28%28%22kubernetes.pod_namespace%22%3Asecurity%20action%3Ain%28login_failed%2C%20invalid_identifier%29%29%20or%20%28%22kubernetes.pod_namespace%22%3Ahome-automation%20%22invalid%20authentication%22%29%20or%20%28%22kubernetes.pod_labels.app.kubernetes.io%2Fname%22%3Awizarr%20%22AUTH%20FAIL%22%29%20or%20%28%22kubernetes.pod_namespace%22%3Anetwork%20%22kubernetes.container_name%22%3Aenvoy%20method%3APOST%20%22x-envoy-origin-path%22%3A~%22%28%3Fi%29%28%2Flogin%7C%2Fsignin%7C%2Fauth%2Flocal%7C%2Fapi%2Fauth%2F%3F%24%7C%2Fauthenticate%2F%29%22%20response_code%3Ain%28400%2C401%2C403%29%29%29%20or%20%28%22kubernetes.pod_namespace%22%3Asecurity%20action%3Alogin%29%20or%20%22kubernetes.pod_labels.gateway.envoyproxy.io%2Fowning-gateway-name%22%3Aenvoy-external%20or%20%28application%3Aunifi_system_log%20%28key%3A~%22%5ETHREAT_%22%20or%20%22parameters.TRIGGER.name%22%3A~%22%5ESpamhaus%20DROP%22%29%29%29%20%7C%20stats%20count%28%29%20if%20%28%28%22kubernetes.pod_namespace%22%3Asecurity%20action%3Ain%28login_failed%2C%20invalid_identifier%29%29%20or%20%28%22kubernetes.pod_namespace%22%3Ahome-automation%20%22invalid%20authentication%22%29%20or%20%28%22kubernetes.pod_labels.app.kubernetes.io%2Fname%22%3Awizarr%20%22AUTH%20FAIL%22%29%20or%20%28%22kubernetes.pod_namespace%22%3Anetwork%20%22kubernetes.container_name%22%3Aenvoy%20method%3APOST%20%22x-envoy-origin-path%22%3A~%22%28%3Fi%29%28%2Flogin%7C%2Fsignin%7C%2Fauth%2Flocal%7C%2Fapi%2Fauth%2F%3F%24%7C%2Fauthenticate%2F%29%22%20response_code%3Ain%28400%2C401%2C403%29%29%29%20failed%2C%20count%28%29%20if%20%28%22kubernetes.pod_namespace%22%3Asecurity%20action%3Alogin%29%20signins%2C%20count%28%29%20if%20%28application%3Aunifi_system_log%20%28key%3A~%22%5ETHREAT_%22%20or%20%22parameters.TRIGGER.name%22%3A~%22%5ESpamhaus%20DROP%22%29%29%20threats%2C%20count%28%29%20if%20%28%22kubernetes.pod_labels.gateway.envoyproxy.io%2Fowning-gateway-name%22%3Aenvoy-external%20%22x-envoy-origin-path%22%3A~%22%28%3Fi%29%28%2F%5B.%5Denv%7C%2F%5B.%5Dgit%2F%7C%2F%5B.%5Daws%7Cwp-login%7Cwp-admin%7Cxmlrpc%7Cphpmyadmin%7C%2Fcgi-bin%2F%7C%2Fvendor%2Fphpunit%7C%2Factuator%7C%2Fetc%2Fpasswd%7C%5B.%5D%5B.%5D%2F%29%22%29%20probes
                 refreshInterval: 60000
@@ -250,11 +244,8 @@ data:
             href: https://tank.internal
             icon: truenas-scale.png
             description: Main NAS
-            # Not the truenas widget: pods may not reach tank
-            # (kube-system/cilium/app/infra-egress.yaml), and that widget
-            # takes homepage down with the NAS (see nas below). Prometheus
-            # already watches tank and its iDRAC, and Maintainerr knows the
-            # media share's free space from Radarr.
+            # Not the truenas widget: pods may not reach tank, and it takes homepage down with the
+            # NAS (see nas below).
             widgets:
               - type: customapi
                 url: http://maintainerr.media:6246/api/storage-metrics
@@ -287,10 +278,7 @@ data:
             href: https://nas.internal
             icon: truenas-scale.png
             description: Backup NAS
-            # If nas goes down, the widget's request to 10.10.40.4:443 times
-            # out, homepage does not catch the error, and the process exits
-            # (16 restarts by 2026-12-09). Comment the widget out while it is
-            # down.
+            # If nas is down, this widget crashes homepage. Comment it out until nas is back.
             widget:
               version: 2
               type: truenas
@@ -337,9 +325,8 @@ data:
     disableUpdateCheck: true
     target: _blank
     layout:
-      # --- Home: how things are, then what the household uses. The family
-      #     page (../fam) shows the Everyday tiles outside the LAN, so every
-      #     app there has to be on envoy-external. Right now is only here. ---
+      # --- Home. The family page (../fam) shows the Everyday tiles outside the house, so every app
+      # there has to be on envoy-external. ---
       Right now:
         tab: Home
         style: row
@@ -390,8 +377,7 @@ data:
         tab: Admin
         style: column
         icon: mdi-console
-  # For the Right now tiles, the only ones that set highlight levels. The line
-  # of text is larger than the numbers under it and has no label; a game is
+  # For the Right now tiles, the only ones that set levels: larger text without a label, a game
   # orange and the AI blue, as on the Games and AI dashboard.
   custom.css: |
     .service-block[data-highlight-level] .service-block-value {

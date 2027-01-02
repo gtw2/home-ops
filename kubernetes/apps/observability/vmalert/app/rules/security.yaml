@@ -1,27 +1,11 @@
-# LogsQL rules for vmalert. The metric vmalert_alerts_firing carries them to
-# Prometheus, where ../prometheusrule.yaml turns them into the line on the
-# Security tile: an alert name used there has to exist here.
+# LogsQL rules. ../prometheusrule.yaml uses the alert names for the Security tile, so a new name
+# has to go there too. What each rule sees and misses: ../../README.md
 groups:
   - name: security
     interval: 1m
     rules:
-      # Where they come from:
-      # - authentik, for every app that signs in through it. A wrong password is
-      #   login_failed there, an unknown username is invalid_identifier.
-      # - The logs of Home Assistant and Wizarr, which answer 200 to a wrong
-      #   password.
-      # - The gateways, for every app with a login form of its own: a POST to a
-      #   login path that is refused. A new app needs nothing here if it answers
-      #   a wrong password with 400, 401 or 403 on one of these paths. The other
-      #   sources answer 200, so nothing counts twice.
-      #
-      # Tried with one wrong login per app on 2026-12-29. Not seen: Sonarr,
-      # Radarr, Prowlarr, pgAdmin, Scrob and SABnzbd, which answer with a
-      # redirect either way and are only reachable from home, Plex, which signs in
-      # at plex.tv, and passwords sent with an API request instead of a login.
-      #
-      # 14 days before this was written: never more than 2 in 10 minutes.
-      # authentik lets 60 an hour through, so someone guessing still gets to 5.
+      # authentik, two apps that answer 200 to a wrong password, and the gateways for every other
+      # login form. Not every app is seen: ../../README.md#failed-logins
       - alert: FailedLogins
         expr: |
           _time:10m (
@@ -44,8 +28,7 @@ groups:
           description: >-
             {{ $value }} failed logins at {{ $labels.app }} in 10 minutes.
 
-      # authentik writes the country next to every sign-in that comes from
-      # outside; at home it is empty. New means not seen in the 13 days before,
+      # authentik writes the country only for sign-ins from outside. New means not seen in 13 days,
       # which is as far as the logs go back.
       - alert: NewCountrySignIn
         expr: |
@@ -68,14 +51,8 @@ groups:
             {{ $labels.user }} signed in from {{ $labels.country }}, a country
             nobody has signed in from in the last 13 days.
 
-      # The UniFi gateway blocked something a device in the house started: an
-      # intrusion rule matched, or the target is on the Spamhaus DROP list of
-      # criminal networks. Threats from outside only show on the dashboard; most
-      # are replies from big sites that look like a known attack.
-      #
-      # Left out: the workstation's own ssh to GitHub, the NAS and the VPS. Many
-      # connections in a row look like a scan, 7 times in the 30 days before
-      # this was written. Without those, nothing in that time but a test.
+      # The gateway blocked something that a device in the house started. Our own ssh to GitHub,
+      # nas and the VPS is left out, because it looks like a scan. ../../README.md
       - alert: ThreatFromInside
         expr: |
           _time:1h application:unifi_system_log (
@@ -105,10 +82,8 @@ groups:
             {{ $labels.device }} tried to reach {{ $labels.target }}. The
             gateway blocked it as a threat.
 
-      # Without these logs the rules above are quiet for the wrong reason. The
-      # gateway and authentik write hundreds of lines an hour, also at night.
-      # Tile only: SecurityChecksBlind in ../prometheusrule.yaml sends the phone
-      # message if it lasts.
+      # Without these logs the rules above are quiet for the wrong reason. Only on the tile;
+      # SecurityChecksBlind sends the message if it lasts.
       - alert: SecurityLogsMissing
         expr: |
           _time:30m "kubernetes.pod_labels.gateway.envoyproxy.io/owning-gateway-name":envoy-external
@@ -131,11 +106,8 @@ groups:
           source: authentik
         annotations:
           summary: No logs from authentik for 30 minutes
-      # The UniFi gateway only writes when something happens. Its steady 80
-      # entries an hour come from one firewall rule, there since 2026-12-22; in
-      # the days before that it was silent for up to 14 hours. So watch unpoller
-      # itself, which reports every round it cannot read or send the log (every
-      # 2 minutes), and keep the silence only as a safety net.
+      # The gateway can be silent for hours, so watch unpoller, which reports every round that
+      # fails. The silence itself is only a safety net.
       - alert: SecurityLogsMissing
         expr: |
           _time:15m "kubernetes.pod_labels.app.kubernetes.io/name":unpoller "Loki failed"
