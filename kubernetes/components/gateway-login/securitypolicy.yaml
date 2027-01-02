@@ -25,10 +25,7 @@ spec:
     # Not sent along with what another site's page posts here.
     cookieConfig:
       sameSite: Lax
-  # Changes only from the app's own pages: browsers say where a request comes
-  # from. An app without a login rarely checks that itself, and sameSite does not
-  # cover the other apps on this domain. GET and HEAD still work from any page of
-  # theirs, but it cannot see the answer.
+  # Changes only from the app's own pages, which apps without a login rarely check themselves.
   authorization:
     defaultAction: Deny
     rules:

@@ -29,26 +29,14 @@ spec:
         tag: v1.57.0@sha256:371f181146fcf9c3797f9f0a5dbbde2acf202def80529c455b8e889875ab6e3a
       # Same window Loki kept.
       retentionPeriod: 14d
-      # GiB. The window above is by age only, so a burst of logs (a pod
-      # crash-looping with a stack trace) could fill the 20Gi volume before
-      # anything is 14 days old, and ingestion stops on a full volume. Past
-      # this size the oldest per-day partitions are dropped instead.
+      # GiB. Drops the oldest days before a burst of logs can fill the volume and stop everything.
       retentionDiskSpaceUsage: 15
       persistentVolume:
         enabled: true
         storageClassName: ceph-block
-        # Loki's 14 days were 2.3GiB on disk (kubelet_volume_stats_used_bytes,
-        # 2026-11-10) at ~420MB a day of raw lines from four nodes. The
-        # Framework's logs are new with this collector, so that is a floor,
-        # and VictoriaLogs' own on-disk size here has not been measured yet.
+        # 14 days took 2.3GiB in Loki, but without the logs of the Framework. Not measured since.
         size: 20Gi
-      # The 1Gi this started with was OOM-killed within 8s of every start on
-      # 2026-11-11: on first run each collector replays its node's existing
-      # log files, up to 14 days of them, and the server buffers rows per CPU
-      # (20 on talos-4, with no CPU limit) for each day's partition
-      # (lib/logstorage/datadb.go, v1.53.0). 4Gi is headroom for that
-      # backfill, not a measurement; lower it once the steady state is known.
-      # Loki sat at 616Mi for the same stream.
+      # Room for the first start, when every node sends its old logs at once. 1Gi was not enough.
       resources:
         requests:
           cpu: 10m
@@ -57,9 +45,7 @@ spec:
           memory: 4Gi
       serviceMonitor:
         enabled: true
-    # The chart's single-node dashboard as a GrafanaDashboard. spec is copied
-    # into the CR as is, so the DS_PROMETHEUS mapping the other dashboards use
-    # goes here; the vector dashboard is skipped (vector.enabled is unset).
+    # The chart's own dashboard, with the datasource mapping the others use.
     dashboards:
       enabled: true
       grafanaOperator:
@@ -68,9 +54,8 @@ spec:
           allowCrossNamespaceImport: true
           instanceSelector:
             matchLabels:
-              # Helm merges this map with the chart's `dashboards: grafana`,
-              # which this Grafana lacks; both would have to match, so the
-              # dashboard would never import. null drops the default.
+              # null removes the chart's label, which this Grafana does not have, so nothing would
+              # match.
               dashboards: null
               grafana.internal/instance: grafana
           datasources:

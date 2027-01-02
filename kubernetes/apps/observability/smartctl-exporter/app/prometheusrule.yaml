@@ -8,17 +8,8 @@ spec:
   groups:
     - name: smartctl-exporter.rules
       rules:
-        # Thresholds follow each drive's own reported operating limit
-        # (op_limit_max: 80 to 90 across the cluster's models) instead of a flat
-        # 65. The Lexar NM790s (limit 90) sit at 63-67 under load: tower's
-        # warms from GPU heat while gaming with no disk I/O, and framework's
-        # reached 67 as well, so a flat 65 flapped while they were nowhere
-        # near throttling. Limit - 10 leaves every drive at least 13 above its
-        # 3-day maximum (2026-12-02). keep_firing_for damps the flapping.
-        # A limit of 0 counts as none: smartctl's ATA path passes a drive's 0
-        # through, which would otherwise page critical at any temperature. Those
-        # drives fall back to the flat 65. Alertmanager mutes this warning while
-        # SmartDeviceTemperatureAtLimit fires for the same drive.
+        # 10 below each drive's own limit, because a flat 65 kept firing for drives that allow 90.
+        # A drive that reports no limit, or 0, gets the flat 65.
         - alert: SmartDeviceHighTemperature
           expr: |-
             smartctl_device_temperature{temperature_type="current"}

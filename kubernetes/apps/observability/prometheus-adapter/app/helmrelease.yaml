@@ -16,11 +16,8 @@ spec:
       port: 9090
     rules:
       default: false
-      # Serves blackbox `probe_success` on the external metrics API so a plain HPA
-      # can scale to zero on it. See kubernetes/components/zeroscaler.
-      #
-      # max_over_time() rides out scrape gaps: an HPA whose external metric is
-      # missing holds its current replica count instead of scaling.
+      # For components/zeroscaler. max_over_time covers scrape gaps, in which an HPA would not
+      # scale.
       external:
         - seriesQuery: '{__name__="probe_success"}'
           resources:

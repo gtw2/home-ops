@@ -10,13 +10,10 @@ spec:
     name: grafana-operator
   interval: 1h
   values:
-    # namespaceScope=false (chart default) makes the operator watch every
-    # namespace, which the GrafanaDashboard CRs in flux-system, kube-system,
-    # network, games, database and rook-ceph depend on.
+    # The operator watches every namespace (the chart's default), which the dashboards elsewhere
+    # need.
     serviceMonitor:
       enabled: true
-    # The operator's own dashboard as a ConfigMap, which
-    # instance/grafanadashboard.yaml loads. Kept with the chart rather than
-    # grafana.com 22785, which the chart notes is community-maintained.
+    # The operator's own dashboard, loaded by instance/grafanadashboard.yaml.
     dashboard:
       enabled: true

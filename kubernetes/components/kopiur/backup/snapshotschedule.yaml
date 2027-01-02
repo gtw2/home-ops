@@ -8,7 +8,5 @@ spec:
   policyRef:
     name: ${APP}
   schedule:
-    # `H` hashes the slot per-object, spreading the hourly run across the hour.
-    # This replaces the volsync-mover-jitter MutatingAdmissionPolicy, which
-    # injected a random-sleep initContainer to do the same thing.
+    # H spreads the backups over the hour.
     cron: H * * * *

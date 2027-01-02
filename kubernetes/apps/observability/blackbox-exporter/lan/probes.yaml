@@ -11,27 +11,11 @@ spec:
   targets:
     staticConfig:
       static:
-        # - expanse.internal
-        # - garage-door.internal
-        # - hdhomerun.internal
-        # - jetkvm-0.internal
-        # - jetkvm-1.internal
-        # - jetkvm-2.internal
-        # - k8s-0.internal
-        # - k8s-1.internal
-        # - k8s-2.internal
-        # - kiosk.internal
-        # - receiver.internal
-        # - ups.internal
         - nas.internal
         - tank.internal
         - unifi.internal
-        # - zwave-controller.internal
-        # NOTE: zigbee-controller.internal and idrac.internal each have their own
-        # Probe below (lan-zigbee, lan-idrac) so they carry a stable `job` label
-        # for their zeroscaler HPA. Keeping them here too would duplicate the
-        # series — and because the HPA *sums* every series the external metric
-        # returns, a duplicate silently pins the workload at 1 replica forever.
+        # Never add zigbee-controller or idrac here: each has its own probe below, and a second
+        # series would keep its zeroscaler from ever scaling down.
   metricRelabelings:
     - targetLabel: service
       replacement: blackbox-exporter-lan
@@ -83,16 +67,8 @@ kind: Probe
 metadata:
   name: lan-idrac
 spec:
-  # `jobName` pins the `job` label on probe_success, which is the whole contract
-  # with the zeroscaler HPA on idrac-fan-controller. This probe must stay a
-  # single target: a second one on this job would make the HPA's sum exceed its
-  # target of 1 and silently stop the scaler working.
-  #
-  # ICMP is a proxy for "the BMC is on the network", not for "IPMI works" —
-  # blackbox has no UDP prober, and IPMI is UDP 623. iDRAC answering ping while
-  # refusing IPMI auth would keep the controller scheduled but non-functional;
-  # that case is caught by the alerts in
-  # ../../idrac-fan-controller/app/prometheusrule.yaml, not here.
+  # idrac-fan-controller's zeroscaler selects this name, so keep it to one target. Ping only shows
+  # that iDRAC is on the network, not that IPMI works.
   jobName: idrac_probe
   module: icmp
   prober:
@@ -112,17 +88,8 @@ kind: Probe
 metadata:
   name: lan-pages
 spec:
-  # Pages on envoy-internal. Gatus only checks that these have no public DNS
-  # record, and an app can be healthy to Kubernetes while its page is broken:
-  # SABnzbd answered 403 to every visitor for 12 days in December 2026.
-  #
-  # Add new internal apps by hand. Left out: s3, mcp and memini, which have no
-  # page to open, and valheim, which is scaled to zero.
-  #
-  # One jobName for both page probes, so that a shared cause such as Envoy or
-  # DNS arrives as one notification. It must not be a job that a zeroscaler HPA
-  # selects. Keep the interval well under 5m, or the series goes stale between
-  # two checks and the alert's 15m starts over.
+  # Add new internal apps by hand: Gatus only checks that they have no public DNS record. One
+  # jobName for both page probes, so a shared cause sends one message.
   jobName: internal_pages
   interval: 2m
   module: http_2xx

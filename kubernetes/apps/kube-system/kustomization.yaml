@@ -21,11 +21,8 @@ resources:
   - ./reloader/ks.yaml
   - ./spegel/ks.yaml
 patches:
-  # nvidia-power-limit's claim is an admin-access one, which Kubernetes allows
-  # only in a Namespace that opts in. The Namespace comes from
-  # components/common, where it is named `not-used` until kustomize's namespace
-  # transformer renames it, so the patch targets that name (as
-  # llm/kustomization.yaml does).
+  # Allows nvidia-power-limit's admin-access claim. The Namespace is still called not-used when
+  # this patch runs.
   - target:
       kind: Namespace
       name: not-used

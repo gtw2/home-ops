@@ -22,11 +22,8 @@ spec:
       compression: bzip2
       maxParallel: 8
   instanceSidecarConfiguration:
-    # No memory limit. A 256Mi one, sized from scraped peaks of 151-172MiB,
-    # OOMKilled kritika-postgres-2's sidecar on 2026-12-20 each time it
-    # restored WAL (maxParallel 8 above) to promote in a switchover. The old
-    # primary had already shut down, so the database was down for about 6
-    # minutes. The restore bursts are too short for the scrape to see.
+    # No memory limit: restoring WAL needs bursts that metrics do not show, and a 256Mi limit once
+    # took a database down during a switchover.
     resources:
       requests:
         cpu: 10m

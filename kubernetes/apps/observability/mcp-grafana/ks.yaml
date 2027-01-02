@@ -11,10 +11,7 @@ spec:
     labels:
       app.kubernetes.io/name: *app
   dependsOn:
-    # grafana-instance, not grafana-operator: the operator only supplies the
-    # CRDs and controller. The GrafanaServiceAccount targets instanceName
-    # "grafana", so that instance has to be reconciled before a token can be
-    # minted against it.
+    # The instance, not only the operator: the token is created in it.
     - name: grafana-instance
       namespace: *namespace
   interval: 1h

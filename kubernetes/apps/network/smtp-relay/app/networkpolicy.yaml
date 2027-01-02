@@ -1,11 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# The relay asks for no login, so this list is what stops anything else in the
-# cluster or on the LAN from sending mail as us. A new client needs a rule here.
-#
-# Out, it needs DNS and the mail provider: port 587, outside the private,
-# CGNAT, link-local and multicast ranges.
+# The relay has no login, so this list decides who can send mail as us. A new client needs a rule
+# here.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

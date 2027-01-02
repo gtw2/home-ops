@@ -8,11 +8,8 @@ spec:
   groups:
     - name: external-secrets.rules
       rules:
-        # The app keeps running on the Secret it already has, so nothing else
-        # shows this. Often a field missing from the 1Password item. max by
-        # leaves out the pod, so the message names only the ExternalSecret. A
-        # restart of external-secrets starts the 15m over: its metrics are gone
-        # for about a minute.
+        # Nothing else shows this, because the app keeps its old Secret. Often a field is missing
+        # in 1Password.
         - alert: ExternalSecretNotReady
           expr: |-
             max by (exported_namespace, name) (

@@ -1,36 +1,26 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/postgresql.cnpg.io/clusterimagecatalog_v1.json
-# The image of each Postgres major for clusters built on components/cnpg, and
-# the extension images that go with it. A cluster names an extension, and CNPG
-# fills in the rest from the entry for the cluster's major, including at
-# pg_upgrade. Add the next major as its own entry before raising CNPG_MAJOR.
+# The image of each Postgres major and its extensions, for components/cnpg. Add the next major here
+# before raising CNPG_MAJOR.
 apiVersion: postgresql.cnpg.io/v1
 kind: ClusterImageCatalog
 metadata:
   name: postgresql
 spec:
   images:
-    # Bookworm, which every cluster runs: CloudNativePG's major upgrade needs
-    # the same Debian release on both sides, so the next major stays on it.
-    #
-    # 17 is for dune-postgres alone and stays there: 18 refuses Funcom's
-    # schema (apps/games/dune/ks.yaml). No extension images, as it needs none.
+    # Keep Bookworm: a major upgrade needs the same Debian release on both sides. 17 is only for
+    # dune-postgres, whose schema 18 refuses.
     - major: 17
       image: ghcr.io/cloudnative-pg/postgresql:17.12-standard-bookworm@sha256:e4c7dc9359dab24e8f182a7371dd51d04644b6f8e9834e9f6b9c9d06e76bf72d
     - major: 18
       image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:82f2f4eb50df20057f242bf68f8f33f1fc511165bd197411dde3fe979a9cd88a
       extensions:
-        # VectorChord as an image volume extension, from the pgsty fork that
-        # took over after TensorChord's 1.1.1. Raise the tag first, and the
-        # vchord version in each Database resource once every instance runs
-        # it: the new library works with the old extension, and the old image
-        # has no update script to the new one.
+        # Raise this tag first. Change the version in each Database resource only once every
+        # instance runs it.
         - name: vchord
           image:
             reference: ghcr.io/home-operations/vchord:1.5.0@sha256:97b4a1aa15b65c29fa97e84b4270cb235e7bd39e80d4a4b2e91d9fa17997566d
-          # The image keeps Debian's paths rather than CNPG's default
-          # /extensions/vchord/lib and /extensions/vchord/share, and ships a
-          # build for every major under them.
+          # The image uses Debian's paths, not CNPG's default ones.
           dynamic_library_path:
             - /usr/lib/postgresql/18/lib/
           extension_control_path:

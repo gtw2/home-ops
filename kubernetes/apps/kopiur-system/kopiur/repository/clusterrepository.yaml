@@ -20,9 +20,7 @@ spec:
   encryption:
     passwordSecretRef:
       name: kopiur-repository-secret
-      # A ClusterRepository is cluster-scoped, so every Secret ref needs an
-      # explicit namespace (webhook-enforced), and credentialProjection needs it
-      # set to know what to copy.
+      # Required: this resource has no namespace of its own.
       namespace: kopiur-system
       key: KOPIA_PASSWORD
   credentialProjection:
@@ -30,47 +28,24 @@ spec:
     allowed: true
   health:
     probe:
-      # Defaults (30m x 3) mean up to 90 minutes before the breaker opens, and
-      # every policy whose slot falls in that window mints a mover Job that can
-      # only hang on the dead NFS mount. 5m x 3 detects in roughly 15-20 minutes
-      # (a deadline-killed probe adds its own duration on top of the interval)
-      # for the cost of one short connect Job every 5 minutes.
-      #
-      # Threshold stays at 3 deliberately: a single slow connect over a large
-      # index must not degrade the repository.
+      # Notices a dead NAS in 15 to 20 minutes, so fewer backup jobs hang on it. Keep 3: one slow
+      # connection must not stop the backups.
       enabled: true
       interval: 5m
       failureThreshold: 3
       onFailure: Degrade
   parameters:
     epoch:
-      # The repository sat at 2800-4400 content-index blobs against a warn
-      # threshold of 1000, which is what makes `kopia repository connect` slow.
-      #
-      # Maintenance was not broken - it was gated. An epoch cannot close before
-      # minDuration, and with 26 hourly policies this repository writes ~92 index
-      # blobs/hour, so each 24h epoch accumulated ~2200 blobs before it was even
-      # allowed to advance (measured: epoch 191 spanned 24h0m30s with 2204
-      # blobs). Compaction trails ~2 epochs, so the uncompacted tail is roughly
-      # two epochs' worth; closed epochs compact to a single blob each.
-      #
-      # 4h caps an epoch at ~370 blobs, putting the tail near the threshold.
-      # kopiur's own hint suggests 6h, but at this write rate that still lands
-      # ~1100-1650 - above the threshold - so it is sized from measurement here.
+      # Keeps the index small, which is what makes connecting fast. ../../README.md#the-index
       minDuration: 4h
   identityDefaults:
-    # kopia files snapshots under username@hostname:path. VolSync wrote every
-    # source as <app>@<namespace>:/data - these expressions reproduce the
-    # username and hostname halves; the path half comes from each policy's
-    # sources[].sourcePathOverride. All three must match for kopiur to adopt the
-    # existing history instead of starting a new lineage.
+    # Never change: backups are found as <app>@<namespace>:/data.
+    # ../../README.md#how-backups-are-found
     hostnameExpr: "namespace"
     usernameExpr: "policyName"
   allowedNamespaces:
     list:
-      # The operator projects its own managed Maintenance into the operator
-      # namespace, and the admission webhook gates that on this list too - omit
-      # it and maintenance never applies, so kopia storage is never reclaimed.
+      # Needed for maintenance. Without it, deleted backups never free their space.
       - kopiur-system
       - database
       - default

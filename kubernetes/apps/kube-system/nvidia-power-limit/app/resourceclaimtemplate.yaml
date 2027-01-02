@@ -1,9 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/resource.k8s.io/resourceclaimtemplate_v1.json
-#
-# How the pod gets nvidia-smi and the card. Admin access, because wolf's claim
-# holds the card all the time (games/games-on-whales/app/resourceclaim.yaml).
-# kube-system opts in to such claims in ../../kustomization.yaml.
+# Admin access, because wolf's claim always holds the card.
 apiVersion: resource.k8s.io/v1
 kind: ResourceClaimTemplate
 metadata:

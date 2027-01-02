@@ -5,9 +5,7 @@ kind: Kustomization
 metadata:
   name: nvidia-gpu-exporter
 spec:
-  # The claim needs the gpu.nvidia.com DeviceClass, which the driver in
-  # kube-system creates. Without it the ResourceClaimTemplate is accepted but
-  # never allocates and the pod stays Pending.
+  # Creates the gpu.nvidia.com DeviceClass. Without it the pod stays Pending.
   dependsOn:
     - name: nvidia-gpu-dra-driver
       namespace: kube-system

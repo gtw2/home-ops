@@ -7,7 +7,5 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
-  # Upstream ROCm chart repo. The reference implementation pulls this through a
-  # personal OCI mirror; sourcing it directly avoids depending on someone else's
-  # registry for a cluster-critical driver.
+  # Upstream's own chart repository, not someone's mirror.
   url: https://rocm.github.io/k8s-gpu-dra-driver

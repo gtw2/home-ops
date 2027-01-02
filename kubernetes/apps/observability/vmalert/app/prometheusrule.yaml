@@ -1,13 +1,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
-#
-# One line for the Security tile on homepage and the dashboard behind it. The
-# text is in the label, the value is the kind of line:
-#   1 look now          an alert from rules/security.yaml is firing
-#   2 not running       a check cannot see its data, so quiet means nothing
-#   3 worth a look      an alert fired in the last 24 hours, or a new device
-#   4 nothing unusual
-# The first line that applies wins.
+# The line on the Security tile; the first that applies wins. 1 look now, 2 not running, 3 worth a
+# look, 4 nothing unusual.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -17,9 +11,8 @@ spec:
     - name: security-status
       interval: 1m
       rules:
-        # Seen on the network in the last 24 hours and not in the 13 days
-        # before (Prometheus keeps 14). A phone that changes its private
-        # address counts as new, hence yellow and no phone message.
+        # New in the last 24 hours, against the 13 days before. A phone that changes its private
+        # address counts as new, so no phone message.
         - record: security:new_devices:count
           expr: |-
             count(
@@ -69,10 +62,8 @@ spec:
               "text", "Worth a look: 1 new device", "n", "1"))
             or on ()
             4 * max by (text) (label_replace(vector(1), "text", "Nothing unusual", "", ""))
-        # Blind checks also silence the phone messages, so a long gap has to
-        # reach the phone itself. It lives here and not in rules/security.yaml
-        # because vmalert cannot report that it, or VictoriaLogs, is down. An
-        # hour, so that an update or a node restart stays on the tile.
+        # Here and not in rules/security.yaml, because vmalert cannot report that it is down
+        # itself. An hour, so an update does not send a message.
         - alert: SecurityChecksBlind
           expr: max(security:status:info) == 2
           for: 1h

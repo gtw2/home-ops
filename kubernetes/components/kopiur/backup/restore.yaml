@@ -8,9 +8,8 @@ metadata:
     kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
 spec:
   credentialProjection:
-    # Separate opt-in from the SnapshotPolicy's: the restore mover also needs the
-    # repository's KOPIA_PASSWORD projected into this namespace, or a
-    # rebuild-from-backup cannot open the repository.
+    # Copies the repository's password here for the restore too; without it a rebuild cannot open
+    # the backup.
     enabled: true
   policy:
     # A brand-new app has no snapshot yet - start empty rather than block.

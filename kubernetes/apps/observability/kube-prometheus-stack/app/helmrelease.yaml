@@ -38,13 +38,10 @@ spec:
     cleanPrometheusOperatorObjectNames: true
     defaultRules:
       disabled:
-        # Replaced by ./prometheusrule.yaml, which adds a `minReplicas != 0`
-        # guard so scale-to-zero HPAs (kubernetes/components/zeroscaler) don't
-        # alert permanently. Re-check that copy against upstream on chart bumps.
+        # Replaced in prometheusrule.yaml, because the original always fires for apps that scale to
+        # zero.
         KubeHpaMaxedOut: true
-        # Also replaced by ./prometheusrule.yaml: from Prom++ 0.8.19 the queue
-        # length is per Alertmanager, and the upstream rule no longer matches
-        # it against the capacity, so it can never fire.
+        # Replaced in prometheusrule.yaml, because the original can never fire with Prom++.
         PrometheusNotificationQueueRunningFull: true
     alertmanager:
       route:
@@ -95,9 +92,6 @@ spec:
             regex: (rest_client_request_duration_seconds_bucket|rest_client_request_duration_seconds_sum|rest_client_request_duration_seconds_count)
     kubeEtcd:
       enabled: false
-      # service:
-      #   selector:
-      #     component: kube-apiserver # etcd runs on control plane nodes
     kubeProxy:
       enabled: false
     prometheus:
@@ -121,12 +115,8 @@ spec:
             gethomepage.dev/widget.type: prometheus
             gethomepage.dev/widget.url: http://kube-prometheus-stack-prometheus.observability:9090
       prometheusSpec:
-        # The chart copies image.tag into the CR's version unless this is set.
-        # Since 0.5.0 prompp tags are its own release (0.8.20), which the
-        # operator rejects, so pin the Prometheus base: 2.55.1 per the 0.5.0
-        # changelog. Update it when a prompp release moves the base. The
-        # prompp rule in .renovaterc.json5 records the same base and puts
-        # this reminder on every prompp bump PR: change both together.
+        # The Prometheus version Prom++ is built on, since the operator rejects Prom++'s own
+        # number. Change it together with the prompp rule in .renovaterc.json5.
         version: v2.55.1
         image:
           registry: docker.io
@@ -160,11 +150,8 @@ spec:
     prometheus-node-exporter:
       fullnameOverride: node-exporter
       extraArgs:
-        # Load and memory of the Framework's AMD GPU (node_drm_*), off by
-        # default. The collector reads only sysfs, so unlike a GPU exporter it
-        # needs no DRA claim, which would lock llama-strix out of the GPU
-        # (llm/llmkube/app/resourceclaim.yaml). It skips cards that are not AMD.
-        # The hwmon collector, on by default, has power, temperature and clock.
+        # Load and memory of the Framework's GPU, read from sysfs. An exporter with a GPU claim
+        # would lock the model out.
         - --collector.drm
       prometheus: &prometheus
         monitor:

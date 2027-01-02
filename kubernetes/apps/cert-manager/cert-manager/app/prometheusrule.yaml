@@ -8,13 +8,8 @@ spec:
   groups:
     - name: cert-manager.rules
       rules:
-        # By renewal time, not by days left: the certificates here live from
-        # weeks to 10 years, and cert-manager works out when each is due. For
-        # Let's Encrypt that is 30 days before it expires (2026-12-29), so this
-        # leaves about 29 to fix it. A certificate that was never issued has 0
-        # for both times, and fires too.
-        #
-        # The value is the time left.
+        # By renewal time, because the certificates live from weeks to 10 years. Leaves about 29
+        # days for Let's Encrypt. One that was never issued fires too.
         - alert: CertificateRenewalOverdue
           expr: |-
             max by (exported_namespace, name) (
