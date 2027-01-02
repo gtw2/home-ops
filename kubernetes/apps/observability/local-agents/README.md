@@ -30,8 +30,8 @@ Pi uses NemoChonk on the Framework, through LiteLLM and with a key of its own
 login:
 
 ```sh
-(umask 077; kubectl -n llm get secret litellm-key-local-agents \
-  -o jsonpath='{.data.api-key}' | base64 -d > ~/.pi/agent/litellm.key)
+kubectl -n llm get secret litellm-key-local-agents -o jsonpath='{.data.api-key}' |
+  base64 -d | install -m 600 /dev/stdin ~/.pi/agent/litellm.key
 ```
 
 `~/.pi/agent/models.json`, with your domain in the address:
