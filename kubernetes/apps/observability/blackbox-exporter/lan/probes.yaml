@@ -144,6 +144,7 @@ spec:
         - https://garage.${SECRET_DOMAIN}/
         - https://hass-code.${SECRET_DOMAIN}/
         - https://kopia.${SECRET_DOMAIN}/
+        - https://opencode.${SECRET_DOMAIN}/
         - https://prometheus.${SECRET_DOMAIN}/
   metricRelabelings:
     - targetLabel: service

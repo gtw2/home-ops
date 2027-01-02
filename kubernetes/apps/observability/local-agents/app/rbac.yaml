@@ -6,8 +6,8 @@ metadata:
 # No pod uses it. Its tokens come from `task kubernetes:agent-kubeconfig`.
 automountServiceAccountToken: false
 ---
-# Both roles are in llm/toolhive/mcp-servers/kubectl/rbac.yaml. They leave out Secrets, exec and
-# proxy, and have no verb that changes anything.
+# Both roles are in llm/toolhive/mcp-servers/kubectl/rbac.yaml. No Secrets, exec or proxy, and no
+# verb that changes anything. llm/opencode has the same rights as an agent on a workstation.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -20,6 +20,9 @@ subjects:
   - kind: ServiceAccount
     name: local-agent
     namespace: observability
+  - kind: ServiceAccount
+    name: opencode
+    namespace: llm
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -33,6 +36,9 @@ subjects:
   - kind: ServiceAccount
     name: local-agent
     namespace: observability
+  - kind: ServiceAccount
+    name: opencode
+    namespace: llm
 ---
 # Prometheus queries through the API server. Never without resourceNames: the proxy would also
 # reach pages that have no login of their own, such as code-server's shell.
@@ -58,3 +64,6 @@ subjects:
   - kind: ServiceAccount
     name: local-agent
     namespace: observability
+  - kind: ServiceAccount
+    name: opencode
+    namespace: llm

@@ -1,0 +1,144 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app opencode
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  interval: 1h
+  values:
+    controllers:
+      opencode:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        strategy: Recreate
+        serviceAccount:
+          identifier: *app
+        initContainers:
+          prepare:
+            image: &image
+              repository: docker.io/jdxcode/mise
+              tag: 2027.1.1-debian@sha256:27b6fd887611a75e5e73c805490ede1b4155d8996b9108b5f0f00fdbfa8ae881
+            command: ["bash", "/etc/opencode/prepare.sh"]
+            env:
+              HOME: &home /home/agent
+              MISE_CACHE_DIR: /tmp/mise
+              MISE_DATA_DIR: /tools
+              MISE_GLOBAL_CONFIG_FILE: /etc/opencode/mise.toml
+              MISE_STATE_DIR: /tmp/mise-state
+            resources: &resources
+              requests:
+                cpu: 50m
+                memory: 512Mi
+              limits:
+                memory: 4Gi
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+        containers:
+          app:
+            image: *image
+            command: ["/tools/bin/opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]
+            workingDir: /home/agent/home-ops
+            env:
+              HOME: *home
+              PATH: /tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              # Both would send the conversation or download code from outside.
+              OPENCODE_DISABLE_FREE_MODELS: "1"
+              OPENCODE_DISABLE_LSP_DOWNLOAD: "1"
+              OPENCODE_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: opencode-secret
+                    key: OPENCODE_PASSWORD
+              LITELLM_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: litellm-key-opencode
+                    key: api-key
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  # The page itself. The API asks for the password.
+                  httpGet:
+                    path: /
+                    port: &port 4096
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 6
+              readiness: *probe
+            resources: *resources
+            securityContext: *securityContext
+    defaultPodOptions:
+      # kubectl and flux use it. What it may do: observability/local-agents/app/rbac.yaml
+      automountServiceAccountToken: true
+      # Commands from a model run here.
+      runtimeClassName: gvisor
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    serviceAccount:
+      opencode: {}
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/description: Agent for this cluster
+          gethomepage.dev/group: Cluster
+          gethomepage.dev/icon: sh-opencode.svg
+          gethomepage.dev/name: OpenCode
+          gethomepage.dev/app: opencode
+        hostnames: ["opencode.${SECRET_DOMAIN}"]
+        # Never envoy-external: this page runs commands.
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
+            filters:
+              - type: ExtensionRef
+                extensionRef:
+                  group: gateway.envoyproxy.io
+                  kind: HTTPRouteFilter
+                  name: opencode-password
+    persistence:
+      config:
+        type: configMap
+        name: opencode-configmap
+        globalMounts:
+          - path: /etc/opencode
+            readOnly: true
+      home:
+        existingClaim: *app
+        globalMounts:
+          - path: *home
+      tools:
+        type: emptyDir
+        advancedMounts:
+          opencode:
+            prepare:
+              - path: /tools
+            app:
+              - path: /tools
+                readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

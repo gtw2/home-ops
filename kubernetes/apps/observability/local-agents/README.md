@@ -68,6 +68,9 @@ In `settings.json` next to it, `defaultProvider` is `litellm` and `defaultModel`
 | No | Read Secrets, change anything, open a shell in a pod, forward a port, reach another Service through the API server |
 | Also gone | The Talos login, the SOPS key's path and the 1Password Connect token |
 
+[OpenCode in the cluster](../../llm/opencode/README.md) has the same rights, with an
+account of its own.
+
 The two ClusterRoles are the ones that the `kubectl` and `flux` MCP servers use. One
 of them grows by itself when an operator brings read rights of its own, and a login
 that exists gets those too. The task refuses to write a login with any right from the

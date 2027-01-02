@@ -1,0 +1,14 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/httproutefilter_v1alpha1.json
+# Envoy signs in to OpenCode, so that the authentik login is the only one. Whoever gets past
+# authentik is in: keep the component gateway-login in ../ks.yaml.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: opencode-password
+spec:
+  credentialInjection:
+    overwrite: true
+    credential:
+      valueRef:
+        name: opencode-secret

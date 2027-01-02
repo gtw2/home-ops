@@ -24,6 +24,7 @@ configMapGenerator:
       - ./blueprints/login.yaml
       - ./blueprints/ocis-desktop.yaml
       - ./blueprints/open-webui.yaml
+      - ./blueprints/opencode.yaml
       - ./blueprints/prometheus.yaml
       - ./blueprints/retired.yaml
 generatorOptions:

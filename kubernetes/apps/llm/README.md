@@ -19,6 +19,7 @@ litellm/app/        # the proxy, its database, and the models it serves
 whisper/            # speech-to-text, for Open WebUI's dictation and the voice assistant
 kokoro/             # text-to-speech, for the voice assistant
 toolhive/           # MCP tools for the models, see its README
+opencode/           # a coding agent with a web page, in a sandbox, see its README
 ```
 
 The split follows the reference: `llmkube/` holds only the operator and

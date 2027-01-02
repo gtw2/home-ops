@@ -1,0 +1,61 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# What the agent can reach. gVisor does not limit that, and a web page or a log line can steer the
+# agent. ../README.md#what-it-can-reach
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: opencode
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: opencode
+      app.kubernetes.io/controller: opencode
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "4096"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            # Needed for toFQDNs below.
+            dns:
+              - matchPattern: "*"
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: llm
+            app.kubernetes.io/name: litellm
+      toPorts:
+        - ports:
+            - port: "4000"
+              protocol: TCP
+    - toEntities:
+        - kube-apiserver
+    - toFQDNs:
+        - matchName: github.com
+        - matchName: api.github.com
+        - matchName: codeload.github.com
+        - matchName: raw.githubusercontent.com
+        - matchName: release-assets.githubusercontent.com
+        # Only for resources/mise.toml: kubectl, mise's list of versions and the signature checks.
+        - matchName: dl.k8s.io
+        - matchName: cdn.dl.k8s.io
+        - matchName: mise-versions.jdx.dev
+        - matchName: tuf-repo-cdn.sigstore.dev
+        - matchName: tuf-repo.github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
