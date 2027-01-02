@@ -285,6 +285,23 @@ storage, so a rebuild needs it set up again, in the UI:
    (`whisper-small.en`) and text-to-speech (`kokoro`, voice `af_heart`).
 3. Choose the three in an Assist pipeline whose language is English.
 
+To let it answer questions about the cluster:
+
+4. Add the Model Context Protocol integration, with
+   `http://vmcp-voice-gateway.llm.svc.cluster.local:4483/mcp`.
+5. Reconfigure the conversation agent: add `voice-gateway` under "AI tools", and
+   use these instructions:
+
+```text
+Your answer is read out loud: one to three short sentences, no lists, no markdown, round numbers, and say app names instead of full pod names.
+You can look at the home Kubernetes cluster with your tools, read-only. Look things up instead of guessing. You cannot change anything in the cluster.
+Use as few lookups as you can. After four at most, stop and answer with what you found, and say what you could not find out.
+```
+
+`toolhive/voice/` is that gateway: four read-only tools in a group of their own,
+so nothing that joins `mcp-tools` reaches the voice assistant. The queries it
+should use are in the tool descriptions in `virtualmcpserver.yaml`.
+
 whisper serves an English-only model, whatever language a client asks for, and
 Open WebUI's dictation uses the same server.
 

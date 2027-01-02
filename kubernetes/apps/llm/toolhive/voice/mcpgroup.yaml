@@ -1,0 +1,11 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/toolhive.stacklok.dev/mcpgroup_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPGroup
+metadata:
+  name: voice-tools
+spec:
+  # Its own group, not a filter on mcp-tools: that one also holds Home
+  # Assistant, arr, seerr and UniFi, and whatever joins it later. Nothing that
+  # can change something belongs here.
+  description: Read-only cluster tools for the voice assistant
