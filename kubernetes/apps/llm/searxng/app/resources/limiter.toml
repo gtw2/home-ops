@@ -21,9 +21,7 @@ link_token = false
 
 [botdetection.ip_lists]
 
-# In the limiter, the ip_lists method has priority over all other methods -> if
-# an IP is in the pass_ip list, it has unrestricted access and it is also not
-# checked if e.g. the "user agent" suggests a bot (e.g. curl).
+# An IP in pass_ip skips every other check, such as the one for bots.
 
 block_ip = [
 ]

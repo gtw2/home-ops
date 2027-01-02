@@ -84,6 +84,13 @@ and never both.
 `authentik Users`, so it's for household. `friends-enrollment` puts them in
 `friends`.
 
+**`access.yaml` on a rebuild.** Without the database, the applications that are
+still made by hand do not exist, so this file fails until you have made them again.
+The household is not affected: an application without bindings is open to everyone.
+
+**Locked out.** `ak create_recovery_key 10 <user>` in the worker pod prints a link
+that logs in without a password or a second factor.
+
 ## Adopting what exists
 
 A blueprint that matches a live object overwrites whatever differs, and

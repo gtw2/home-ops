@@ -8,19 +8,16 @@ data:
     metadata_dir = "/mnt/meta"
     data_dir     = "/mnt/data"
     db_engine    = "lmdb"
-    # kopiur backs up the meta PVC from a crash-consistent CSI snapshot. With
-    # fsync off, LMDB can be corrupt after an unclean shutdown, which is what
-    # that snapshot looks like on restore; on, the hourly backup is usable
-    # directly instead of falling back to a snapshot up to 6h old.
+    # Keep this on: backups are snapshots of the running volume, and without it the database in one
+    # can be corrupt.
     metadata_fsync = true
     metadata_auto_snapshot_interval = "6h"
 
     replication_factor = 1
     compression_level  = 2
 
-    # rpc_secret is provided via GARAGE_RPC_SECRET (envFrom garage-secret).
-    # Single-node cluster: RPC isn't used across the network, but the daemon
-    # still needs to bind it. Public addr is loopback so nothing off-pod can talk.
+    # The secret comes from GARAGE_RPC_SECRET. There is one node, so the public address is loopback
+    # and nothing outside the pod can connect.
     rpc_bind_addr   = "[::]:3901"
     rpc_public_addr = "127.0.0.1:3901"
 

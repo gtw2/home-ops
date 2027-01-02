@@ -38,9 +38,8 @@ spec:
               - |
                 set -euo pipefail
                 cd /cache
-                # Pinned to a commit and checked against the SHA-256, before
-                # and after a download. Existence alone is what let a truncated
-                # GGUF crashloop memini-rerank on its first deploy.
+                # Checked before and after a download, because a half-finished file would crash the
+                # server.
                 good() { echo "$2  $1" | sha256sum -c --status - 2>/dev/null; }
                 fetch() {
                   url=$1 model=$2 sum=$3

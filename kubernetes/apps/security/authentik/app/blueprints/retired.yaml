@@ -1,7 +1,6 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# Objects that were made by hand and are no longer used. authentik deletes
-# them, also after a restore from a backup that still had them, so an entry
-# can go once the backups from before 2026-12-27 have expired.
+# Objects made by hand that nobody uses any more. authentik deletes them, also after a restore. An
+# entry can go once no backup has the object.
 version: 1
 metadata:
   name: retired
@@ -30,9 +29,8 @@ entries:
     identifiers:
       name: Home forward auth
 
-  # authentik's own access to this cluster, for outposts it would deploy
-  # itself. There are none, and the role behind it is gone (serviceAccount and
-  # outposts.discover in ../helmrelease.yaml).
+  # authentik's own access to this cluster, for outposts it would deploy. There are none, and its
+  # role is gone.
   - model: authentik_outposts.kubernetesserviceconnection
     state: absent
     identifiers:

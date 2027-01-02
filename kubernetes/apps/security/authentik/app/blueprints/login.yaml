@@ -26,17 +26,8 @@ entries:
         name: Default - WebAuthn MFA setup flow
       required: false
 
-  # Admins need a second factor to log in with a password.
-  #
-  # Upstream's stage at order 30 asks for one only if the account has one, and
-  # lets it through otherwise. This one follows it, and makes an admin without
-  # a second factor set one up before the login finishes. Nobody else sees it.
-  #
-  # Logging in through Google skips this: that is another flow, and there the
-  # second factor is Google's.
-  #
-  # Locked out? `ak create_recovery_key 10 <user>` in the worker pod prints a
-  # link that logs in without any of this.
+  # Makes an admin without a second factor set one up before a password login finishes. Google
+  # logins skip it. Locked out? README.md, "Locked out"
   - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
     id: admin-mfa-setup
     identifiers:
@@ -77,10 +68,8 @@ entries:
       # If the policy itself breaks, ask rather than let an admin through.
       failure_result: true
 
-  # Nobody signs up through Google. This flow used to leave a stranger with an
-  # inactive account in authentik Users, one click away from household access.
-  # Accounts that are already linked log in through another flow. New people
-  # get an invitation (README.md).
+  # Nobody signs up through Google. Accounts that are already linked use another flow, and new
+  # people get an invitation (README.md).
   - model: authentik_stages_deny.denystage
     id: google-signup-closed
     identifiers:

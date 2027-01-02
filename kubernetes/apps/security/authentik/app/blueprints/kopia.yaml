@@ -1,9 +1,6 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# Kopia (kopia.${SECRET_DOMAIN}): the login in front of it, and who may use it.
-#
-# Kopia itself runs without a password. Envoy does the login
-# (storage/kopia/app/securitypolicy.yaml), and this decides who passes it. The
-# UI can read, restore and delete the backups of every app, hence admins only.
+# The login in front of Kopia, which has none (storage/kopia/app/securitypolicy.yaml). Admins only,
+# because it can read and delete every backup.
 version: 1
 metadata:
   name: kopia

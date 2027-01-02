@@ -71,9 +71,8 @@ notifications:
     enabled: true
     from: "{{ .SMTP_SENDER }}"
     transport:
-      # The relay holds the provider's login and accepts only the sender above.
-      # The login is blank, not left out: what this file leaves out, Immich
-      # takes from its database.
+      # The relay needs no login. Blank, not left out: Immich takes what is missing here from its
+      # database.
       host: smtp-relay.network.svc.cluster.local
       port: 25
       username: ""
@@ -88,8 +87,6 @@ backup:
   database:
     enabled: false
 
-# Off under the no-phone-home policy: by default the server calls
-# https://version.immich.cloud/version at start-up and then hourly
-# (services/version.service.js, v3.4.2). Releases are tracked by Renovate.
+# Off, because it reports to Immich's servers every hour. Renovate watches for releases.
 newVersionCheck:
   enabled: false

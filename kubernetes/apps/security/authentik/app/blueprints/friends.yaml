@@ -1,19 +1,6 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
-# Invitation-only enrollment for friends.
-#
-# Adapted from upstream blueprints/example/flows-invitation-enrollment.yaml
-# (version/2026.8.4), cut down to the one flow this needs.
-#
-# Separate from the existing enrollment-invitation flow on purpose. That one
-# writes new users into authentik Users, the household group access.yaml lets
-# into every application. Invite friends through this flow, and household
-# through that one.
-#
-# Everything here is new, so nothing that exists today changes.
-#
-# An invitation is a credential, so none live in git. Create one under
-# Directory -> Invitations, flow friends-enrollment, single use, and send the
-# link it shows (https://sso.${SECRET_DOMAIN}/if/flow/friends-enrollment/?itoken=...).
+# Enrollment for friends, by invitation. Not for the household: README.md, "Two invitation flows".
+# Never put an invitation in git, it is a credential.
 version: 1
 metadata:
   name: friends
@@ -119,10 +106,8 @@ entries:
         - !KeyOf field-password
         - !KeyOf field-password-repeat
 
-  # internal, not external: external users are kept out of the user
-  # interface, which is also where they would change their password or add
-  # MFA. Application access is what limits a friend, and that is the
-  # bindings' job, not the user type's. The path keeps them filterable.
+  # internal, because external users cannot change their password or add a second factor. What a
+  # friend may open is decided by the bindings, not by this.
   - model: authentik_stages_user_write.userwritestage
     id: stage-write
     identifiers:
