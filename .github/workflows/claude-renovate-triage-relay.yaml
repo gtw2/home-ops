@@ -2,18 +2,8 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: Claude Renovate Triage Relay
 
-# Starts Claude Renovate Triage when kritika finishes reviewing a Renovate
-# branch, so that its findings get an answer within minutes. The triage's own
-# schedule stays as the backstop, but GitHub drops most of it: of its 13
-# slots from 2026-12-06 20:17Z to 2026-12-07 20:17Z, 3 ran, 17 to 75 minutes
-# late, and 12 hours passed between two of them.
-#
-# kritika reports a commit status, "Kritika / Review", and claude-code-action
-# refuses a status event ("Unsupported event type"). So this job runs no
-# model: it dispatches the triage workflow, whose first job finds the work and
-# keeps the once-a-head and 24-hour limits. Statuses set with a GITHUB_TOKEN
-# start no workflow, so the triage's "Claude Triage" statuses never come back
-# here.
+# Starts Claude Renovate Triage as soon as kritika has reviewed a Renovate branch. Runs no model
+# itself: claude-code-action refuses status events. ./README.md
 
 on:
   status:

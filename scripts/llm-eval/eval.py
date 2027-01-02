@@ -44,32 +44,18 @@ DEFAULT_OUT = HERE / "results"
 # local 35B on one GPU is slower again when another request holds a slot.
 DEFAULT_TIMEOUT = 900.0
 
-# Reasoning models bill thinking against max_tokens and emit content only after
-# they stop, so this budget has to clear the SERVED model's reasoning budget
-# with room for an answer on top - it is not a "long enough answer" number.
-# Measured here twice: at 2048 a competent model scored 0% on every task
-# (content="", finish_reason="length"), and at 8192 - still under the
-# InferenceService's reasoningBudget of 16384 - the two hardest tasks scored 0%
-# for the same reason, one of which scores 100% at this value. If a model is
-# deployed with a larger reasoning budget, raise this to match or the eval
-# measures truncation instead of quality.
+# Thinking counts too, so this must be larger than the model's reasoning budget. Otherwise the eval
+# measures cut-off answers.
 DEFAULT_MAX_TOKENS = 20480
 
-# Models split reasoning from the answer two ways: a sibling `reasoning_content`
-# field, or inline <think> tags. Normalise both so grading sees only the answer
-# and comparisons across models stay fair.
+# Models return their thinking in a field of its own or in tags. Grade only the answer.
 THINK_TAGS = re.compile(r"<(think|thinking|reasoning)>.*?</\1>", re.S | re.I)
 
-# A task may target a hosted model, so repo content in a prompt leaves the
-# cluster. SOPS files are excluded from every glob unconditionally - they are
-# ciphertext and useless as context, and naming a specific file is the only way
-# to send one deliberately.
+# A task can go to a hosted model, so never pick these up by pattern. Only naming a file sends it.
 NEVER_GLOB = ("*.sops.yaml", "*.sops.yml", "*.agekey", "*.key")
 
 
-# --------------------------------------------------------------------------
-# connection
-# --------------------------------------------------------------------------
+# --- connection ---
 
 
 @contextlib.contextmanager
@@ -131,9 +117,7 @@ def die(message: str) -> None:
     raise SystemExit(1)
 
 
-# --------------------------------------------------------------------------
-# tasks
-# --------------------------------------------------------------------------
+# --- tasks ---
 
 
 @dataclass
@@ -232,9 +216,7 @@ def load_tasks(path: Path, only: list[str], categories: list[str]) -> list[Task]
     return tasks
 
 
-# --------------------------------------------------------------------------
-# grading
-# --------------------------------------------------------------------------
+# --- grading ---
 
 
 def strip_fences(text: str) -> str:
@@ -268,17 +250,15 @@ def run_check(check: dict, content: str, tool_calls: list[dict]) -> tuple[bool, 
         return bool(hit), f"matched {hit!r}" if hit else f"none of {check['patterns']}"
 
     if kind == "regex_none":
-        # A wrong-but-confident answer. Catching these is the point: a model
-        # that names the real cause AND three invented ones has not diagnosed
-        # anything.
+        # A wrong answer given with confidence. Naming the real cause and three invented ones is no
+        # diagnosis.
         hit = next((p for p in check["patterns"]
                     if re.search(p, content, re.I | re.S)), None)
         return not hit, f"hit forbidden {hit!r}" if hit else "clean"
 
     if kind == "verdict":
-        # The last one, so a model may weigh both first, and anywhere on its
-        # line: the answer is graded, not the layout. None at all is a miss, as
-        # it would be for a program that reads the reply.
+        # The last one counts, anywhere on its line: the answer is graded, not the layout. None is
+        # a miss.
         found = re.findall(r"VERDICT\W*:\W*(valid|invalid)\b", content, re.I)
         if not found:
             return False, "no verdict"
@@ -323,9 +303,7 @@ def run_check(check: dict, content: str, tool_calls: list[dict]) -> tuple[bool, 
     die(f"unknown check kind: {kind}")
 
 
-# --------------------------------------------------------------------------
-# running
-# --------------------------------------------------------------------------
+# --- running ---
 
 
 def ask(client: httpx.Client, base_url: str, key: str, model: str,
@@ -352,11 +330,7 @@ def ask(client: httpx.Client, base_url: str, key: str, model: str,
     if task.response_format:
         payload["response_format"] = task.response_format
     if no_cache:
-        # The proxy only reuses an answer when a request asks for it
-        # (mode: default_off in litellmproxy.yaml). Until 2026-12-29 it reused
-        # any for five minutes, and a re-run replayed the stored answers:
-        # identical scores, ~0.1s latency, absurd tok/s. This keeps the eval
-        # honest behind a proxy that does.
+        # Or the proxy could replay stored answers: the same scores at impossible speed.
         payload["cache"] = {"no-cache": True}
 
     started = time.monotonic()
@@ -387,9 +361,8 @@ def ask(client: httpx.Client, base_url: str, key: str, model: str,
         reasoning += "".join(str(m) for m in inline)
         content = THINK_TAGS.sub("", content).strip()
 
-    # Some backends put chain-of-thought in a sibling field. Grade only what a
-    # caller would actually receive as the answer, but record the split so a
-    # model that buries its answer in reasoning is visible rather than just low.
+    # Grade only the answer, but record the thinking, so a model that hides its answer there is
+    # noticed.
     return {
         "content": content,
         "reasoning": reasoning,

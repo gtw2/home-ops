@@ -2,56 +2,8 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: Claude Renovate Triage
 
-# Answers kritika's findings on open Renovate pull requests. kritika
-# (dc-clanker) reviews every pull request on a local model, and some of its
-# findings misread the code or the upstream change, or are out of date by the
-# time anyone reads them. Claude checks each finding nobody has answered
-# against the head and the upstream releases, and replies in its thread:
-# confirmed with the fix, wrong with the evidence, or what a person has to
-# check or decide. When the fix for a confirmed finding lies wholly in the
-# pull request's own files, Claude also returns it as edits, and a job that
-# runs no model checks them and commits them to the pull request's branch.
-# Replaces Claude Renovate Review, which reviewed the same pull requests beside
-# kritika.
-#
-# Billed to the Claude subscription (CLAUDE_CODE_OAUTH_TOKEN, from
-# `claude setup-token`), so Claude runs only when the first job finds work.
-#
-# Four jobs, so that Claude never holds a token that can write. Claude reads
-# release notes and PR text that anyone can write. Claude gets a read-only
-# GITHUB_TOKEN and no file-editing tools, and its answer leaves its job as
-# data (structured output, then an artifact). The two jobs after it run no
-# model. Commit checks the edits (scripts/claude-triage-commit.py) and commits
-# them with the triage app, whose token exists only in the step that commits.
-# Publish posts the replies to the threads the first job found and nowhere
-# else. A reply that dismisses a finding is posted as gtw2, with a token
-# limited to this repository's pull requests, because kritika ignores replies
-# from bots; everything else as github-actions[bot] (see that job).
-#
-# The triage app is a GitHub App of its own, installed on this repository
-# only, with Contents read and write and nothing else. It is not banjo-bot,
-# which is in Main Protection's bypass list for Renovate's automerge: the
-# triage app is not, so the ruleset keeps it from pushing to main, and without
-# the Workflows permission GitHub refuses its changes to .github/workflows.
-# It can still write to any other branch, so the commit job writes only to a
-# pull request the first job found, at the head Claude read, and only to files
-# that pull request already changes. A person still merges every one of them:
-# the first job skips pull requests that Renovate merges itself. Until
-# CLAUDE_TRIAGE_APP_ID and CLAUDE_TRIAGE_APP_PRIVATE_KEY are set, nothing is
-# committed and each reply with a fix says so.
-#
-# Bounded, so that no pull request can use up the subscription's limits. A
-# thread gets one reply at most, and a pull request one commit from this
-# workflow at most. That commit starts a kritika review like any push, and its
-# new findings can bring Claude back within the limits below, but not another
-# commit. Claude runs once for each head at most: the first
-# job marks the head with a "Claude Triage" status before Claude starts, so a
-# run that fails waits for the next push rather than running again on every
-# later run. Each run stops at 100 turns or $5 of usage, and the first job
-# starts at most 8 in any 24 hours, 3 of them for one pull request. A person's
-# dispatch for one pull request is a deliberate retry and skips these checks.
-# `gh workflow disable claude-renovate-triage.yaml` stops the whole thing;
-# disabling only Claude Renovate Triage Relay leaves the schedule.
+# Answers kritika's findings on Renovate pull requests, and commits fixes it can prove. How it
+# works, its limits and who holds which token: ./README.md
 
 on:
   # Claude Renovate Triage Relay dispatches a run, with no pull request
@@ -88,25 +40,8 @@ jobs:
     outputs:
       prs: ${{ steps.find.outputs.prs }}
     steps:
-      # A pull request qualifies when it is an open, non-draft Renovate update
-      # from this repository that Renovate will not merge itself (the same
-      # "**Automerge**: Enabled." rule Claude Renovate Review used), and
-      # kritika's status on its head is final: a review still running may
-      # resolve or replace its findings. A thread qualifies when it is
-      # unresolved, not outdated, and kritika wrote every comment in it. Once
-      # anyone has answered, a person or this workflow, it is left alone, so
-      # each thread gets one reply at most and kritika's answer to it goes to a
-      # person. At most three pull requests a run, most recently updated first.
-      #
-      # A head that already carries a "Claude Triage" status is skipped: this
-      # job sets it before Claude starts and the last job sets the outcome, so
-      # a failed run is tried again only on a new head. The 24-hour limits
-      # count this workflow's Triage jobs that ran, failed ones included. In
-      # the 30 days to 2026-12-05, kritika opened new threads on Renovate pull
-      # requests at most 10 heads in any 24 hours, and on 3 heads of one pull
-      # request at most over the whole month. So a normal pull request never
-      # meets its limit; on a day as busy as the busiest, the last two wait
-      # until the oldest run is 24 hours old.
+      # Which pull requests and threads qualify, and the limits for a head and for a day:
+      # ./README.md#what-it-answers
       - name: Find unanswered findings
         id: find
         env:
@@ -122,9 +57,8 @@ jobs:
             echo "::error::pr must be a pull request number"
             exit 1
           fi
-          # The triage job lets github-actions[bot] start Claude, for the
-          # relay's dispatches. Those name no pull request, so the limits
-          # below hold for every run a bot starts.
+          # The relay's bot may start Claude, but never for one named pull request, which skips the
+          # limits below.
           if [[ -n $ONLY_PR && $ACTOR == *"[bot]" ]]; then
             echo "::error::$ACTOR dispatched this run for #$ONLY_PR. A dispatch for one pull request skips the limits, so only a person may make one."
             exit 1
@@ -174,11 +108,8 @@ jobs:
                                  | select(.comments.nodes | length > 0 and all(.author.login == "dc-clanker"))
                                  | .id ] }
                   | select(.threads | length > 0) ]')
-          # "Kritika / Review" is the name kritika's docs give its status
-          # (reviews.md, "Commit status"). Findings on a head with no status
-          # under that name most likely mean it was renamed, which would skip
-          # every pull request without an error, so say so. A status still
-          # pending is a review in progress; the next run takes it.
+          # Findings without kritika's status probably mean it was renamed, and then every pull
+          # request would be skipped without an error. So say it.
           jq -r '.[] | select(.status == null)
                  | "::warning::#\(.number) has unanswered kritika findings but no \"Kritika / Review\" status on its head. If every run says this, kritika renamed its status and this filter needs the new name."' <<<"$candidates"
           jq -r '.[] | select(.status | IN("PENDING", "EXPECTED"))
@@ -188,9 +119,8 @@ jobs:
             echo "Dispatched for #$ONLY_PR: the once-a-head and 24-hour limits do not apply."
             prs=$(jq -c '[ .[] | { number, sha, branch, threads } ]' <<<"$ready")
           else
-            # One pull request number for each Triage job that ran in the
-            # last 24 hours, from this workflow's other runs. Jobs before
-            # the name below was quoted are "Triage (<number>, ...".
+            # The pull request number of each Triage job in the last 24 hours. Older jobs are named
+            # "Triage (<number>, ...".
             workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" -q .workflow_id)
             since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
             recent=$(gh api --paginate \
@@ -244,14 +174,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    # CLAUDE_CODE_OAUTH_TOKEN, a one-year credential for the subscription, is
-    # in the Claude process's environment. With this set, Claude Code removes
-    # credentials from the environment of every command it runs (it keeps
-    # GH_TOKEN and GITHUB_TOKEN, which here are read-only and expire with the
-    # job) and, on Linux, runs them in their own PID namespace, so they cannot
-    # read its environment through /proc either. The action turns it on only
-    # with allowed_non_write_users; the step before Claude installs what it
-    # needs.
+    # Removes credentials from every command Claude runs, and gives those their own PID namespace.
+    # The token for the subscription is in Claude's environment.
     env:
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
     strategy:
@@ -296,9 +220,7 @@ jobs:
             > _triage/threads.json
           jq -r '.[] | "\(.path):\(.line)"' _triage/threads.json
 
-      # The action's own "Install subprocess isolation dependencies" step,
-      # which runs only with allowed_non_write_users. Ubuntu 24.04 blocks
-      # unprivileged user namespaces through AppArmor, which bubblewrap needs.
+      # For the setting above. Ubuntu 24.04 blocks the user namespaces that bubblewrap needs.
       - name: Install bubblewrap
         run: |
           set -euo pipefail
@@ -308,12 +230,8 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
 
-      # crane reads registries anonymously, for the registry steps of the
-      # review guide and for the digest a fix pins. kritika's gateway cannot
-      # reach Docker Hub, so without it neither reviewer could resolve a
-      # docker.io digest (#2623). The archive is checked against the
-      # release's own checksums.txt, so a corrupt download fails here; the
-      # version pin is what the release is trusted for.
+      # Reads registries without a login, for the digest a fix pins. kritika itself cannot reach
+      # Docker Hub.
       - name: Install crane
         env:
           # renovate: datasource=github-releases depName=google/go-containerregistry
@@ -328,17 +246,8 @@ jobs:
           sudo tar -xzf go-containerregistry_Linux_x86_64.tar.gz -C /usr/local/bin crane
           crane version
 
-      # Agent mode stops unless the run's actor is a User account or listed in
-      # allowed_bots. A dispatch is attributed to whoever runs it, and a
-      # scheduled run to whoever last changed its cron line: all 100 scheduled
-      # runs of Label Sync and Renovate from 2026-11-10 to 2026-12-05 were
-      # attributed to gtw2, including those after banjo-bot's commits to both
-      # files. Claude Renovate Triage Relay dispatches with this repository's
-      # GITHUB_TOKEN, as github-actions[bot], hence allowed_bots. No other
-      # workflow here holds actions: write, and the first job refuses a bot's
-      # dispatch for one pull request. In the action, allowed_bots also turns
-      # off its auto-mode default (claude_args sets dontAsk anyway) and has git
-      # read the token through a credential helper, which nothing here uses.
+      # The action runs only for a person or a bot in allowed_bots. The relay starts this as
+      # github-actions[bot].
       - name: Run Claude
         id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
@@ -431,35 +340,8 @@ jobs:
             Return one entry per thread in _triage/threads.json, with its
             thread id unchanged. Leave a thread out only if you could reach no
             verdict.
-          # dontAsk denies every tool the list does not allow. The action
-          # would otherwise start Claude in auto mode, where a classifier
-          # judges the rest. git log and git show can write a file
-          # (--output); the read-only token is the boundary, not the list.
-          #
-          # No jq: `jq -n env` prints the environment and jq reads any file,
-          # and Read and Grep cover what it was here for. The scrub above
-          # covers commands only, not Claude's own file tools, which run in
-          # its process: Read on /proc is denied so that they cannot read its
-          # environment (deny rules win over the Read allowed in the list).
-          #
-          # crane only to read a registry: ls, digest, manifest and config
-          # print registry data and read no local file but digest's --tarball,
-          # of which they print only a digest or an error. There are no
-          # registry credentials on the runner to read or use. A registry it
-          # reaches is another host, as WebFetch already reaches any host.
-          # Not export, pull, push, copy, append, mutate, auth or the rest,
-          # which write files, upload or handle credentials.
-          #
-          # The edits are data in the structured output like the replies, for
-          # the commit job to check; Claude still changes no file.
-          #
-          # --max-turns and --max-budget-usd end a run that goes long; it then
-          # has no verdicts, and its head is not tried again. The budget is the
-          # cost Claude Code computes at API prices, not a charge on the
-          # subscription, but it is the nearest measure it has of the limits
-          # used. Claude Renovate Review's 54 successful runs (Sonnet 5, a
-          # whole review each) took at most 85 turns and $1.47, 23 turns and
-          # $0.31 at the median.
+          # dontAsk refuses every tool that is not listed. Why these, why /proc is denied, and what
+          # the two limits mean: ./README.md#what-claude-may-do
           claude_args: |
             --model claude-opus-5-6
             --permission-mode dontAsk
@@ -469,11 +351,8 @@ jobs:
             --disallowedTools "Read(//proc/**)"
             --json-schema '{"type":"object","properties":{"replies":{"type":"array","items":{"type":"object","properties":{"thread":{"type":"string"},"verdict":{"type":"string","enum":["confirmed","wrong","outdated","needs-human"]},"body":{"type":"string"},"edits":{"type":"array","maxItems":10,"items":{"type":"object","properties":{"path":{"type":"string"},"old":{"type":"string"},"new":{"type":"string"}},"required":["path","old","new"],"additionalProperties":false}}},"required":["thread","verdict","body"],"additionalProperties":false}}},"required":["replies"],"additionalProperties":false}'
 
-      # The action logs only how many calls dontAsk denied, and two of the
-      # first four runs had one. This names them, to show whether the list
-      # above lacks a tool Claude needs: the tool, the first two words of a
-      # Bash command and the host of a WebFetch, nothing more of what Claude
-      # passed, because this log is public.
+      # Names the calls that were refused, to show if the list above lacks something. Only the tool
+      # and the command's first words: this log is public.
       - name: List denied calls
         if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
         env:
@@ -551,13 +430,8 @@ jobs:
           path: triage
           merge-multiple: true
 
-      # With the job's read-only token. An edit is applied only if the reply
-      # confirms the finding, its thread is still kritika's alone, the pull
-      # request is still open at the head Claude read and has no commit from
-      # this workflow yet (PUSH_LIMIT), the file is one the pull request
-      # changes, outside .github/ and not SOPS-encrypted, the text it replaces
-      # occurs exactly once, and a YAML file still parses after it. One failed
-      # check drops all of that finding's edits.
+      # Every check an edit has to pass: ./README.md#what-gets-committed. One failure drops all
+      # edits for that finding.
       - name: Check the edits
         id: plan
         env:
@@ -582,18 +456,15 @@ jobs:
           # No owner or repositories: a token for this repository alone.
           permission-contents: write
 
-      # One commit for each pull request, made through the API: signed by
-      # GitHub, and refused unless the branch is still at the head Claude
-      # read. No git push, so no credential reaches the disk.
+      # Through the API: GitHub signs it, and refuses it if the branch has moved. No credential
+      # reaches the disk.
       - name: Commit
         if: ${{ steps.app-token.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: python3 scripts/claude-triage-commit.py commit
 
-      # The outcome for each thread with edits: "committed" and the commit, or
-      # why not. The reasons are this script's own words; no text of Claude's
-      # is in them.
+      # For each thread, "committed" or why not, in this script's own words and never Claude's.
       - name: Report
         id: report
         if: ${{ !cancelled() }}
@@ -621,53 +492,17 @@ jobs:
         with:
           pattern: triage-*
           path: triage
-          # download-artifact puts a lone match straight into path and each of
-          # several into its own directory, so a run with one pull request
-          # found nothing where publish looked. Merged, every file is
-          # triage/replies-<number>.json either way.
+          # Without this, a run with one pull request puts the file somewhere else than a run with
+          # several.
           merge-multiple: true
 
-      # The artifact is Claude's output and is checked as such. A reply is
-      # posted only to a thread the first job found for that pull request
-      # that is still unresolved with nobody's answer in it, and only while
-      # the head is the one Claude read or the commit job's commit on it. That
-      # commit can outdate any of those threads, the ones it fixes and others
-      # on the same lines, so on it an outdated thread takes its reply anyway.
-      # A reply with edits gets a line saying whether they were committed, in
-      # the commit job's words, or that they were not when that job reported
-      # nothing on them (it failed). An @dc-clanker in a reply would be a command
-      # to kritika, so the @ is dropped. Each head's "Claude Triage" status
-      # then says what came of it.
+      # Claude's output is checked like any outside input. Where a reply may go:
+      # ./README.md#what-gets-posted
       - name: Post the replies
         env:
           GH_TOKEN: ${{ github.token }}
-          # kritika weighs no reply from a bot. It drops a Bot account's
-          # comment before its follow-up (internal/ingest/service.go) and
-          # skips it when the next review reads the thread
-          # (internal/worker/answers.go), so a reply counts only from a User
-          # with write access. REPLY_TOKEN is gtw2's fine-grained token: this
-          # repository only, Pull requests read and write, nothing else. It
-          # stays out of the triage job.
-          #
-          # Only a dismissal needs it: a reply that shows a finding wrong ends
-          # it, while confirming one or asking a person ends nothing. So the
-          # token posts "wrong" and "outdated", whatever the finding's
-          # severity, and each of those dismisses the finding as if gtw2 had
-          # answered, with nobody reading it first. Claude reads text anyone
-          # can write, so a prompt-injected verdict could do the same. That is
-          # accepted because gtw2 merges every pull request this workflow
-          # answers: Main Protection requires no approval, and the first job
-          # skips the ones Renovate merges itself. kritika's approval is then
-          # a signal that both reviewers agree, read before that merge, not a
-          # gate. Until 2026-12-19 P0 and P1 findings were left for gtw2 to
-          # answer as well, which kept that signal off pull requests both
-          # reviewers had cleared. "confirmed" and "needs-human" still go out
-          # as github-actions[bot] for gtw2 to answer, and the head's status
-          # counts them.
-          #
-          # Unset, every reply goes out as github-actions[bot], with a
-          # warning. Expired, the replies it would post fail, and the head
-          # says "Replied to N of M".
+          # gtw2's own token, limited to pull requests here, because kritika ignores bots. Used
+          # only to dismiss a finding. ./README.md#what-gets-posted
           REPLY_TOKEN: ${{ secrets.CLAUDE_TRIAGE_REPLY_TOKEN }}
           GH_REPO: ${{ github.repository }}
           PRS: ${{ needs.find.outputs.prs }}
@@ -722,9 +557,8 @@ jobs:
             committed=${new_head:+; committed a fix as ${new_head:0:7}}
             head=$(gh pr view "$pr" --json headRefOid -q .headRefOid)
             if [[ $head != "$sha" && ( -z $new_head || $head != "$new_head" ) ]]; then
-              # The outcome goes on the head Claude read, which the first job
-              # marked pending. Never on the new one: the first job skips a
-              # head that has this status, so its findings would go unanswered.
+              # The outcome goes on the head Claude read, never on a new one: the first job would
+              # then skip it.
               echo "| #$pr | | | | not posted: the head moved during triage | ${new_head:+committed ${new_head:0:7}} |" >> "$GITHUB_STEP_SUMMARY"
               mark "$sha" error "Not posted: the head moved during triage$committed"
               continue
@@ -733,11 +567,8 @@ jobs:
             # only that commit can have outdated a thread the first job found.
             our_head=false
             [[ $head == "$sha" ]] || our_head=true
-            # The threads still open with nobody's answer, each with the
-            # severity on kritika's badge: <img alt="P1" ...>, or **[P1]**
-            # when its dashboard has no public URL (Severity.Badge in
-            # internal/review/render.go), "" if neither. It is only reported
-            # in the run's summary.
+            # Threads that are still open without an answer, with the severity from kritika's badge
+            # ("" if it has none). Only for the summary.
             open=$(jq -n --arg query "$threads_query" --argjson ids "$found" \
                 '{query: $query, variables: {ids: $ids}}' \
               | gh api graphql --input - \

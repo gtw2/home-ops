@@ -3,10 +3,8 @@
   packageRules: [
     {
       description: "Auto-merge trusted container digests",
-      // Rebase only on conflict. With automerge, Renovate otherwise rebases every
-      // PR behind main, which restarts its checks, so it is pending at merge time
-      // and main has moved again by the next run. Nothing requires branches to be
-      // up to date, so a green PR can merge behind main.
+      // Otherwise Renovate rebases every branch behind main, which restarts its checks, so it is
+      // never ready to merge.
       rebaseWhen: "conflicted",
       matchDatasources: ["docker"],
       automerge: true,
@@ -29,10 +27,8 @@
       ignoreTests: false,
     },
     {
-      // Only these two publishers. Other actions used to automerge after 3 days
-      // without tests, and some run on the self-hosted runner, which holds a
-      // Talos os:operator credential: a compromised release would have reached it
-      // with nobody reading the diff. Their updates now open a PR.
+      // Only these two publishers: some actions run on our own runner, which holds a Talos
+      // credential.
       description: "Auto-merge trusted GitHub Actions",
       matchManagers: ["github-actions"],
       matchPackageNames: [

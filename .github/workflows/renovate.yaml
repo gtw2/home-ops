@@ -40,11 +40,8 @@ permissions:
   contents: read
 
 env:
-  # Pinned, because Renovate runs with a token that can push to main. It
-  # updates this weekly, to a release at least 3 days old; a major opens a PR to
-  # review (.renovate/autoMerge.json5). Tracked by its GitHub releases, not its
-  # image: ghcr.io gives no release dates, and without one Renovate holds an
-  # update back forever. That is also why there is no digest here.
+  # Pinned, because Renovate can push to main. Tracked by GitHub releases: ghcr.io gives no dates,
+  # and Renovate then waits forever.
   # renovate: datasource=github-releases depName=renovatebot/renovate
   PINNED_VERSION: 45.54.6
 
@@ -61,11 +58,8 @@ jobs:
         with:
           app-id: "${{ secrets.BOT_APP_ID }}"
           private-key: "${{ secrets.BOT_PRIVATE_KEY }}"
-          # Without these the token gets every permission banjo-bot has, and
-          # it has administration write, for the runner controller. This is
-          # Renovate's own list for a GitHub App (its docs, platform/github),
-          # less merge queues, which this repository does not use, and
-          # members, which only means something in an organization.
+          # Renovate's own list for a GitHub App. Without it the token gets everything banjo-bot
+          # may do, which includes administration.
           permission-administration: read
           permission-checks: write
           permission-contents: write
@@ -92,10 +86,8 @@ jobs:
           RENOVATE_INTERNAL_CHECKS_FILTER: strict
           RENOVATE_PLATFORM: github
           RENOVATE_PLATFORM_COMMIT: true
-          # Authenticate to ghcr.io with the job's own token (packages: read,
-          # above). Anonymously, ghcr.io throttles the shared runner IPs: paging
-          # immich-machine-learning's ~208k tags hit 429s and its lookup failed
-          # with "no-result". Public images only need a valid token.
+          # Without a login, ghcr.io slows down GitHub's shared addresses, and lookups fail with
+          # "no-result".
           RENOVATE_HOST_RULES: >-
             [{"matchHost": "ghcr.io", "hostType": "docker",
               "username": "${{ github.actor }}",

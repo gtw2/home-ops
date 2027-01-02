@@ -7,12 +7,7 @@ tasks:
   talos-secrets:
     desc: Generate the encrypted Talos secrets bundle (first-time cluster setup only)
     dir: '{{.TALOS_DIR}}'
-    # `talosctl gen secrets` emits exactly the shape machineconfig.yaml.j2
-    # consumes (cluster.*, secrets.*, trustdinfo.*, certs.*) — it is the same
-    # bundle format talhelper used, so no conversion is needed.
-    #
-    # Refuses to overwrite: regenerating this on a live cluster mints a new PKI
-    # and orphans every existing node and secret.
+    # Never overwrites: a new one on a live cluster makes new keys, and locks out every node.
     cmd: >-
       talosctl gen secrets -o - |
       sops --filename-override talos/talsecret.sops.yaml --encrypt /dev/stdin
@@ -27,9 +22,7 @@ tasks:
   talosconfig:
     desc: Generate the Talos client config from the secrets bundle
     dir: '{{.TALOS_DIR}}'
-    # Derived, not secret-bearing beyond the admin cert — safe to regenerate at
-    # any time. The admin cert is reissued from the same CA, so an existing
-    # talosconfig keeps working too.
+    # Safe to run again at any time. An existing talosconfig keeps working.
     cmds:
       - mkdir -p clusterconfig
       # Process substitution as an ARGUMENT, not a `< <(...)` stdin redirect —

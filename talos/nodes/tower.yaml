@@ -1,8 +1,5 @@
 ---
-# The i7-12700K tower with the RTX 3090 (ASUS TUF Gaming Z690-Plus WiFi D4,
-# 128GB DDR4), dedicated to games/games-on-whales. The values below were read
-# off the hardware under Arch on 2026-11-28. Confirm them in maintenance mode
-# before the first apply (docs/talos.md, "Adding the GPU node").
+# The i7-12700K with the RTX 3090, only for game streaming. docs/talos.md, "Adding the GPU node"
 hostname: tower
 profile: nvidia
 controlPlane: false
@@ -18,12 +15,7 @@ primaryNic: "98:b7:85:8a:19:8a"
 address: 10.10.40.26/24
 mtu: 9000
 
-# The 4TB Lexar NM790 (NLW513W101389P2202), the old workstation's OS disk,
-# holds the Steam libraries: nine at 400Gi, about 3.87TB, fit in its 4.0TB.
-# It is the Framework's drive model, so the nvidia schematic carries the same
-# APST workaround (talos/cluster.yaml). Wipe it before the install: Talos only
-# provisions this volume on free space (docs/talos.md). The 2TB 970 EVO Plus
-# is left out and stays blank. Rook's devicePathFilter matches only the U.2
-# drives, so it leaves both alone.
+# The 4TB Lexar, for the Steam libraries. Wipe it before the install: Talos uses only free space.
+# The 2TB 970 EVO Plus stays unused.
 localHostpathMatch: disk.model == "Lexar SSD NM790 4TB" && !system_disk
 localHostpathMinSize: 3.6TB

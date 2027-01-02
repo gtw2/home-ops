@@ -48,22 +48,12 @@ jobs:
       - name: Setup flate
         uses: home-operations/flate/action@90cd40f400e6c81eda8aaac2be9766e9181790fc # v0.8.3
         with:
-          # No `version`: the action installs the flate release matching its
-          # own pin (the tag in the comment beside the SHA), so Renovate's action
-          # bumps move the CLI too. An explicit version is an input Renovate
-          # does not update. A 0.5.0 pin sat here from August while the
-          # action moved on, and that flate could not render
-          # games-on-whales-crds, whose ./crds comes from the external fenrir
-          # GitRepository.
-          # Diff against the merge commit's own base, not the moving tip of main;
-          # otherwise bumps merged since the PR's merge ref show up in reverse.
+          # No `version`: the action brings the flate that matches it. Compare with the merge
+          # commit's own base, or changes merged since then show up in reverse.
           base: HEAD^1
 
-      # Flux substitutes strictly: one ${NAME} that nothing defines, a typo or
-      # a shell variable missing its second $, and none of that Kustomization is
-      # applied. That was only seen in the cluster (#2479, fixed in #2484). No
-      # FLATE_BASE here: comparing would fail the pull request that repairs a
-      # broken main, whose base is what is broken.
+      # One undefined ${NAME} makes Flux apply nothing of that app. Without FLATE_BASE, or a repair
+      # of a broken main would fail too.
       - name: Check Flux Variables
         env:
           FLATE_BASE: ''
@@ -105,9 +95,8 @@ jobs:
 
   success:
     if: ${{ !cancelled() }}
-    # Every job, not only the last: when extract fails, pull is skipped, and a
-    # skipped job counts as passed below. Fourteen failures looked green that
-    # way in December 2026.
+    # Name every job: when extract fails, pull is skipped, and a skipped job counts as passed
+    # below.
     needs:
       - filter
       - extract
