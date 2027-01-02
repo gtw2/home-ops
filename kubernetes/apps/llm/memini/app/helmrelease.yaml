@@ -30,12 +30,8 @@ spec:
               MEMINI_BACKEND: sqlite
               MEMINI_DEFAULT_NAMESPACE: default
 
-              # Embeddings: straight at the InferenceService, no litellm hop and
-              # no key. This is the same endpoint the toolhive optimizer already
-              # uses, and it is the model memini wants anyway -
-              # Qwen3-Embedding-0.6B at 1024 dims. Sharing it is deliberate: it
-              # sits idle once the tool index is built, so a second embedder
-              # would be pure duplicated cost.
+              # The embedding model toolhive already runs, reached without LiteLLM and without a
+              # key.
               MEMINI_EMBED_BASE_URL: http://toolhive-embed.llm.svc.cluster.local:8080/v1
               MEMINI_EMBED_MODEL: toolhive-embed
               MEMINI_EMBED_DIMS: "1024"
@@ -44,27 +40,13 @@ spec:
               MEMINI_RECALL_EMBED_TIMEOUT: 15s
               MEMINI_REEMBED_ON_MODEL_CHANGE: "true"
 
-              # Distillation. This is the one piece that touches the Framework's
-              # GPU, which is the only chat backend in this cluster - every
-              # distillation competes with interactive chat. If that shows, drop
-              # the three MEMINI_LLM_* lines and memini falls back to marker
-              # heuristics with no data migration.
-              #
-              # Over HTTPS through envoy-external, not the Service: from v0.7.46
-              # memini's OpenAI client (openai-go v4) refuses to send a key to
-              # an http:// address that is not loopback. The gateway sets no
-              # request timeout, so MEMINI_DISTILL_TIMEOUT still decides. The
-              # reranker below has its own client without that check.
-              #
-              # The Framework's model by its real name: it moves with the
-              # active file in llm/litellm/app/kustomization.yaml.
+              # Follows the Framework's active model. Over HTTPS, because memini sends no key over
+              # http. Without these lines it falls back to heuristics.
               MEMINI_LLM_BASE_URL: https://litellm.${SECRET_DOMAIN}/v1
               MEMINI_LLM_MODEL: nemochonk-nano
               MEMINI_LLM_MAX_TOKENS: "24576"
               MEMINI_DISTILL_TIMEOUT: 600s
-              # Straight from the Secret the litellm operator mints in this
-              # namespace - no 1Password round trip, so there is no window where
-              # the key exists in the cluster but not yet in the vault.
+              # The Secret the litellm operator creates in this namespace.
               MEMINI_LLM_API_KEY:
                 valueFrom:
                   secretKeyRef:
@@ -158,10 +140,8 @@ spec:
         # dataSourceRef so a rebuild repopulates from backup.
         existingClaim: *app
       api-keys:
-        # REQUIRED. The chart defaults this to false and its own docs warn the
-        # failure is silent: without it the volume vanishes from the rendered
-        # pod and memini boots with no key file, so every client is unauthorised
-        # rather than erroring at deploy time.
+        # Required: without it memini starts without its keys, refuses every client and logs no
+        # error.
         enabled: true
         name: memini-api-keys
     route:

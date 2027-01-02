@@ -11,9 +11,7 @@ spec:
     labels:
       app.kubernetes.io/name: *app
   dependsOn:
-    # The InferenceService pods claim the Framework's iGPU through DRA, so the
-    # gpu.amd.com DeviceClass has to exist before the ResourceClaimTemplate here
-    # can resolve.
+    # Provides the gpu.amd.com DeviceClass the ResourceClaimTemplate needs.
     - name: amd-gpu-dra-driver
       namespace: kube-system
   healthChecks:

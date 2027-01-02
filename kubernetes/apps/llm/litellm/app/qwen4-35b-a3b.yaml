@@ -1,8 +1,5 @@
 ---
-# Qwen4-35B-A3B on the tower's RTX 3090, served while nobody is streaming.
-# games/gpu-guard suspends it while any Lobby exists and resumes it when the
-# last one is gone ("Sharing the card with a model" in
-# games/games-on-whales/README.md), with the Role in ./gpu-guard-rbac.yaml.
+# Qwen4-35B-A3B on the 3090 with llama.cpp. games/gpu-guard suspends it while anyone streams.
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
@@ -39,79 +36,39 @@ metadata:
     krr/ignore: "true"
 spec:
   modelRef: llama-3090
-  # spec.suspend is gpu-guard's and must stay out of this file. Flux owns
-  # every field it applies: with suspend here, each reconcile would put the
-  # model back on the card in the middle of a stream.
-  #
-  # Weights on the tower's own disk (./pvc.yaml) rather than the operator's
-  # shared CephFS cache, which every resume would read across the network.
+  # Never set spec.suspend in this file: it belongs to gpu-guard, and Flux would put the model back
+  # on the card during a stream. The cache is on the tower's own disk (pvc.yaml).
   modelCache:
     claimName: llmkube-tower-cache
   runtime: llamacpp
-  # llmkube's own llama.cpp (b11854) predates Qwen4, which arrived in b12969
-  # (ggml-org/llama.cpp#33626); b12973 was the first nightly with it.
-  # Renovate moves the build, on the server-cuda- line only (.renovaterc.json5).
-  #
-  # The cuda image, CUDA 12.8.1, not cuda13: that one is built on 13.5, newer
-  # than the 13.2 the tower's 595.112.07 driver supports, and a GeForce card
-  # cannot use the forward-compat libraries (llm/README.md, "The 3090").
+  # The CUDA 12 build: cuda13 is newer than the tower's driver supports, and a GeForce card cannot
+  # use the forward-compat libraries (llm/README.md, "The 3090").
   image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13880@sha256:1626a2b4224eb377afd993594a26a9b33aac5c4bc90fad3c642735eec585af30
   # The same as wolf and the session pods
   # (games/games-on-whales/app/helmrelease.yaml).
   runtimeClassName: nvidia
   rolloutPolicy:
-    # The idle check asks the current pod's /slots and counts a refused
-    # connection as busy, so a pod that is down blocks its own replacement
-    # (see qwen3.6-35b-a3b.yaml). Suspend does not go through it either way.
+    # Off: the check counts a pod that is down as busy, so it would block its own replacement.
     waitForIdle: false
   replicas: 1
-  # llmkube-batch: 100, preemptionPolicy Never. A higher class could preempt a
-  # session pod (priority 0) on the tower whenever the two compete for CPU or
-  # memory, and evict the game it is guarded against.
+  # Never preempts. A higher class could evict a game session from the tower.
   priority: batch
   nodeSelector:
     node.kubernetes.io/gpu-vendor: nvidia
-  # llmkube adds this one itself for vendor nvidia; stated so the tower's
-  # taint (games/games-on-whales/README.md, "Node requirements") is visible
-  # here.
+  # llmkube adds this by itself; written out to show the tower's taint.
   tolerations:
     - key: nvidia.com/gpu
       operator: Exists
       effect: NoSchedule
-  # VRAM in MiB, measured with nvidia-smi on 2026-12-05 on b12973. The first
-  # three rows are llama.cpp's own projection (`llama fit-params --fit-print
-  # on`, run in the pod); the fourth is what that projection leaves out.
-  #
-  #                                131072   262144
-  #   weights                       18655    18655
-  #   KV + DeltaNet state            1831     3531   +850 per 65536 tokens
-  #   compute buffers                 542      941   +217 per 65536 tokens
-  #   not projected (CUDA runtime)    518      675
-  #   llama-server, idle            21546    23802
-  #   card, with wolf idle          21593    23847
-  #   card, peak during a request   21593    23905   78k; 135k and 218k prompts
-  #   free at peak, of 24576         2983      671
-  #
-  # All but the 58MiB of peak is allocated at load, so a pod that starts has
-  # its memory. 671 is under llama.cpp's default 1GiB margin, so it logs
-  # "failed to fit params" on start and loads as configured anyway (-ngl is
-  # set). Streams need none of what is left: gpu-guard holds session pods
-  # until this one is gone. 327680 would not fit. q4_0 KV would fit 262144
-  # with ~2.2GiB free (projected), at some cost to long-context accuracy.
-  # n_ctx_train is 1048576, so the card is the limit. Decode slows with
-  # depth: 122 tok/s on a short prompt, 59 at 135k, 44 at 218k (prefill
-  # ~3,100 tok/s there, 71s). UD-Q4_K_XL (23.02GiB of weights) would need
-  # roughly moeCPULayers: 6 at this context, with those experts on DDR4
-  # (scaled from the weights row, not measured).
+  # The most the card holds: about 670MiB stay free at peak, and the "failed to fit params" in the
+  # log is harmless. Measured VRAM: ../README.md#the-3090
   contextSize: 262144
   parallelSlots: 2
   flashAttention: true
   jinja: true
   cacheTypeK: q8_0
   cacheTypeV: q8_0
-  # The n-gram table is a lookup, not a matmul: a few rows per token. On the
-  # CPU it costs 10.72GiB of system RAM instead of VRAM, as unsloth's
-  # engram/README.md recommends.
+  # The n-gram table is only looked up, so it sits in system RAM (10.7GiB) instead of VRAM.
   tensorOverrides:
     - per_layer_token_embd=CPU
   # llmkube maps memory to both request and limit. The n-gram table read into
@@ -156,14 +113,8 @@ spec:
     # Read the files into memory rather than mapping them.
     - --load-mode
     - none
-    # Keep the n-gram table resident. The default, auto, reads any tensor
-    # over 4GiB from disk on demand through its own mmap, whatever
-    # --load-mode says: with it, 46MB of the 10.72GiB table was resident
-    # after a resume (smaps, 2026-12-05), and each first lookup went to NVMe
-    # as page cache the kernel can drop. Read in whole, it is anonymous memory
-    # inside the limit below, and the tower has no swap, so it cannot be
-    # paged out. mlock would also need IPC_LOCK (the container drops every
-    # capability; RLIMIT_MEMLOCK is 8MiB) and only matters with swap.
+    # Keeps the n-gram table in memory. The default reads it from disk on demand, which is slow
+    # after every resume.
     - --lazy-mode
     - "off"
   probeOverrides:
@@ -197,10 +148,7 @@ kind: LiteLLMModel
 metadata:
   name: qwen4-35b-a3b-3090
 spec:
-  # There is no fallback: while a stream runs, the Service has no pods, and
-  # the request fails at once rather than being answered by a different model
-  # under this name. LiteLLM does not retry it either
-  # (model_group_retry_policy in ./litellmproxy.yaml).
+  # No fallback: while someone streams, a request fails at once.
   modelName: qwen4-35b-a3b
   proxyRef: litellm
   params:
@@ -210,21 +158,12 @@ spec:
     # llama.cpp serves without auth inside the cluster; litellm still insists
     # on a non-empty key.
     apiKey: sk-llmkube-noauth
-    # No reasoning_effort default: the template's own, high. xhigh was tried
-    # on 2026-12-05 for kritika (b25ae0f0) and lost 2 of 5 full reviews in
-    # one way: a `run` tool call whose arguments opened `"command":"args>`
-    # and then repeated one `"args":[...]` key 236 and 350 times until the
-    # 16,384-token cap. kritika keeps the cut-off call, and every later call
-    # with it is refused, the fallback's too. At high, 93 calls before it had
-    # none over 3,256 tokens. The template takes xhigh, high, low or off and
-    # raises on anything else (medium too).
+    # No reasoning_effort default. xhigh broke 2 of 5 kritika reviews with endless tool calls, and
+    # the template refuses medium.
   info:
     mode: chat
-    # contextSize 262144 less maxOutputTokens. That context is shared by two
-    # slots (--kv-unified), so this is the most one request can have, not a
-    # guarantee. LiteLLM counts ~6% under Qwen4's tokenizer (126622 against
-    # 135319 for llm-eval's long-context prompt, 2026-12-05), so a prompt at
-    # this limit is ~245k real tokens: it still fits, with less room to answer.
+    # The context less maxOutputTokens, shared by two slots, so a maximum and not a guarantee.
+    # LiteLLM counts about 6% too few tokens for Qwen4.
     maxInputTokens: 229376
     maxOutputTokens: 32768
     supportsFunctionCalling: true

@@ -1,36 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
-#
-# One set of names for what every inference engine reports, so dashboards and
-# rules read llm:* and do not change with the engine. Read by the Local AI
-# dashboard (./dashboard/local-ai.json), Games and AI
-# (games/games-on-whales/app: its status rules and dashboard) and homepage's
-# Local AI tile (default/homepage/app/configmap.yaml).
-#
-# A new engine: add its metric to each list below, and nothing else. Until
-# then its panels in "Inside the engines" are empty and homepage shows the
-# model as loading.
-#
-#                      Strata                         llama.cpp and gufo                   QEngine
-#   running            vllm:num_requests_running      llamacpp:requests_processing         qengine_active_sequences
-#   waiting            vllm:num_requests_waiting      llamacpp:requests_deferred           qengine_queued_requests
-#   tokens written     vllm:generation_tokens_total   llamacpp:tokens_predicted_total      qengine_generated_tokens_total
-#   prompts, in full   vllm:prompt_tokens_total       llamacpp:prompt_tokens_total         qengine_prompt_tokens_total
-#                                                     + prompt_tokens_cached_total
-#   of that, reused    vllm:prefix_cache_hits_total   llamacpp:prompt_tokens_cached_total  qengine_cached_tokens_total
-#
-# llama.cpp and gufo leave reused tokens out of prompt_tokens_total; the other
-# two count them in (checked on all three, 2026-12-29).
-#
-# Left out because the engines measure different things under similar names:
-#   speed         Strata: the last request. QEngine: all requests together over
-#                 10 seconds. LiteLLM times every engine the same way instead.
-#   memory used   Strata: one request's share of its context. QEngine: the
-#                 whole pool, idle conversations included.
-#   first token, accepted drafts   QEngine has neither.
-#
-# The pod label stays, so that a new pod's counters start their own series and
-# rate() stays right across a restart.
+# One set of names (llm:*) for every engine, for the dashboards and homepage. For a new engine, add
+# its metric to each list. ../README.md#metrics
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

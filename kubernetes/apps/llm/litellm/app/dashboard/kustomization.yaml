@@ -1,8 +1,6 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
-# One dashboard per JSON, one ConfigMap per dashboard, one GrafanaDashboard CR
-# per ConfigMap (../grafanadashboard.yaml). Adding or dropping a dashboard is
-# one entry here plus one CR there, and nothing else moves.
+# One ConfigMap per dashboard, and one GrafanaDashboard for it in ../grafanadashboard.yaml.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 configMapGenerator:
@@ -26,9 +24,5 @@ generatorOptions:
   # has to be stable rather than content-hashed.
   disableNameSuffixHash: true
   annotations:
-    # REQUIRED, not decoration. kubernetes/flux/cluster/ks.yaml applies
-    # postBuild.substituteFrom cluster-wide, and dashboard JSON is full of
-    # Grafana's own ${...} tokens - ${datasource}, ${__rate_interval},
-    # ${__field.labels}. Without this, Flux tries to resolve them from
-    # cluster-secrets and the Kustomization fails to build.
+    # Required: Flux would otherwise try to fill in Grafana's own ${...} variables and fail.
     kustomize.toolkit.fluxcd.io/substitute: disabled

@@ -16,11 +16,8 @@ resources:
   - ./whisper/ks.yaml
   - ./kokoro/ks.yaml
 patches:
-  # tower-gpu (llmkube/app/resourceclaim.yaml) is an admin-access claim, which
-  # Kubernetes allows only in a Namespace that opts in. The opt-in covers every
-  # claim in llm. The Namespace comes from components/common, where it is named
-  # `not-used` until kustomize's namespace transformer renames it, so the patch
-  # targets that name (as observability/kustomization.yaml does).
+  # Allows the admin-access claim on the 3090 (llmkube/app/resourceclaim.yaml). The Namespace is
+  # still called not-used when this patch runs.
   - target:
       kind: Namespace
       name: not-used

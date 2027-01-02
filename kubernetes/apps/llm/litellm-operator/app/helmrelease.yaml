@@ -23,13 +23,8 @@ spec:
       leaderElection:
         enabled: true
     llmkube:
-      # Off: clients address models by their real names (qwen3.8-flash-next),
-      # and every name the proxy serves is a hand-written LiteLLMModel.
-      # Auto-registration can only publish the InferenceService name, which is
-      # a Service name and so cannot carry the dots in a model's name; it would
-      # put llama-strix, memini-rerank and toolhive-embed back on /v1/models
-      # beside the real names, the reranker as a chat model. Turning it off
-      # deletes those generated LiteLLMModels and leaves the hand-written ones.
+      # Off: it can only publish Service names, which cannot hold the dots of a model's name. Every
+      # model has its own LiteLLMModel instead.
       autoRegister: false
     resources:
       requests:

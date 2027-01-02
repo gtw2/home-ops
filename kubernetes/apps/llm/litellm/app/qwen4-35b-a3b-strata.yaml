@@ -1,25 +1,6 @@
 ---
-# Qwen4-35B-A3B on the tower's RTX 3090 on Strata (github.com/Niko1221/Strata)
-# instead of llama.cpp: the other 3090 option, ./qwen4-35b-a3b.yaml, serves
-# the same model, and only one of the two may be active (./kustomization.yaml).
-# Both are llm/llama-3090, so games/gpu-guard, its Role (./gpu-guard-rbac.yaml),
-# kritika and the LiteLLM name qwen4-35b-a3b do not change with the swap.
-#
-# What Strata adds on the same card: four slots of 262144 tokens each rather
-# than two sharing 262144 (its KV cache lives in pinned system RAM, not VRAM),
-# MTP drafting, and pictures. What it costs: ~64-96GiB of the tower's RAM
-# against 20GiB, and a young engine that releases every day or two.
-#
-# Measured in the pod on 2026-12-09, at 393216 context, MTP on: 176 tok/s
-# decode on a short answer (llama.cpp: 122), 236 on a 1500-token code answer
-# (79% of drafts accepted), and 294 tok/s across four concurrent streams,
-# 77-80 each. 684MiB of VRAM free with everything loaded.
-#
-# Adapted from joryirving/home-ops (kubernetes/apps/base/llm/litellm/
-# qwen4-35b-strata.yaml, be947921), which runs it on the same card class with
-# the same RAM: an RTX 3090 eGPU in a 128GB node. The flags are his, measured
-# there (#12873, #12890, #12938). What differs here is the card's sharing with
-# wolf and gpu-guard: see the comments at each.
+# Qwen4-35B-A3B on the 3090 with Strata: four slots of 262144 tokens, drafts and pictures, for more
+# of the tower's RAM than llama.cpp. ../README.md#the-3090
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
@@ -29,28 +10,18 @@ spec:
   # (b945aaceec58a130): the IQ4_XS shards already on the tower are reused.
   source: hf://unsloth/Qwen4-35B-A3B-GGUF@85a51187d937d87d799be9a10fa30732ee31432c
   files:
-    # The weights. At the first start Strata writes a 40-block trunk view of
-    # it into its data dir (/data/strata/models/qwen4-35b-a3b/prepared/), not
-    # here; this folder only gains the picture reader's link.
+    # The weights. Strata writes its own prepared copy to /data/strata, not here.
     - UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
     # The IQ4_NL n-gram (PLE) table. Unused with the Q8_0 table below, but
     # --model-path takes the folder as the build, shards and all.
     - UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf
-    # The Q8_0 n-gram table, 21.76GB: shard 2 of the Q6/Q8 quants. It led
-    # Jory's agentic suite over IQ4_NL (#12938), and is read from disk
-    # (ple-io=direct below), not held in VRAM.
+    # The Q8 n-gram table, 21.76GB, read from disk rather than held in VRAM (ple-io=direct).
     - UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf
     # The picture reader, 0.9GB. Linked into UD-IQ4_XS/ at start: see the
     # command below.
     - mmproj-BF16.gguf
-    # Not MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf, which Jory's Model still lists:
-    # Strata no longer reads Unsloth's sidecar. It builds its drafter
-    # (prepared/UD-IQ4_XS/mtp-rt) from the mtp.* tensors of Qwen/Qwen4-35B-A3B,
-    # fetched by range requests (strata_control/qwen4_family.py,
-    # GGUF_MTP_CHAIN). For a --model-path build it does so only once the
-    # first start has made the expert pack, so on a fresh cache the FIRST
-    # start serves without MTP ("Drafting: off") and the second builds it
-    # (launch/modelstate.py; seen on 2026-12-09: 94s from pod to Ready).
+    # No MTP file: Strata builds its own drafter. On an empty cache that happens at the second
+    # start, so the first one runs without drafts.
   fileSha256:
     UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf: 513d029c8c267ee07c9d6742dd9958629bb73d4046604524ce3a6734b813120c
     UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf: 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
@@ -58,9 +29,7 @@ spec:
     mmproj-BF16.gguf: db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e
   format: gguf
   quantization: UD-IQ4_XS
-  # The InferenceService skips llmkube's model init (skipModelInit), so
-  # nothing downloads at pod start: a prefetch Job puts the files on the
-  # tower's cache first, and the pod mounts that claim itself.
+  # A prefetch Job fills this cache; the pod downloads nothing at start (skipModelInit).
   modelCache:
     claimName: llmkube-tower-cache
   prefetch: true
@@ -77,11 +46,8 @@ spec:
     gpu:
       enabled: true
       vendor: nvidia
-      # The same admin-access claim as the llama.cpp option: wolf's claim
-      # holds the card all the time (llmkube/app/resourceclaim.yaml). llmkube
-      # applies a Model's claims on every runtime, generic included, and sets
-      # no nvidia.com/gpu limit beside them (deployment_builder.go,
-      # buildContainerResources). Hence no resources.gpu below, unlike Jory's.
+      # An admin-access claim, because wolf's claim always holds the card. So no resources.gpu
+      # below.
       resourceClaims:
         - name: gpu
           resourceClaimTemplateName: tower-gpu
@@ -94,17 +60,10 @@ metadata:
     krr/ignore: "true"
 spec:
   modelRef: llama-3090
-  # spec.suspend is gpu-guard's and must stay out of this file (see
-  # ./qwen4-35b-a3b.yaml).
-  #
-  # generic: llmkube runs the image with the command below and builds no
-  # arguments of its own.
+  # Never set spec.suspend here: it belongs to gpu-guard. generic runs the command below as it is.
   runtime: generic
-  # cuda13: the image ships its own CUDA 13.0 runtime on plain ubuntu:24.04,
-  # with no forward-compat libraries, and needs driver 580+ (Strata's
-  # docs/DOCKER.md); the tower's 595.112.07 supports CUDA 13.2. So none of
-  # the error-803 trap of llama.cpp's cuda13 image (llm/README.md, "The
-  # 3090"). Renovate's docker versioning keeps the -cuda13 suffix.
+  # cuda13 works here, unlike llama.cpp's: it ships no forward-compat libraries and needs driver
+  # 580 or newer.
   image: ghcr.io/niko1221/strata:0.2.49-cuda13@sha256:11dd986c3dc2610b8512cb39f51a2ce1ae474abddc6c810924b2e89e6213b0a4
   skipModelInit: true
   runtimeClassName: nvidia
@@ -121,11 +80,8 @@ spec:
     - key: nvidia.com/gpu
       operator: Exists
       effect: NoSchedule
-  # The cache's files belong to llmkube's downloader, uid 101 group 102, with
-  # no group write (drwxr-sr-x), and the container drops every capability, so
-  # root could not link the picture reader in beside the shards; uid 101 can.
-  # The rest is llmkube's default, which a podSecurityContext here replaces
-  # whole.
+  # uid 101 owns the cache's files, and root without capabilities could not write beside them. This
+  # replaces llmkube's whole default.
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 101
@@ -135,14 +91,7 @@ spec:
     seccompProfile:
       type: RuntimeDefault
   env:
-    # uid 101 has no home in the image; this is for anything that writes
-    # under ~. Strata's own state is not here: the image sets XDG_STATE_HOME
-    # /data/state, XDG_CONFIG_HOME /data/config and STRATA_INSTALL_DIR
-    # /data/install, so the launch records, run configs and the engine log
-    # (/data/state/strata/launch/*.engine.log) live on the claim and outlast
-    # the pod, as in the image's own Docker use. A start after a pod stopped
-    # through the trap below works (2026-12-09); one after a SIGKILL, with
-    # the records left as they were, is untested.
+    # uid 101 has no home in the image. Strata's own state and logs are under /data/state.
     - name: HOME
       value: /tmp/strata-home
     # Strata refuses a Host header it does not know (DNS-rebinding guard);
@@ -153,17 +102,8 @@ spec:
     # launch flag, only from the container's environment (Jory, #12890).
     - name: STRATA_BATCH_MTP
       value: "1"
-  # The image's own entrypoint (tini, then entrypoint.sh) would stop cleanly,
-  # but it insists on an API key. This command replaces it, and with it the
-  # signal handling: a plain `sh -c` as PID 1 ignores SIGTERM, so the pod
-  # would sit out the kubelet's 30s grace before SIGKILL. gpu-guard holds
-  # each session pod until this pod is gone, and a Moonlight launch gives up
-  # at 25s (games-on-whales/gpu-guard/resources/gpu-guard.sh, GATE_TIMEOUT),
-  # so the first launch after every resume would fail. Hence the trap: a
-  # short graceful stop, then PID 1 exits, and the kernel kills the
-  # daemonized engine with it, which frees the VRAM. Both long waits run in
-  # the background with `wait`, so the trap fires at once, not after them.
-  # Measured on 2026-12-09: the pod was gone within ~4s of its delete.
+  # Replaces the image's entrypoint, which insists on an API key. The trap makes the pod stop
+  # within seconds; otherwise a game launch times out waiting for the card.
   command:
     - /bin/sh
     - -c
@@ -208,15 +148,8 @@ spec:
         wait $!
       done
       exit 1
-  # Requests, not limits, apart from memory. Jory's 384k-token run at 393216
-  # context peaked at 85.4GiB under this 96GiB limit (#12890), with ~15.5GiB
-  # of KV cache for four slots. At 262144 the KV cache is ~10.3GiB (int8,
-  # ~2.6GiB a slot, pinned RAM), so this run should peak lower; the rest is
-  # the engine's host-side copies and buffers (a 16GiB expert arena among
-  # them). The tower has 128GB and no swap, and while this pod runs nobody
-  # streams (gpu-guard), so the RAM is free. Strata's Docker docs say to set
-  # no memory limit at all, but its pinning counts a cgroup limit
-  # (TROUBLESHOOTING.md, #1250), and Jory's pod runs under this one.
+  # Expected to peak below 85GiB, measured at a larger context. The RAM is free, because nobody
+  # streams while this runs.
   resources:
     cpu: "4"
     memory: 64Gi
@@ -232,10 +165,7 @@ spec:
         medium: Memory
         sizeLimit: 2Gi
   extraVolumeMounts:
-    # The cache claim, writable: the shards and the picture reader's link
-    # under b945aaceec58a130/; Strata's data dir, /data/strata (the trunk
-    # view, the expert pack, the MTP drafter, the conversation spill); and
-    # the image's /data/state, /data/config and /data/install (see HOME).
+    # Writable: Strata keeps its prepared files, state and logs here too.
     - name: models
       mountPath: /data
     - name: shm
@@ -247,9 +177,7 @@ spec:
   # /v1/models answers 200 once the server is up. The generic runtime's
   # default is a TCP check, which a port could pass before the model loads.
   probeOverrides:
-    # On a fresh cache the first start writes the trunk view and the expert
-    # pack (~1 minute from pod to Ready on 2026-12-09), and the second builds the
-    # MTP drafter (94s from pod creation); a resume only loads.
+    # The first two starts on an empty cache also prepare files, up to about 95s.
     startup:
       httpGet:
         path: /v1/models
@@ -290,20 +218,14 @@ spec:
     # Strata serves without a key (--no-api-key); litellm still insists on a
     # non-empty one.
     apiKey: sk-llmkube-noauth
-    # The model card's thinking-mode sampling, which llama-server was given
-    # as flags. No reasoning_effort default, as for llama.cpp; the template's
-    # handling of it (xhigh broke kritika's tool calls there) is unverified
-    # on Strata.
+    # The model card's sampling for thinking mode. No reasoning_effort default, as for llama.cpp.
     additional:
       temperature: 1.0
       top_p: 0.95
       top_k: 20
   info:
     mode: chat
-    # --context 262144 less maxOutputTokens, per request: each of the four
-    # slots has its own context, so this is what every request gets, not a
-    # share. LiteLLM counts ~6% under Qwen4's tokenizer (./qwen4-35b-a3b.yaml),
-    # so a prompt at this limit leaves less room to answer, as there.
+    # The context less maxOutputTokens. Each slot has its own, so every request gets this much.
     maxInputTokens: 229376
     maxOutputTokens: 32768
     supportsFunctionCalling: true

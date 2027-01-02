@@ -4,9 +4,7 @@ kind: LiteLLMProxy
 metadata:
   name: litellm
 spec:
-  # Models are rendered into the proxy's config file rather than stored in the
-  # database, so the LiteLLMModel CRs stay the source of truth and a database
-  # restore cannot resurrect a model that was deleted from git.
+  # Keeps the LiteLLMModel resources the only source, not the database.
   applyMode: file
   image: ghcr.io/berriai/litellm-database:1.110.4@sha256:d8cd8c5b8bde7e3959b22f5adbd5492d5a12be143173ebb1c7a4f30d07028005
   replicas: 2
@@ -15,9 +13,7 @@ spec:
     type: ClusterIP
   # No spec.route: httproute.yaml has the routes, and says why.
   env:
-    # Spend logs, virtual keys and the UI's session state live in
-    # litellm-postgres, litellm's own CloudNativePG cluster (components/cnpg),
-    # which writes its owner's connection URI here.
+    # Written by litellm's own CloudNativePG cluster (components/cnpg).
     - name: DATABASE_URL
       valueFrom:
         secretKeyRef:
@@ -44,9 +40,7 @@ spec:
       value: litellm_role
     - name: PROXY_LOGOUT_URL
       value: https://sso.${SECRET_DOMAIN}/application/o/litellm/end-session/
-    # litellm's own Dragonfly (components/dragonfly). With replicas > 1 the
-    # router's cooldown state, the rate limits and the usage counts have to be
-    # shared between them, or each replica goes by its own view of the world.
+    # Its own Dragonfly: with two replicas, cooldowns, rate limits and usage must be shared.
     - name: REDIS_HOST
       value: litellm-dragonfly.llm.svc.cluster.local
     - name: REDIS_PORT
@@ -80,15 +74,8 @@ spec:
     routing_strategy: simple-shuffle
     cooldown_time: 30
     enable_pre_call_checks: true
-    # No fallbacks: the model a request names is the model that answers it.
-    #
-    # And no retries for the 3090's model, so the failure is fast. It has one
-    # deployment, and LiteLLM never cools down a group's only deployment, so
-    # with the global num_retries every request retries the missing backend
-    # first: 5.6-8.1s against 0.8s without, when it was on the workstation
-    # (measured 2026-10-08; "The 3090" in llm/README.md). DefaultRetries
-    # covers every error type: a refused connection while gpu-guard holds it
-    # suspended, and one cut mid-request when it suspends it.
+    # No fallbacks, and no retries for the 3090's model: LiteLLM never cools down a group's only
+    # deployment, so each request would wait 5 to 8s for a suspended one.
     model_group_retry_policy:
       muse-glimmer-1.5-30b:
         DefaultRetries: 0
@@ -98,16 +85,8 @@ spec:
     failure_callback:
       - prometheus
     require_auth_for_metrics_endpoint: false
-    # Answers are not reused unless a request asks for it (cache: {use-cache:
-    # true} in its body). kritika's scorer asks a second time when an answer
-    # cannot be used, with the same request, and the cache gave it the same bad
-    # answer back in under 0.2s: all 3 times in the 14 days to 2026-12-30.
-    # Asked again for real, the last of them was scored 4 times out of 4. In
-    # those days the cache answered 6 of ~8,700 requests, these 3 included.
-    # default_off and not cache: false: LiteLLM also takes the Redis for its
-    # rate limits and usage counts from this block. Without the block it falls
-    # back to REDIS_* above, but then goes on without sharing them, with only a
-    # warning, when it cannot reach it.
+    # Keep the block: rate limits and usage counts use its Redis too. default_off, because kritika
+    # repeats a request to get a different answer and got the cached one.
     cache: true
     cache_params:
       mode: default_off
