@@ -5,8 +5,24 @@
 on its own copy of this repository. It cannot change the cluster or push to GitHub.
 
 ```
-browser -> envoy-internal -> authentik login -> opencode (gVisor) -> LiteLLM -> NemoChonk
+browser -> envoy-internal -> authentik login -> opencode (gVisor) -> LiteLLM -> the models
 ```
+
+## Models
+
+OpenCode reads the list from LiteLLM every 10 minutes: every chat model there, with its
+limits. A model added to LiteLLM shows up by itself. What it can do comes from `info`
+in its `LiteLLMModel`; `supports_reasoning` there gives the choice of thinking effort.
+
+These names are written down in `app/resources/opencode.json` and have to change when
+a model is swapped:
+
+- `model`, the one a new session starts with. Pick another in the page at any time.
+- `worker`, a helper agent on the 3090's fast model. The main agent can start several
+  at once, by itself or when asked to ("use workers").
+- `fallbacks`, for the 3090's model. It is gone while someone streams a game, and
+  LiteLLM then gives the request to the Framework's model. Without this a worker keeps
+  trying for about 80 seconds and fails.
 
 ## Before the first start
 
@@ -36,7 +52,7 @@ cluster account, and text that the agent reads can steer it. These do:
 | --- | --- |
 | Cluster | The rights of [local-agents](../../observability/local-agents/README.md): read everything but Secrets, change nothing |
 | Network | `app/networkpolicy.yaml`: LiteLLM, the Kubernetes API, GitHub, and what the tools are downloaded from |
-| Models | `policies` in `app/resources/opencode.json`: only ours. OpenCode brings free models that run at its vendor |
+| Models | `policies` in `app/resources/opencode.json`: only LiteLLM's. OpenCode brings free models that run at its vendor |
 | Files | Its own volume. The repository's admin files are not there |
 
 Inside that, OpenCode does not ask before it runs something (`permissions`).
@@ -49,6 +65,11 @@ what the agent could send there.
 There is no image with OpenCode and `kubectl` in it. So `app/resources/prepare.sh`
 downloads the tools from `mise.toml` at every start, about 430MB in 8 seconds, and
 checks their signatures. Without GitHub the pod does not start.
+
+The pod sets `ndots: 1` so that it looks up `github.com` under that name. By default
+it would ask for `github.com.llm.svc.cluster.local` first, and this cluster's CoreDNS
+answers that at once (`autopath`). Cilium then knows the address only by the long name,
+and the network policy drops the connection.
 
 It also updates the copy of this repository in `/home/agent/home-ops`, unless changes
 in there are in the way. Those stay until you undo them. Sessions are on the same

@@ -13,22 +13,17 @@
   ],
   "providers": {
     "litellm": {
-      "name": "Home",
-      "env": ["LITELLM_API_KEY"],
-      "package": "@opencode/ai/providers/openai-compatible",
-      "settings": { "baseURL": "http://litellm.llm.svc.cluster.local:4000/v1" },
+      "settings": { "baseURL": "http://litellm.llm.svc.cluster.local:4000" },
       "models": {
-        "nemochonk-nano": {
-          "name": "NemoChonk Nano",
-          "capabilities": {
-            "tools": true,
-            "input": ["text", "image"],
-            "output": ["text"],
-            "reasoning": { "supported": true, "effort": ["low", "medium", "high"] }
-          },
-          "limit": { "context": 262144, "output": 32768 }
-        }
+        "muse-glimmer-1.5-30b": { "body": { "fallbacks": ["nemochonk-nano"] } }
       }
+    }
+  },
+  "agents": {
+    "worker": {
+      "mode": "subagent",
+      "model": "litellm/muse-glimmer-1.5-30b",
+      "description": "Fast worker, several at once. The first choice for reading, searching and checking."
     }
   }
 }

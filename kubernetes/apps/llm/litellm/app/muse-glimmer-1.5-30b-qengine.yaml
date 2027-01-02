@@ -223,3 +223,6 @@ spec:
     maxInputTokens: 229376
     maxOutputTokens: 32768
     supportsFunctionCalling: true
+    # Gives OpenCode its choice of thinking effort.
+    extra:
+      supports_reasoning: true

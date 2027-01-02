@@ -8,8 +8,6 @@ spec:
   keyAlias: OpenCode
   secretName: litellm-key-opencode
   secretKey: api-key
-  models:
-    - nemochonk-nano
-  # The engine has four sessions, and kritika uses up to two of them.
-  maxParallelRequests: 2
-  # No PushSecret: OpenCode runs in this namespace and reads the Secret directly.
+  # No models list, so new models appear by themselves. No PushSecret: read from this namespace.
+  # Six at once: one conversation and five workers.
+  maxParallelRequests: 6
