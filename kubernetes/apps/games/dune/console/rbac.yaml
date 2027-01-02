@@ -1,6 +1,6 @@
 ---
-# Only start, stop and watch the Dune server. Anything wider would cover every game server.
-# warden's admission policy keeps it at one replica.
+# Reads, starts and stops the Dune server, by name. Anything wider would cover every game server.
+# warden's admission policy allows only 0 or 1 replicas.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

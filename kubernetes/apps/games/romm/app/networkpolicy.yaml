@@ -54,8 +54,8 @@ spec:
             - port: "10443"
               protocol: TCP
 
-    # Metadata providers on the internet, without the private ranges, so not the LAN. A CIDR rule
-    # never covers pods or nodes.
+    # Metadata providers on the internet, without the private ranges, so not the LAN. Covers no
+    # nodes either, while policy-cidr-match-mode is unset.
     - toCIDRSet:
         - cidr: 0.0.0.0/0
           except:

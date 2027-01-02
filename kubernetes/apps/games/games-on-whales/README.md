@@ -740,7 +740,7 @@ when this was written.
 
 `app/prometheusrule.yaml` turns the card's state into words. homepage's "Right
 now" tiles show the text and the Games and AI dashboard reads the number, so a
-new state needs an entry in the rule and in `app/grafanadashboard.yaml`.
+new state needs an entry in the rule and in `app/dashboard/games-and-ai.json`.
 
 | Value | State | Meaning |
 | --- | --- | --- |

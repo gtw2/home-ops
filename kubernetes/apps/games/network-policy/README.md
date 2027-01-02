@@ -2,7 +2,11 @@
 
 Keeps the game servers away from the rest of the cluster and the LAN. They take
 traffic straight from the internet, run third-party builds, and mostly run
-without hardening, so one that is taken over should reach nothing else.
+without hardening, so one that is taken over should reach as little as possible.
+
+They can reach the internet, DNS and each other. Three have one more
+destination: the Minecraft servers and Dune their own database, and mc-router the
+Kubernetes API.
 
 Only outgoing traffic is limited. Players, Prometheus and warden get in as
 before.
@@ -27,5 +31,9 @@ Backup jobs and anything not deployed with app-template are not covered either.
 Look for dropped connections on the node that runs the game:
 
 ```sh
-kubectl -n kube-system exec <cilium pod> -- cilium-dbg monitor --type drop
+pod=the-pods-name; ns=games
+node=$(kubectl -n "$ns" get pod "$pod" -o jsonpath='{.spec.nodeName}')
+cilium=$(kubectl -n kube-system get pod -l k8s-app=cilium \
+  --field-selector spec.nodeName="$node" -o name)
+kubectl -n kube-system exec "$cilium" -- cilium-dbg monitor --type drop
 ```

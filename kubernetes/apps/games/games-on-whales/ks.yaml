@@ -70,8 +70,8 @@ spec:
   timeout: 5m
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-# Takes the 3090's model off the card while anyone streams. To turn this off, turn off the model
-# first.
+# Takes the 3090's model off the card while a session exists, even one nobody is watching. To turn
+# this off, turn off the model first.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

@@ -115,8 +115,8 @@ spec:
             storage: 400Gi
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/app_v1alpha1.json
-# A test picture and sound without the GPU: if this streams and Steam does not, look at the session
-# pod's GPU. Flux must not fill in the ${...} below; the lobby does.
+# A test picture and sound. Its pod has no GPU, but wolf still encodes the stream on it: if this
+# works and Steam does not, look at the session pod's GPU. Flux must not fill in the ${...} below.
 apiVersion: direwolf.games-on-whales.github.io/v1alpha1
 kind: App
 metadata:

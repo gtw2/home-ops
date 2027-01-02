@@ -28,7 +28,7 @@ spec:
           reloader.stakater.com/auto: "true"
         initContainers:
           # Steam can say "already up to date" for hours after a release. This asks again before
-          # the image's own update. A Steam outage does not stop the server.
+          # the image's own update. If only this fails, the server starts anyway.
           refresh-appinfo:
             image: &image
               repository: ghcr.io/runescape/rsdw-dedicated

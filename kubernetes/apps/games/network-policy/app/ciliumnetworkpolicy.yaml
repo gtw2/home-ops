@@ -34,8 +34,8 @@ spec:
             - port: "53"
               protocol: TCP
 
-    # The internet on every port, without the private ranges, so not the LAN. A CIDR rule never
-    # covers pods or nodes.
+    # The internet on every port, without the private ranges, so not the LAN. Covers no nodes
+    # either, while policy-cidr-match-mode is unset.
     - toCIDRSet:
         - cidr: 0.0.0.0/0
           except:

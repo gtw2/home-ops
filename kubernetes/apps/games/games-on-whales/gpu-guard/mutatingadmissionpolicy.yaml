@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/mutatingadmissionpolicy_v1.json
-# Holds every session pod at a gate until gpu-guard sees the model is off the card. While the guard
-# is down, launches fail. Releasing one by hand: ../README.md
+# Holds every session pod until gpu-guard sees the model is off the card, or for 40s at most. While
+# the guard is down, launches fail. By hand: ../README.md
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicy
 metadata:
