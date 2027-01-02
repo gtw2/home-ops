@@ -78,6 +78,11 @@ spec:
     defaultPodOptions:
       # kubectl and flux use it. What it may do: observability/local-agents/app/rbac.yaml
       automountServiceAccountToken: true
+      # For toFQDNs in networkpolicy.yaml. Without it no download works. ../README.md#the-pod
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
       # Commands from a model run here.
       runtimeClassName: gvisor
       securityContext:

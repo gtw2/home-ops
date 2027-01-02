@@ -43,6 +43,7 @@ spec:
               protocol: TCP
     - toEntities:
         - kube-apiserver
+    # These match only because of the pod's ndots: 1 (helmrelease.yaml). ../README.md#the-pod
     - toFQDNs:
         - matchName: github.com
         - matchName: api.github.com
@@ -51,7 +52,6 @@ spec:
         - matchName: release-assets.githubusercontent.com
         # Only for resources/mise.toml: kubectl, mise's list of versions and the signature checks.
         - matchName: dl.k8s.io
-        - matchName: cdn.dl.k8s.io
         - matchName: mise-versions.jdx.dev
         - matchName: tuf-repo-cdn.sigstore.dev
         - matchName: tuf-repo.github.com
