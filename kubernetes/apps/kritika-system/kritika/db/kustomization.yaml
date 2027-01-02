@@ -6,8 +6,8 @@ resources:
   - ./externalsecret.yaml
   - ./database.yaml
   - ./databaserole.yaml
-# The owner keeps its first credentials, because CNPG's default Secret name belongs to the app
-# role. By kind: the name is filled in later.
+# Keeps the owner's first credentials: CNPG's default name belongs to the app role. Here and by
+# kind, because Flux drops a ks.yaml's patches and fills in the name later.
 patches:
   - target:
       group: postgresql.cnpg.io

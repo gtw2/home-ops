@@ -12,7 +12,7 @@ spec:
   extensions:
     - name: vector
       ensure: present
-    # Keep in step with the vchord image in database/cloudnative-pg/catalog. Merge the image's
+    # Keep in step with the vchord image in apps/database/cloudnative-pg/catalog. Merge the image's
     # update first, and this once both instances run it.
     - name: vchord
       # renovate: datasource=docker depName=ghcr.io/home-operations/vchord
