@@ -23,10 +23,8 @@ spec:
   values:
     controllers:
       icarus:
-        # Left out of the manifest so a warden Stop survives a Helm upgrade: with
-        # a value here, every upgrade sets it back. Deployments only. On a
-        # StatefulSet this chart renders an empty `replicas:`, which wakes the
-        # server on every upgrade instead.
+        # Left out, so a server stopped in warden stays stopped through a Helm upgrade. This works
+        # only on a Deployment.
         replicas: null
         annotations:
           reloader.stakater.com/auto: "true"
@@ -68,9 +66,7 @@ spec:
           # The game port on the LoadBalancer. Swap for a public hostname if
           # this ever gets a DNS record, as palworld has.
           warden.dev/address: "icarus.${SECRET_GAMING_DOMAIN}:17777"
-          # Split horizon: unifi-dns answers the LAN with the LoadBalancer
-          # address; cloudflare-dns has no service source, so the public
-          # record keeps pointing at the towonel edge.
+          # Only for the LAN. The public record points at the towonel edge.
           external-dns.alpha.kubernetes.io/hostname: icarus.${SECRET_GAMING_DOMAIN}
           towonel.io/tunnel: enable
           towonel.io/tunnel-ref: network/home-ops

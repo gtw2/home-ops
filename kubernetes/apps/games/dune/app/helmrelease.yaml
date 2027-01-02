@@ -1,24 +1,7 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
-#
-# Dune: Awakening, Funcom's self-hosted server. Funcom ships it for its own
-# appliance (a VM with k3s and its operators) as container images inside a
-# Steam package, and its registry does not resolve outside Funcom, so nothing
-# here can pull them. The init containers download the package and unpack the
-# images onto a volume, and each container mounts the directories of its image
-# over a plain base image. README.md has the details.
-#
-# One pod, with everything but the players' ports on localhost:
-# - rmq-admin, rmq-game: the servers' message bus, and the players' one
-# - text-router: chat, and who may log in to the brokers
-# - director: sends players to maps
-# - gateway: registers the world with Funcom, which lists it
-# - survival: Hagga Basin, the main map
-# - maps: the Overmap, and every other map while somebody is on it
-# - updates: asks Steam for the latest build when the web console wants to know
-#
-# The world is in dune-postgres, and the game's settings are in the web console
-# (../console), which shares a volume with this pod.
+# Dune: Awakening in one pod: Funcom's services as containers, unpacked from its Steam package
+# because its registry is closed. What each one does: ../README.md, "How it starts"
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -95,18 +78,14 @@ spec:
               tag: "24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
             command: [python3, -I, /scripts/prepare.py]
             env: &env
-              # Part of the world's identity, sh-<HostId>-<suffix>. Never
-              # change it: Funcom and the players' characters know the world
-              # by it.
+              # Never change it: Funcom and the players' characters know the world by it.
               DUNE_WORLD_SUFFIX: kvoqet
               # What players look for in the server browser.
               DUNE_WORLD_NAME: BustedRNG
               # One of Asia, Europe, North America, Oceania, South America.
               DUNE_REGION: North America
-              # Where clients are told to connect, for every port in the
-              # Service below: the towonel edge. An IP, as the server takes no
-              # name. Everybody goes through the VPS, the LAN included. Keep in
-              # sync with network/towonel/dns if the VPS ever moves.
+              # The towonel edge, as an address because the game takes no name. Everybody connects
+              # through it. Change it with network/towonel/dns if the VPS moves.
               DUNE_EXTERNAL_ADDRESS: 40.160.90.34
               # Also in config/rabbitmq-game.conf and the Service. Below
               # 32768: Funcom's services read it as a 16-bit integer.
@@ -152,9 +131,7 @@ spec:
             env: *env
             securityContext: *securityContext
             resources: *initResources
-          # From here on sidecars: up before the containers below, and stopped
-          # after them, since the maps use the brokers while they shut down.
-          # No memory limits on the small services: Funcom sets none.
+          # Sidecars from here on, so the brokers are still up while the maps shut down.
           rmq-admin:
             dependsOn: database
             image: *alpine
@@ -223,10 +200,7 @@ spec:
             securityContext: *securityContext
             probes: *probes
             resources:
-              # 0.9GB for the Overmap alone, 2.1GB with Arrakeen (local test,
-              # 2026-12-22). The limit covers every map running at once:
-              # Funcom allows the Deep Desert 15Gi, the polar cap 14Gi and
-              # the others 2 to 6Gi. Over it, all of them are killed.
+              # The limit covers every map at once. Over it, all of them are killed.
               requests:
                 cpu: 500m
                 memory: 2Gi
@@ -274,9 +248,7 @@ spec:
           warden.dev/password-env: "JOIN_DUNE"   # join password, spoilered on the panel
           # Nobody types an address: the world is found by name.
           warden.dev/address: "BustedRNG, in the server browser's Experimental tab"
-          # No DNS name, for the same reason. Clients are sent to
-          # DUNE_EXTERNAL_ADDRESS on these ports, so each public port has to
-          # be the same number as the server's.
+          # Clients are sent to these ports, so the public numbers must equal the server's.
           towonel.io/tunnel: enable
           towonel.io/tunnel-ref: network/home-ops
           towonel.io/dune-rmq.tcp: "true"
@@ -550,9 +522,7 @@ spec:
                 subPath: rabbitmq-game.conf
                 readOnly: true
               - *plugins
-      # Shared with the web console, whose volume it is (../console): the
-      # game's settings, and what the two ask of each other. maps.py,
-      # services.sh and updates.sh say which file does what.
+      # Shared with the web console: the game's settings, and requests between the two.
       link:
         existingClaim: dune-console
         advancedMounts:

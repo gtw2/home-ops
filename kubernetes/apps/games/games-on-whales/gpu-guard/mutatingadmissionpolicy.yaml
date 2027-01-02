@@ -1,17 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/mutatingadmissionpolicy_v1.json
-#
-# Every session pod starts behind a scheduling gate, so a game cannot start
-# on a card the model still holds. gpu-guard removes the gate once the
-# model's pod is gone, or when GATE_TIMEOUT runs out (resources/gpu-guard.sh
-# has the timing).
-#
-# A session pod is the StatefulSet pod Fenrir creates for a Lobby: label
-# app=direwolf-worker (pkg/controllers/lobby.go at the pinned commit).
-#
-# The gate makes every launch depend on gpu-guard: while it is down, a
-# session pod stays gated and Moonlight's launch fails. "Sharing the card
-# with a model" in ../README.md has the command that releases one by hand.
+# Holds every session pod at a gate until gpu-guard sees the model is off the card. While the guard
+# is down, launches fail. Releasing one by hand: ../README.md
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicy
 metadata:
@@ -34,9 +24,7 @@ spec:
         operations: ["CREATE"]
         resources: ["pods"]
   mutations:
-    # schedulingGates is a list-map keyed by name (x-kubernetes-list-type: map
-    # in the API's schema), so this adds the gate beside any the pod already
-    # has rather than replacing them.
+    # Adds the gate beside any the pod already has.
     - patchType: ApplyConfiguration
       applyConfiguration:
         expression: >-

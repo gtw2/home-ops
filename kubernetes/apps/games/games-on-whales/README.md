@@ -3,23 +3,15 @@
 Moonlight game streaming from the RTX 3090, built on
 [Fenrir](https://github.com/games-on-whales/fenrir), Games on Whales'
 Kubernetes operator for [Wolf](https://games-on-whales.github.io/wolf/). The
-card stays where it is: the i7-12700K tower, the workstation today, joins the
-cluster as the GPU node. A paired Moonlight client sees the Apps in its
-person's Profile. Launching one
+card is in the tower, an i7-12700K and the cluster's GPU node. A paired
+Moonlight client sees the Apps in its person's Profile. Launching one
 starts a pod for it on the GPU node, and wolf encodes that pod's display with
 NVENC and streams it. Several people can stream at once, each in their own
 session on the one card.
 
-**Disabled.** `./games-on-whales/ks.yaml` stays commented out in
-`../kustomization.yaml` until the tower is in the cluster. The GPU
-plumbing it depends on (`kube-system/nvidia-gpu-dra-driver`,
-`kube-system/generic-device-plugin`) is enabled and inert: both select only
-nodes labelled `node.kubernetes.io/gpu-vendor=nvidia`, and none is yet.
-
-Nothing here has streamed on this cluster yet. The NVIDIA settings come from
+Live since 2026-12-02. The NVIDIA settings come from
 [rothgar/homelab-flux](https://github.com/rothgar/homelab-flux/tree/main/clusters/wrtk8s/fenrir),
-which streams from an RTX 3060 on Talos with the same Fenrir code. Treat the
-first launch as the test.
+which streams from an RTX 3060 on Talos with the same Fenrir code.
 
 ## How it fits together
 
@@ -743,6 +735,24 @@ when this was written.
    Ready again from the local cache.
 6. Optional: start a long request, then launch. It should fail at once, not
    after a retry.
+
+## What the tiles say
+
+`app/prometheusrule.yaml` turns the card's state into words. homepage's "Right
+now" tiles show the text and the Games and AI dashboard reads the number, so a
+new state needs an entry in the rule and in `app/grafanadashboard.yaml`.
+
+| Value | State | Meaning |
+| --- | --- | --- |
+| 1 | playing | somebody is watching the stream |
+| 2 | left running | nobody has watched for 5 minutes, and the model stays off the card |
+| 3 | in between | no video yet, or the video just stopped |
+| 4, 5, 6 | AI working, idle, loading | the model has the card |
+| 7 | nothing loaded | the card is free |
+| 8 | off | the node is not ready |
+
+"Off" beats everything, because the other metrics lag behind it, and a session
+beats the model.
 
 ## Upgrading
 

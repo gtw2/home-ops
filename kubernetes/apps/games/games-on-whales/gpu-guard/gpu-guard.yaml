@@ -1,13 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/serviceaccount_v1.json
-#
-# Suspends llm/llama-3090 while any Lobby exists, and holds each session pod
-# until the model has left the card: the script's header says how
-# (resources/gpu-guard.sh). What it may do in llm is granted there
-# (llm/litellm/app/gpu-guard-rbac.yaml). Fenrir's draft
-# games-on-whales/fenrir#68 would do the job with a NoExecute taint on the
-# node; "Sharing the card with a model" in ../README.md says why this is not
-# that.
+# Takes the model off the 3090 while anyone streams, and holds each session until it is gone.
+# ../README.md, "Sharing the card with a model"
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -22,11 +16,8 @@ rules:
   - apiGroups: ["direwolf.games-on-whales.github.io"]
     resources: ["lobbies"]
     verbs: ["list"]
-  # To take its gate off a session pod. Pod names change with every Lobby, so
-  # resourceNames cannot narrow this, and patch on a pod could also change
-  # its image or labels; the guard sends only the gate's removal. kubectl
-  # patch reads the pod first, so it needs get too: without it every ungate
-  # was refused and the first launch on 2026-12-05 sat at the gate.
+  # To take its gate off a session pod. kubectl patch needs get too. Pod names change, so this
+  # cannot be narrower.
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list", "patch"]

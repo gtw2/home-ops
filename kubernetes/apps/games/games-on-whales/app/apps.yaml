@@ -1,16 +1,7 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/app_v1alpha1.json
-#
-# What a paired Moonlight client can launch. The operator turns a launch into
-# a StatefulSet `<profile>-<app>` built from spec.template, and adds the
-# session's lobby claim (DeviceClass default-wolf), which is what lands the pod
-# on wolf's node. Validation is thin upstream: a template the API server
-# rejects shows up only in the operator's log.
-#
-# appAssetWebP is a blank 300x400 tile, the same for every App, until someone
-# wants real art.
-#
-# Steam is the App this is for. It runs in Gamescope, as on a Steam Deck.
+# What a Moonlight client can launch: each launch becomes a StatefulSet <profile>-<app>. A template
+# the API server refuses shows up only in the operator's log.
 apiVersion: direwolf.games-on-whales.github.io/v1alpha1
 kind: App
 metadata:
@@ -37,12 +28,8 @@ spec:
               value: ${TIMEZONE}
             - name: RUN_GAMESCOPE
               value: "1"
-            # -b is the image's default. By itself, Gamescope locks the pointer
-            # only while a game both hides its cursor and confines it. Dune:
-            # Awakening hides it without a confinement Gamescope sees, so the
-            # camera stopped turning once the pointer reached the screen edge
-            # (measured 2026-12-22, Gamescope 3.16.1). This locks it always, and
-            # Gamescope draws the cursor itself in menus.
+            # -b is the image's default. The rest always locks the pointer: otherwise Dune's camera
+            # stops at the edge of the screen.
             - name: GAMESCOPE_MODE
               value: "-b --force-grab-cursor"
             # The same two NVIDIA settings wolf needs, for the same reasons
@@ -51,38 +38,25 @@ spec:
               value: all
             - name: GBM_BACKENDS_PATH
               value: /usr/lib/gbm
-            # gamepad-workaround. SDL, which Steam detects controllers with,
-            # waits for udev events by default, and the node's never reach this
-            # pod. Its fallback watches /dev/input with inotify instead, so a
-            # pad wolf adds mid-session still turns up. README.md, "Gamepads".
+            # gamepad-workaround. udev events never reach this pod, so SDL watches /dev/input
+            # instead. ../README.md, "Gamepads"
             - name: SDL_JOYSTICK_DISABLE_UDEV
               value: "1"
           securityContext:
-            # Steam's pressure-vessel runtime sandboxes games with bwrap
-            # namespaces. These are the capabilities upstream Wolf's own
-            # Steam app grants, and bwrap needs seccomp and AppArmor out of
-            # the way. Steam also needs user namespaces on the node
-            # (user.max_user_namespaces, a Talos sysctl), which Talos
-            # disables by default.
+            # What Steam's sandbox (bwrap) needs, as in Wolf's own Steam app. The node must also
+            # allow user namespaces.
             capabilities:
               add: [SYS_ADMIN, SYS_NICE, SYS_PTRACE, NET_RAW, MKNOD, NET_ADMIN]
-            # gamepad-workaround. wolf creates each Moonlight controller after
-            # this pod has started, and a pod is granted devices only when it
-            # starts. Privileged is the one way to let Steam open input devices
-            # that appear later. wolf's own Docker setup uses a `c 13:* rmw`
-            # device rule instead, which a pod spec cannot express. While this
-            # is set the capabilities above are implied; they stay so the
-            # revert is a single line. README.md, "Gamepads".
+            # gamepad-workaround. Only a privileged pod can open input devices that appear after it
+            # started. Keep the capabilities above for when this goes. ../README.md, "Gamepads"
             privileged: true
             seccompProfile:
               type: Unconfined
             appArmorProfile:
               type: Unconfined
           resources:
-            # The CPU request is the session's weight when the node is busy,
-            # not a cap: 6 against the 2 a remote player gets (steam-matt).
-            # Greg's Steam sessions peaked at 18.7 cores in the two weeks to
-            # 2026-12-26 (2-minute average).
+            # The CPU request is the session's weight on a busy node, not a limit: 6 against 2 for
+            # a remote player.
             requests:
               cpu: 6
               memory: 4Gi
@@ -128,12 +102,8 @@ spec:
         - name: audio-sink
           configMap:
             name: games-on-whales-audio-sink
-  # One library per Profile: the PVC is steam-data-<profile>-steam-0, and the
-  # operator makes the Profile its owner. On the GPU node's own NVMe, because a
-  # session pod can only run there anyway, so Ceph's "survives a reschedule"
-  # buys nothing, and a game library is the one thing here that is all
-  # re-downloadable. openebs-hostpath does not enforce the size: it is each
-  # library's planned share of the node's 4TB local-hostpath disk, so nine fit.
+  # One library per Profile, which owns it, on the node's own disk. The size is not enforced: it is
+  # a planned share of 4TB.
   volumeClaimTemplates:
     - metadata:
         name: steam-data
@@ -145,15 +115,8 @@ spec:
             storage: 400Gi
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/app_v1alpha1.json
-#
-# A bouncing ball and a ticking sound, from the wolf image already on the node.
-# The first thing to launch after pairing: it exercises wolf's compositor, the
-# NVENC encoder and audio, and nothing else. It deliberately takes no GPU claim
-# and no NVIDIA runtime, so if this streams and Steam does not, the fault is in
-# GPU injection into the session pod rather than in wolf.
-#
-# Flux substitution is off for this object: the ${GAMESCOPE_*} and
-# ${PULSE_SINK} below are filled in by the lobby's CDI spec at run time.
+# A test picture and sound without the GPU: if this streams and Steam does not, look at the session
+# pod's GPU. Flux must not fill in the ${...} below; the lobby does.
 apiVersion: direwolf.games-on-whales.github.io/v1alpha1
 kind: App
 metadata:
@@ -195,17 +158,8 @@ spec:
               memory: 1Gi
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/app_v1alpha1.json
-#
-# Path of Exile 2 with Exiled Exchange 2, its price-check overlay. Steam starts
-# straight into the game, and README.md "Path of Exile 2 and Exiled Exchange 2"
-# covers the why and the hotkeys. It differs from the Steam App above in three
-# ways:
-# - Sway instead of Gamescope. Gamescope shows one app at a time, so EE2 could
-#   never draw over the game.
-# - Greg's own library, steam-data-greg-steam-0, rather than a template, so
-#   the game and his Steam login are already there. That ties this App to the
-#   greg Profile, the only one that lists it (profile.yaml).
-# - EE2's launcher and Sway snippet, from ./resources.
+# Path of Exile 2 with its price-check overlay, in Greg's own library. Sway instead of Gamescope,
+# which shows one window at a time. ../README.md, "Path of Exile 2 and Exiled Exchange 2"
 apiVersion: direwolf.games-on-whales.github.io/v1alpha1
 kind: App
 metadata:
@@ -296,11 +250,7 @@ spec:
               subPath: 90-exiled-exchange-2.conf
               readOnly: true
       volumes:
-        # The Steam App's PVC for the greg Profile. The Profile owns it, so
-        # this App never creates or deletes it. Running both Apps at once
-        # would put two Steam clients on one home directory. Nothing prevents
-        # that, but a Profile already holds to one live session at a time
-        # (README.md, "Known issues").
+        # The Steam App's volume for greg. Never run both at once: two Steam clients on one home.
         - name: steam-data
           persistentVolumeClaim:
             claimName: steam-data-greg-steam-0
@@ -325,17 +275,8 @@ spec:
             defaultMode: 0755
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/app_v1alpha1.json
-#
-# Steam with a mod manager beside it: Gale for Thunderstore games (Valheim and
-# most other BepInEx games), and a terminal for games whose mods are plain
-# folders (7 Days to Die). README.md, "Mods". Built like the poe2 App:
-# - Sway instead of Gamescope, which shows one window at a time, so Gale and
-#   the terminal can share the screen with Steam;
-# - Greg's own library, steam-data-greg-steam-0, so mods land beside his games
-#   and his Steam login is already there. That ties this App to the greg
-#   Profile, the only one that lists it (profile.yaml);
-# - Gale's launcher and Sway snippet, from ./resources;
-# - Firefox, also from ./resources, for sign-ins such as Gale's with Discord.
+# Steam with the Gale mod manager, Firefox and a terminal beside it, in Greg's own library. Sway
+# instead of Gamescope, which shows one window at a time. ../README.md, "Mods"
 apiVersion: direwolf.games-on-whales.github.io/v1alpha1
 kind: App
 metadata:
@@ -360,9 +301,7 @@ spec:
               value: ${TIMEZONE}
             - name: RUN_SWAY
               value: "1"
-            # Steam's desktop library rather than Big Picture, which suits a
-            # mouse and a mod manager beside it. The image starts Big Picture
-            # whenever this is empty.
+            # The desktop library, not Big Picture, which the image starts when this is empty.
             - name: STEAM_STARTUP_FLAGS
               value: steam://open/library
             # As in the poe2 App: the Steam App shows no HUD.
@@ -448,9 +387,8 @@ spec:
               subPath: firefox-policies.json
               readOnly: true
       volumes:
-        # The Steam App's PVC for the greg Profile, as in the poe2 App. Don't
-        # run this App beside Steam or poe2: that would put two Steam clients
-        # on one home directory.
+        # The Steam App's volume for greg. Never run this beside Steam or poe2: two Steam clients
+        # on one home.
         - name: steam-data
           persistentVolumeClaim:
             claimName: steam-data-greg-steam-0
@@ -479,13 +417,8 @@ spec:
             defaultMode: 0755
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/app_v1alpha1.json
-#
-# Prism Launcher, for Minecraft: vanilla, and modpacks from CurseForge and
-# Modrinth. Games on Whales' own image, under Sway as that image expects.
-# README.md, "Mods". It needs neither Steam's sandbox nor gamepads, so unlike
-# the Steam Apps it runs unprivileged with the default capabilities; keyboard
-# and mouse reach it over Wayland. Any Profile can list it: each gets its own
-# volume, below.
+# Prism Launcher, for Minecraft. Needs neither Steam's sandbox nor gamepads, so it runs
+# unprivileged. Any Profile can list it. ../README.md, "Mods"
 apiVersion: direwolf.games-on-whales.github.io/v1alpha1
 kind: App
 metadata:
@@ -537,11 +470,7 @@ spec:
         - name: egl-vendor
           configMap:
             name: games-on-whales-egl-vendor
-  # Prism's instances, Java runtimes and Microsoft login, one volume per
-  # Profile (prism-data-<profile>-prism-0, owned by the Profile like the
-  # Steam libraries). On the same node disk as the libraries, and planned the
-  # same way: 20Gi is its share, not a limit. README.md, "Pairing a device,
-  # adding a person", has the arithmetic.
+  # One volume per Profile, which owns it, planned like the Steam libraries.
   volumeClaimTemplates:
     - metadata:
         name: prism-data
@@ -553,14 +482,8 @@ spec:
             storage: 20Gi
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/axolotlite/fenrir/3f75c1aa5e69f2370ea31b6e2cf10c406ad97abb/schemas/direwolf.games-on-whales.github.io/app_v1alpha1.json
-#
-# Steam for Matt, who plays remotely. The Steam App above with two differences:
-# - a CPU limit, so that a game of his compiling shaders cannot take the whole
-#   node from someone else's stream (see its resources below);
-# - his own library by name, steam-data-matt-steam-0, rather than a template.
-#   The Steam App made that PVC on his first launch, and a template here would
-#   start an empty one. That ties this App to the matt Profile, the only one
-#   that lists it (profile.yaml).
+# Steam for Matt, who plays remotely: with a CPU limit, and his own library by name, because a
+# template would start an empty one. Only his Profile may list it.
 apiVersion: direwolf.games-on-whales.github.io/v1alpha1
 kind: App
 metadata:
@@ -608,11 +531,8 @@ spec:
             appArmorProfile:
               type: Unconfined
           resources:
-            # A third of the Steam App's CPU request, so Greg's game wins when
-            # both want the CPU. The limit is 8 of the node's 20 threads;
-            # Matt's first evening peaked at 6.8 (2-minute average,
-            # 2026-12-26). It should mostly slow first launches, while shaders
-            # compile. If his games stutter, raise it.
+            # A third of the Steam App's weight, and at most 8 of the node's 20 threads. Raise the
+            # limit if his games stutter.
             requests:
               cpu: 2
               memory: 4Gi

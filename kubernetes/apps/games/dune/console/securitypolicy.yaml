@@ -1,11 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
-#
-# The login for the web console, whose own is switched off (ADMIN_AUTH_DISABLED
-# in helmrelease.yaml). networkpolicy.yaml keeps pods from going around it.
-#
-# Who may log in is decided in authentik:
-# security/authentik/app/blueprints/dune-console.yaml.
+# The console's login; its own is off. Who may log in:
+# security/authentik/app/blueprints/dune-console.yaml
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:
@@ -37,10 +33,8 @@ spec:
     # Not sent along with what another site's page posts here.
     cookieConfig:
       sameSite: Lax
-  # The console checks its CSRF token only with its own login, so this does.
-  # Its pages send x-csrf-token with everything that is not a GET. A page from
-  # elsewhere cannot, without a preflight that ends at the login. That includes
-  # the other apps on this domain, which sameSite does not cover.
+  # Stands in for the console's own CSRF check, which is off with its login: its pages send this
+  # header, and a page from elsewhere cannot.
   authorization:
     defaultAction: Deny
     rules:

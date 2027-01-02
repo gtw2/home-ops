@@ -21,20 +21,14 @@ spec:
         seccompProfile: { type: RuntimeDefault }
     controllers:
       dragonwilds:
-        # Left out of the manifest so a warden Stop survives a Helm upgrade: with
-        # a value here, every upgrade sets it back. Deployments only. On a
-        # StatefulSet this chart renders an empty `replicas:`, which wakes the
-        # server on every upgrade instead.
+        # Left out, so a server stopped in warden stays stopped through a Helm upgrade. This works
+        # only on a Deployment.
         replicas: null
         annotations:
           reloader.stakater.com/auto: "true"
         initContainers:
-          # SteamCMD's anonymous appinfo can lag a new Steam build by hours, so
-          # the entrypoint's app_update reports "already up to date" and a
-          # restart does nothing. Force a refresh into the shared appcache
-          # first; the entrypoint's own retry (drop steamapps/) then handles the
-          # Access Denied on the old manifest. Non-fatal so a Steam outage
-          # doesn't keep the server down.
+          # Steam can say "already up to date" for hours after a release. This asks again before
+          # the image's own update. A Steam outage does not stop the server.
           refresh-appinfo:
             image: &image
               repository: ghcr.io/runescape/rsdw-dedicated
@@ -46,16 +40,12 @@ spec:
                 || echo "Warning: appinfo refresh failed; continuing with cached appinfo."
         containers:
           app:
-            # Jagex's own image (github.com/runescape/rsdw-dedicated). It
-            # templates DedicatedServer.ini from RSDW_* on every start and runs
-            # SteamCMD app_update first, so a restart is an update.
+            # Jagex's own image. It updates the game at every start.
             image: *image
             env:
               TZ: ${TIMEZONE}
-              # Defaults on purpose. Before upstream PR #17 the game ignored
-              # -Port and always bound 7777/8888, and the public Worlds list
-              # still advertises 7777 - any other number is asking for trouble.
-              # The beacon (world create/edit) is game port + 1111.
+              # Keep the default: the public list always advertises 7777. The beacon is this port +
+              # 1111.
               RSDW_PORT: &gameport 7777
               RSDW_BEACON_PORT: &beaconport 8888
               RSDW_SERVER_NAME: BustedRNG
@@ -65,10 +55,8 @@ spec:
               # Exit when Steam has a newer build and let Kubernetes restart
               # the container - SteamCMD updates on start.
               RSDW_AUTO_STOP_ON_UPDATE: "true"
-            # RSDW_OWNER_ID, RSDW_ADMIN_PASSWORD and RSDW_PASSWORD. All three
-            # must be set explicitly - the image randomises the passwords on
-            # every start otherwise, and an empty RSDW_PASSWORD means no
-            # password, not "unset".
+            # The owner ID and both passwords. All must be set: the image makes up a missing one at
+            # every start, and an empty RSDW_PASSWORD means no password.
             envFrom:
               - secretRef:
                   name: dragonwilds-secret
@@ -98,15 +86,11 @@ spec:
           warden.dev/control: "true"
           warden.dev/channels: "steam-servers"
           warden.dev/password-env: "JOIN_DRAGONWILDS"   # join password, spoilered on the panel
-          # The towonel edge IP. There is deliberately no DNS name for this
-          # server: the in-game Direct tab only accepts IP:port. Keep in sync
-          # with network/towonel/dns if the VPS ever moves.
+          # The towonel edge, as an address because the game accepts no name. Change it with
+          # network/towonel/dns if the VPS moves.
           warden.dev/address: "40.160.90.34:7777"
-          # Remote players must use the in-game Direct tab with the edge
-          # address. The Worlds list advertises whatever public IP the server
-          # reports to EOS, which is the home WAN (egress does not go through
-          # the tunnel), so joining from the list will fail with "connection
-          # lost" for anyone outside the LAN.
+          # Remote players must use the Direct tab with the address above. The Worlds list shows
+          # the home address, which does not accept them.
           towonel.io/tunnel: enable
           towonel.io/tunnel-ref: network/home-ops
           towonel.io/dw-game.udp: "true"

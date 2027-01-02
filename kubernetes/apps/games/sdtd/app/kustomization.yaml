@@ -7,9 +7,7 @@ resources:
   - ./externalsecret.yaml
   - ./helmrelease.yaml
   - ./pvc.yaml
-# Shell, and bash-sourced variant files: Flux's postBuild would read their
-# ${...} as its own variables, fail on them in strict mode, and stop the whole
-# apply.
+# Flux would otherwise try to fill in the scripts' ${...} and fail.
 configMapGenerator:
   - name: sdtd-scripts
     files:
