@@ -58,7 +58,8 @@ and each reply says so.
 - **Limits:** 8 runs in 24 hours, 3 of them for one pull request. Each stops at
   100 turns or $5, counted at API prices. One commit for each pull request.
 
-If you start it by hand for one pull request, these checks are skipped.
+Started by hand for one pull request, it skips only "once for each head" and the
+limits in 24 hours. Everything else here still applies.
 
 ### What Claude may do
 

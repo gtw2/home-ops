@@ -84,6 +84,22 @@ run: the shell, jq, Python and SQL as they stand, the PromQL in promtool, the
 network policies on pods in the cluster. `secret-extra-keys` rests on the source
 of external-secrets. No answer was taken from a model.
 
+**Adding a pair:**
+
+| Field | Meaning |
+|---|---|
+| `finding` | The review finding, in the reviewer's words |
+| `code` | The version the finding is about |
+| `truth` | Whether the finding is right about `code` |
+| `flip` | The change after which the opposite is true |
+| `source` | The pull request or file it comes from, or "own" |
+| `checked` | How you verified both answers |
+
+- The finding has to be true for one version and false for the other **exactly as
+  worded**, and no comment in the code may give it away.
+- Run both versions.
+- Leave out pairs that every model gets right every time: they measure nothing.
+
 Expect to replace pairs. 21 more, and six questions about whole incidents, were
 written and dropped again because every model got them right every time.
 
