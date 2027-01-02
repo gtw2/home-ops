@@ -10,8 +10,8 @@ reconciliation:
   interval: 3600
 
 ---
-# doco-cd itself. Never rename this or the service "app": doco-cd finds its own container by those
-# names, and would start a second one.
+# doco-cd itself. Auto-discovery does not find its Compose file, hence this entry. Never rename
+# this or the service "app", or a second doco-cd starts beside the first.
 name: doco-cd
 working_dir: ./docker/sentinel/.doco-cd
 compose_files:

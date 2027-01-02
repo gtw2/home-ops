@@ -47,8 +47,8 @@ services:
       - data:/data
 
 volumes:
-  # external, because doco-cd does not update itself if Compose manages the volume. The playbook
-  # creates it, so a new name has to go there too.
+  # external: an update refuses changes to a volume of its own, because a rollback could not
+  # restore the data. Only the playbook creates it, so a new name has to go there too.
   data:
     external: true
     name: doco-cd_data
