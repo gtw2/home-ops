@@ -1,5 +1,13 @@
 ---
 # yaml-language-server: $schema=https://kritika.home-operations.com/kritika.schema.json
+trigger:
+  exclude:
+    # gtw2's drafts wait until they are marked ready. A head that already has a
+    # review does not get another one then, so reviewing the draft would take
+    # away the one review by GPT-6.2 Sol (own-prs below). "@<bot> review" on a
+    # draft still works.
+    - name: own-drafts
+      expr: pr.draft && pr.author == "gtw2" && pr.event != "manual"
 review:
   # A review with nothing blocking or important approves, so a clean PR
   # shows up as approved; a later review that finds something withdraws it.
@@ -15,6 +23,13 @@ review:
   # workflow already checks those findings, and they would spend the plan's
   # shared allowance. By author rather than !pr.bot, so that nobody else can
   # spend it with a pull request to this public repository.
+  #
+  # Once per pull request: when it opens or is marked ready, and when asked.
+  # Later pushes get the instance's model. A review took 23 to 45 credits,
+  # because the plan hardly reuses a conversation that is sent again with
+  # every step (home-operations/kritika#872), and 6 reviews in 4 hours ran
+  # into the plan's 5-hour limit (2027-01-02). "@<bot> review own-prs" gets
+  # Sol for a later push.
   agents:
     - name: own-prs
       model: chatgpt/gpt-6.2-sol
@@ -26,8 +41,11 @@ review:
       effort: medium
       when:
         - name: opened-by-gtw2
-          expr: pr.author == "gtw2"
-# Scores every pull request here, Renovate's included: one short call each.
+          expr: >-
+            pr.author == "gtw2" &&
+            pr.event in ["opened", "reopened", "ready_for_review", "manual"]
+# Scores every pull request here, Renovate's included: one short call each,
+# about 0.6 credits.
 confidence:
   model: chatgpt/gpt-6.2-sol
   fallback: tower/muse-glimmer-1.5-30b
