@@ -43,7 +43,7 @@ review:
         - name: opened-by-gtw2
           expr: >-
             pr.author == "gtw2" &&
-            pr.event in ["opened", "reopened", "ready_for_review", "manual"]
+            pr.event in ["opened", "ready_for_review", "manual"]
 # Scores every pull request here, Renovate's included: one short call each,
 # about 0.6 credits.
 confidence:
