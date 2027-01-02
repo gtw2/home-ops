@@ -1,7 +1,5 @@
 #!/bin/bash
-# Gale, the Thunderstore mod manager (Valheim and most other BepInEx games),
-# for the Steam (mods) App (../apps.yaml). Sway starts it from 90-gale.conf,
-# as retro, in the session pod, beside Steam. README.md, "Mods".
+# Starts Gale, the mod manager, beside Steam in the Steam (mods) App. README.md, "Mods"
 set -euo pipefail
 
 # Fetched only when the library volume has no copy yet, so this pin decides
@@ -12,9 +10,7 @@ sha256=eab2467a8818c5738bc25ca82d3cf4e919ec8063c0f1c033994850618e9fab54
 dir="$HOME/.local/share/gale-appimage"
 app="$dir/Gale.AppImage"
 if [ ! -s "$app" ]; then
-  # Steam starts without waiting for this, so Gale is simply absent until the
-  # download ends. These lines tell "still downloading" from "failed" in the
-  # pod log; curl and sha256sum print their own errors.
+  # Steam does not wait for this. The lines tell "still downloading" from "failed" in the log.
   echo "gale: downloading ${version} to $dir" >&2
   mkdir -p "$dir"
   curl -fsSL --retry 3 -o "$app.part" \

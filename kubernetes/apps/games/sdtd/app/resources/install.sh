@@ -1,9 +1,6 @@
 #!/bin/bash
-# First init container (cm2network/steamcmd, uid 1000). Installs or updates
-# the variant's Steam branch of the dedicated server in steam/<branch>, then
-# downloads the variant's zip sources into a cache keyed by their sha256.
-# fetch.sh fetches its git sources next, and mods.py builds the server folder
-# from all three. README.md, "How it starts", has the layout.
+# First init container. Installs or updates the variant's Steam branch and downloads its zip
+# sources. README.md, "How it starts"
 set -euo pipefail
 
 install=/opt/sdtd/install
@@ -28,9 +25,8 @@ if [ "${SDTD_VALIDATE:-false}" = true ]; then
 fi
 args+=(+quit)
 
-# steamcmd's exit status says little; its own success line is the check:
-# "Success! App '294420' fully installed." after a download, "... already up
-# to date." when there was nothing to fetch.
+# steamcmd's exit status says little, so look for its success line: "fully installed" or "already
+# up to date".
 log=$(mktemp)
 /home/steam/steamcmd/steamcmd.sh "${args[@]}" | tee "$log"
 if ! grep -qE "Success! App '294420' (fully installed|already up to date)" "$log"; then

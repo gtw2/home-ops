@@ -1,12 +1,6 @@
 #!/bin/bash
-# Keeps a session's sound on its own stream. wolf gives each session a
-# PulseAudio sink and names it in PULSE_SINK, but games that use FMOD (7 Days
-# to Die) play to the default sink instead. That is the oldest one: another
-# player's, or one left over from an earlier stream, and then the game is
-# silent. README.md, "Audio".
-#
-# The image's entrypoint sources this as root, before Steam starts. The watcher
-# runs as the session's user, so that no root-owned file lands in its home.
+# Moves a session's sound to its own sink: README.md, "Audio". Sourced as root before Steam starts;
+# the watcher runs as the user, so no file of root's lands in its home.
 if [ "$(id -u)" = 0 ]; then
   gosu "$UNAME" bash "${BASH_SOURCE[0]}" &
   return 0

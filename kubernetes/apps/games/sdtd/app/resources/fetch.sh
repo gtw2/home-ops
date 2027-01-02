@@ -1,8 +1,6 @@
 #!/bin/sh
-# Second init container (alpine/git, uid 1000). Fetches the variant's git
-# sources at their pinned commit into cache/git/<commit>, as plain trees. The
-# commit is the checksum: git checks every object it fetches against it.
-# Darkness Falls is published this way, and vinanrra's image clones it too.
+# Second init container. Fetches the variant's git sources at their pinned commit, which is also
+# the checksum.
 set -eu
 
 export HOME=/tmp

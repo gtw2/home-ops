@@ -153,9 +153,8 @@ def build(new, steam, settings, sources):
             written = copy_tree(INSTALL / "cache/git" / pin, source, dest)
         if not written:
             fail(f"{name}: {'/'.join(source) or '.'} is not in it, or is empty")
-        # The game loads a folder in Mods/ only if it holds ModInfo.xml,
-        # spelled so; a missing one is usually a zip with one folder too
-        # many, which the list's <from> column fixes.
+        # The game loads only folders with a ModInfo.xml. If it is missing, the zip usually has one
+        # folder too many: fix that with the list's <from> column.
         folders = {
             p.relative_to(mods).parts[0]
             for p in written
