@@ -42,7 +42,8 @@ secrets() {
 
 check 1 "Firing alerts" prom 'ALERTS{alertstate="firing",alertname!~"Watchdog|InfoInhibitor"}' &
 check 2 "Nodes with a problem" nodes &
-check 3 "Flux resources that fail" prom 'count by (kind,exported_namespace,name) (flux_resource_info{ready!="True",suspended!="True"})' &
+# Not ready now and 10 minutes ago: for a few minutes after every merge, many are not ready.
+check 3 "Flux resources not ready for 10 minutes" prom 'count by (kind,exported_namespace,name) (flux_resource_info{ready!="True",suspended!="True"}) and count by (kind,exported_namespace,name) (flux_resource_info{ready!="True",suspended!="True"} offset 10m)' &
 check 4 "Pods not ready for 10 minutes" prom 'max by (namespace,pod) (kube_pod_status_ready{condition="false"} == 1 and kube_pod_status_ready{condition="false"} offset 10m == 1 unless on (namespace,pod) kube_pod_owner{owner_kind="Job"})' &
 check 5 "Restarts in the last 24 hours" prom 'sum by (namespace,pod) (increase(kube_pod_container_status_restarts_total[24h])) > 0.5' &
 check 6 "Ceph: 1 is a warning, 2 an error" above 0 'max(ceph_health_status)' &
