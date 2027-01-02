@@ -54,6 +54,8 @@ Clients ask for a model by its real name, so change these in the same commit:
 - for the 3090, `model_group_retry_policy` in `app/litellmproxy.yaml`
 - for the Framework, the conversation agent in Home Assistant's UI, which git
   does not cover ([Voice](../README.md#voice))
+- for the Framework, Pi's settings on the workstation, which git does not cover
+  either ([local-agents](../../observability/local-agents/README.md#a-model-for-pi))
 
 Flash-Next also needs the BIOS memory carve-out at its minimum
 ([docs/talos.md](../../../../docs/talos.md)). It keeps the node at about 92% of

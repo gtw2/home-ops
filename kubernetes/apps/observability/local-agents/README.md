@@ -23,6 +23,43 @@ mise -E agent exec -- pi
 that the agent starts. If `kubeconfig.agent` is missing, `kubectl` has no cluster at
 all; it does not fall back to admin.
 
+## A model for Pi
+
+Pi uses NemoChonk on the Framework, through LiteLLM and with a key of its own
+(`llm/litellm/app/virtualkeys/local-agents.yaml`). Copy the key once, with your admin
+login:
+
+```sh
+(umask 077; kubectl -n llm get secret litellm-key-local-agents \
+  -o jsonpath='{.data.api-key}' | base64 -d > ~/.pi/agent/litellm.key)
+```
+
+`~/.pi/agent/models.json`, with your domain in the address:
+
+```json
+{
+  "providers": {
+    "litellm": {
+      "baseUrl": "https://litellm.<domain>/v1",
+      "api": "openai-completions",
+      "apiKey": "!cat ~/.pi/agent/litellm.key",
+      "models": [
+        {
+          "id": "nemochonk-nano",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "contextWindow": 262144,
+          "maxTokens": 32768
+        }
+      ]
+    }
+  }
+}
+```
+
+In `settings.json` next to it, `defaultProvider` is `litellm` and `defaultModel` is
+`nemochonk-nano`.
+
 ## What the agent can do
 
 | | |
@@ -40,8 +77,8 @@ that exists gets those too. The task refuses to write a login with any right fro
 
 The agent runs as you, so it can still open your files. `kubeconfig`, `age.key`,
 `talosconfig` and `.secrets.env` are in this repository's folder, and your GitHub
-login is in your home folder. This keeps an agent from breaking something by mistake. It is no protection
-from one that goes looking for another login.
+login is in your home folder. This keeps an agent from breaking something by
+mistake. It is no protection from one that goes looking for another login.
 
 ## Take it back
 
