@@ -9,5 +9,6 @@ spec:
   secretName: litellm-key-opencode
   secretKey: api-key
   # No models list, so new models appear by themselves. No PushSecret: read from this namespace.
-  # Six at once: one conversation and five workers.
-  maxParallelRequests: 6
+  # Leaves one of NemoChonk's four sessions to others when the workers run there too. More workers
+  # than this take turns.
+  maxParallelRequests: 3
