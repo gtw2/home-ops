@@ -5,7 +5,6 @@ kind: MCPGroup
 metadata:
   name: voice-tools
 spec:
-  # Its own group, not a filter on mcp-tools: that one also holds Home
-  # Assistant, arr, seerr and UniFi, and whatever joins it later. Nothing that
-  # can change something belongs here.
+  # Its own group, so nothing that joins mcp-tools reaches the voice assistant. Only read-only tools
+  # belong here.
   description: Read-only cluster tools for the voice assistant

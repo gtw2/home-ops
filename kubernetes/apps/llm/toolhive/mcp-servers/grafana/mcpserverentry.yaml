@@ -5,21 +5,11 @@ kind: MCPServerEntry
 metadata:
   name: grafana
 spec:
-  # An Entry rather than an MCPServer: the workload runs in observability, next
-  # to the Grafana instance whose Viewer token it holds, so that credential
-  # never has to be copied into this namespace. toolhive just registers it.
-  #
-  # Short form on purpose - do NOT expand this to the .svc.cluster.local FQDN.
-  # MCPServerEntry blocks private remote hosts, and the check is a substring
-  # match, so the fully-qualified name is rejected outright:
-  #   remote URL host is not allowed: hostname
-  #   "mcp-grafana.observability.svc.cluster.local" matches blocked internal
-  #   hostname "cluster.local"
+  # Runs in observability, next to Grafana and its token. Keep the short host name: an entry rejects
+  # names that end in .svc.cluster.local.
   remoteUrl: http://mcp-grafana.observability:8000/mcp
   transport: streamable-http
-  # mcp-grafana requires a bearer token from callers, so the gateway has to
-  # present one on every request - including its own health checks, which is
-  # why this is on the entry rather than anywhere in the request path.
+  # mcp-grafana wants a token from every caller, the gateway's health checks included.
   headerForward:
     addHeadersFromSecret:
       - headerName: Authorization

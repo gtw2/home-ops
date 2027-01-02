@@ -20,11 +20,8 @@ spec:
   values:
     operator:
       replicaCount: 1
-      # rbac.scope stays at the chart default of "cluster". Namespace scope would
-      # be tighter, but the chart refuses to combine it with the storage-version
-      # migrator, which is what keeps status.storedVersions clean so a future
-      # release can drop the deprecated v1alpha1 CRD versions. Everything here is
-      # written as v1beta1 already; this keeps it that way without manual etcd work.
+      # rbac.scope stays at the default "cluster": the chart refuses namespace scope together with
+      # the storage-version migrator.
       resources:
         requests:
           cpu: 50m
@@ -34,13 +31,8 @@ spec:
       gc:
         gomemlimit: 450MiB
         gogc: 75
-      # No reporting to Stacklok. By default the operator checks
-      # updates.stacklok.com hourly under an instance ID, each proxy posts tool
-      # counts to /api/v1/toolcount, and from 0.66.0 the gateway does both.
-      # This variable stops all of it: the operator passes it on to every
-      # workload it deploys. TOOLHIVE_USAGE_METRICS_ENABLED=false would leave
-      # the update checks running. It also skips the startup instance-ID lookup
-      # that 0.66.0 exits on if the API server is unreachable.
+      # Stops all reporting to Stacklok, for the operator and every workload it deploys.
+      # TOOLHIVE_USAGE_METRICS_ENABLED=false would leave the update checks running.
       env:
         - name: TOOLHIVE_SKIP_UPDATE_CHECK
           value: "true"

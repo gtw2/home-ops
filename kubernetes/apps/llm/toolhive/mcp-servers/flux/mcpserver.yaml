@@ -5,9 +5,7 @@ kind: MCPServer
 metadata:
   name: flux
 spec:
-  # Pinned to match the flux-operator actually running in flux-system. These
-  # two are released together and the MCP reads the operator's own report CRs,
-  # so keep the versions in step when either is bumped.
+  # Keep at the version of the flux-operator in flux-system: they are released together.
   image: ghcr.io/controlplaneio-fluxcd/flux-operator-mcp:v0.66.0@sha256:1a216bed2a583132d105aee7271f1e470a781cb4d738659476221359e8699804
   transport: streamable-http
   proxyMode: streamable-http

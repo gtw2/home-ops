@@ -4,22 +4,8 @@ kind: Model
 metadata:
   name: toolhive-embed
 spec:
-  # Qwen3-Embedding-0.6B. Its 32768-token training context is the only one of
-  # the candidates that covers the whole corpus: measured across all 423 tool
-  # descriptions, median is 136 tokens, p95 is 1477 and max is 5332.
-  #
-  # Two smaller models were tried and rejected on context, not speed:
-  #   bge-small-en-v1.5 (33M, 512 ctx)      - 50 of 423 tools too long
-  #   nomic-embed-text-v1.5 (137M)          - GGUF declares n_ctx_train 2048,
-  #     which llama.cpp clamps n_ctx_slot to regardless of --ctx-size, so 12
-  #     tools were still rejected
-  # llama.cpp REJECTS an over-length input rather than truncating it, and the
-  # gateway embeds the whole group in one request, so any rejection fails the
-  # entire batch.
-  #
-  # This model was previously blamed for being slow (0.22 docs/s). That number
-  # came from a broken configuration - see the batch and slot sizing below -
-  # and should not be cited without re-measuring.
+  # Needs a context longer than the longest tool description (5332 tokens): llama.cpp rejects longer
+  # input, and one rejection fails the whole index. ../README.md#embeddings
   source: hf://Qwen/Qwen3-Embedding-0.6B-GGUF
   files:
     - Qwen3-Embedding-0.6B-Q8_0.gguf
@@ -38,53 +24,20 @@ spec:
   modelRef: toolhive-embed
   runtime: llamacpp
   image: ghcr.io/ggml-org/llama.cpp:server@sha256:32ba20005892c83df1b9f609a27b5ccf58aa45e2f7539694a95c7dc971548461
-  # Deliberately NOT overriding modelCache.claimName the way llama-strix does.
-  # That override points at an RWO local claim on the Framework's NVMe; this
-  # service must be readable from whichever talos node it lands on, and at
-  # ~640MiB the operator's shared CephFS RWX cache is the right home for it.
-  #
-  # No toleration for llm-workload=true:NoSchedule either, so this stays off the
-  # Framework entirely and leaves that node's GPU and memory to llama-strix.
+  # Uses the operator's shared model cache and has no llm-workload toleration, so it can run on any
+  # Talos node but not on the Framework.
   replicas: 1
   priority: normal
   mode: embedding
-  # Under --kv-unified these two are independent: the server reports
-  # n_ctx_slot = min(n_ctx, n_ctx_train), NOT n_ctx / n_parallel. Confirmed in
-  # the server log at both 4 and 32 slots, each reporting n_ctx_slot = 32768.
-  # So slots cost nothing in KV, and every slot can take the corpus's longest
-  # document (5332 tokens measured).
-  #
-  # Slots are free in KV but NOT in compute buffers, and those are what the
-  # memory limit has to hold. Sampled under load rather than at idle, which is
-  # what three OOMKills in this file were caused by reading:
-  #   idle 4250MiB (3.5GiB KV + 640MiB weights)
-  #   peak 12068MiB at 16 slots  ->  ~490MiB per slot
-  # which predicts the earlier results exactly: 4 slots ~6.2GiB (fit 8Gi),
-  # 32 slots ~20GiB (never had a chance at 8Gi or 12Gi).
-  #
-  # 16 slots is the throughput/memory balance - measured 3.49 docs/s at 32 and
-  # 1.03 at 4, against a 2.35 docs/s bar - and 16Gi holds its measured peak
-  # with real headroom.
-  #
-  # KV is set by contextSize alone: Qwen is 28 layers, 8 kv-heads, head-dim
-  # 128, so 32768 costs 3.5GiB. The same formula predicts 0.28GiB for a bge
-  # config observed running in 2Gi, so it is trusted rather than guessed.
+  # Every slot gets the full context (--kv-unified), so slots cost no KV cache, but each one needs
+  # about 490MiB at peak. Sizing: ../README.md#embeddings
   contextSize: 32768
   parallelSlots: 16
   flashAttention: true
-  # An embedding request must fit in ONE physical batch - llama.cpp will not
-  # split it - so uBatchSize has to clear the longest document in the corpus
-  # (5332 tokens measured). At the previous 1024 anything longer failed with
-  #   input (1502 tokens) is too large to process. increase the physical batch
-  # regardless of which model was loaded, so this was broken under Qwen too and
-  # was never the throughput problem it looked like.
+  # A tool description must fit in one batch, so keep both above the longest one.
   batchSize: 8192
   uBatchSize: 8192
-  # Pin the OpenMP pool. Without this, threads migrate across the node's 20
-  # cores and lose cache locality on every hop - measurably so: the previous
-  # model managed 18.9 tok/s per slot while consuming 7.7 cores. llama.cpp
-  # reads both of these; they are OpenMP/MKL variables and would do nothing
-  # for a non-OpenMP runtime.
+  # Pins the threads to cores. Without it they migrate and throughput drops.
   env:
     - name: GOMP_CPU_AFFINITY
       value: "0-11"
@@ -93,22 +46,13 @@ spec:
   rolloutPolicy:
     waitForIdle: true
     idleTimeoutSeconds: 300
-  # llmkube maps resources.memory to BOTH request and limit, so this is
-  # actually reserved on a talos node, not a ceiling. Sized by the KV cache
-  # above plus weights plus ~490MiB of compute buffer per slot, measured at
-  # peak under load. See the slot comment - do not size this from the idle
-  # figure, which is less than half the real requirement.
+  # llmkube makes this the request as well as the limit. Sized from the peak under load (12GiB), not
+  # from idle (4GiB).
   resources:
     cpu: "2"
     memory: 16Gi
   extraArgs:
-    # Qwen3-Embedding is trained with last-token pooling. Since llmkube 0.11.0
-    # (defilantech/LLMKube#2549) the operator takes embedding pooling from the
-    # GGUF's pooling_type and adds --pooling last only when the GGUF records
-    # none, so this flag pins the pooling rather than restating a default; a
-    # --pooling here still wins. It also makes a future model swap think about
-    # it. Verify behaviourally, not from the flag: wrong pooling degrades every
-    # embedding silently instead of failing.
+    # What Qwen3-Embedding was trained with. Wrong pooling makes search worse without an error.
     - --pooling
     - last
     - --alias
@@ -119,12 +63,6 @@ spec:
     - "6"
     - --threads-batch
     - "12"
-    # Upstream replaced the boolean --mmap/--no-mmap pair with -lm/--load-mode
-    # MODE, so the bare --mmap this used to pass is now a hard startup error
-    # ("invalid argument: --mmap") and crashlooped the pod on the image bump to
-    # cbcdcb5. The new default is auto, which already mmaps unless a device
-    # cannot; the mode is named anyway to keep the intent explicit rather than
-    # inherited.
     - --load-mode
     - mmap
   endpoint:

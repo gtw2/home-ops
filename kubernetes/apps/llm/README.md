@@ -18,10 +18,7 @@ litellm/app/        # the proxy, its database, and the models it serves
   virtualkeys/        #   one API key per consumer; out-of-namespace ones pushed to 1Password
 whisper/            # speech-to-text, for Open WebUI's dictation and the voice assistant
 kokoro/             # text-to-speech, for the voice assistant
-toolhive/           # MCP tooling: the operator, the servers, and the gateway
-  crds/ app/          #   operator install, split so CRDs land first
-  config/             #   MCPGroup, embedding model, VirtualMCPServer, route
-  mcp-servers/        #   one directory per MCP server (kubectl, flux)
+toolhive/           # MCP tools for the models, see its README
 ```
 
 The split follows the reference: `llmkube/` holds only the operator and
@@ -143,135 +140,11 @@ InferenceService.
 
 ## Tools (MCP)
 
-The model can read the cluster itself rather than waiting for someone to paste a
-manifest into chat. `toolhive/` runs each MCP server as a pod and aggregates them
-behind one endpoint.
+Models read the cluster, Grafana, UniFi, Home Assistant and the media apps
+through one MCP gateway: see [`toolhive/README.md`](toolhive/README.md).
 
-```
-open-webui -> vmcp-mcp-gateway.llm:4483 -> { kubectl, flux, grafana,
-                                             ha, arr, seerr }
-```
-
-Both servers are **read-only**, enforced by RBAC rather than by a flag:
-`kubectl-mcp-readonly` (aggregation, tracking the built-in `view` role) plus
-`kubectl-mcp-readonly-explicit` (everything aggregation misses). Kubernetes
-Secrets are excluded from both, as are exec/attach/proxy subresources. `flux-mcp`
-binds those same two roles and nothing else, so it can explain why a
-Kustomization is failing but cannot suspend, patch or delete one. The upstream
-reference also ships a `flux-mcp-write` role; adding it is a deliberate,
-separate commit, not an edit to `mcp-servers/flux/rbac.yaml`.
-
-The explicit role names every non-core apiGroup **in this cluster**, generated
-from `kubectl api-resources` rather than copied. Regenerate it when a new
-operator adds a CRD group, unless that operator ships an
-`aggregate-to-view` ClusterRole, in which case the aggregation picks it up for
-free.
-
-Tool selection is semantic, and it works by indirection rather than by
-filtering `tools/list`. With the optimizer on, the gateway advertises exactly
-**two** tools - `find_tool` and `call_tool` - regardless of how many backends
-join. The model describes what it wants (`tool_description` plus
-`tool_keywords`), gets back the closest `maxToolsToReturn` (8) matches by hybrid
-semantic/keyword search, then invokes one through `call_tool`. So the context
-cost of adding a backend is zero; the cost is one extra round trip per task.
-Turning the optimizer off would expose every backend tool directly instead. The embeddings
-come from `toolhive-embed`, a CPU llama.cpp InferenceService on the talos nodes —
-it carries no `llm-workload` toleration, so the Framework stays dedicated to
-`llama-strix`. `embeddingProvider: openai` names a **wire protocol**, not a
-vendor; no key is set, and per the CRD an empty key omits the Authorization
-header, which is what a keyless in-cluster endpoint wants.
-
-### The servers
-
-| server | reaches | credential |
-|---|---|---|
-| `kubectl` | the API server, read-only | ServiceAccount RBAC |
-| `flux` | Flux CRs, read-only | the same two ClusterRoles |
-| `grafana` | dashboards, datasources, metric/log queries | Grafana Viewer token |
-| `ha` | Home Assistant API | long-lived access token |
-| `arr` | sonarr, radarr, prowlarr | each app's existing API key |
-| `seerr` | overseerr | its existing API key |
-
-Three things about this set are worth knowing before changing it.
-
-**grafana is an `MCPServerEntry`, not an `MCPServer`.** The workload runs in
-`observability/mcp-grafana`, next to the Grafana instance, because its
-credential is a `GrafanaServiceAccount` token that the grafana-operator mints
-into that namespace. Running the server there means the token never has to be
-copied into `llm`. toolhive only registers the endpoint. The token is `Viewer`,
-so it can read and query but not create or edit, and upstream re-reads it from
-file on every request, so operator rotation needs no restart.
-
-**arr and seerr have no published image.** They run `node:24-alpine` with
-`npx -y <package>@<exact version>`, so npm is fetched and executed at every pod
-start. Versions are pinned exactly, so a hijacked dist-tag cannot slip in, but
-this is still third-party code arriving at boot, and npm being unreachable means
-the pod does not start. Both run with `automountServiceAccountToken: false` and
-hold only their own app's API key - no cluster access - which is what bounds the
-blast radius. Replacing them with images built in this repo is the upgrade path
-if that trade stops being acceptable.
-
-**`seerr` has three different names.** The app directory is `overseerr`, the
-1Password item is `overseerr`, and the Service it creates is `seerr`. All three
-are correct in their own context; the MCP server's URL follows the Service and
-its ExternalSecret follows the item.
-
-### Before the first reconcile of toolhive
-
-Two 1Password prerequisites.
-
-**`HOMEASSISTANT_TOKEN` on the existing `home-assistant` item** - a Home
-Assistant long-lived access token (Profile -> Security -> Long-lived access
-tokens). The item already carries `HASS_LATITUDE` and friends but nothing that
-authenticates to the API, so `ha-mcp` stays down until this exists. Every other
-credential in the table above was already in 1Password and needs nothing.
-
-**Create the 1Password `toolhive` item first**, with `MCP_GATEWAY_API_KEY` set to
-a random string. This is not just a convenience: if the ExternalSecret cannot
-produce `mcp-gateway-api-keys`, Envoy reports the SecurityPolicy as invalid and
-does not enforce it, which would leave `mcp.${SECRET_DOMAIN}` answering
-cluster-read queries to anything on the LAN. After reconcile, confirm the policy
-actually attached before trusting the route:
-
-```sh
-curl -so /dev/null -w '%{http_code}\n' https://mcp.${SECRET_DOMAIN}/mcp   # expect 401
-kubectl get securitypolicy -n llm mcp-gateway-api-key -o jsonpath='{.status.conditions}'
-```
-
-The route is on `envoy-internal`, not `envoy-external` — this endpoint can read
-every non-secret object in the cluster. Promoting it is a one-line `parentRefs`
-change, and the API key stays either way.
-
-### Wiring open-webui to it
-
-In git, via `TOOL_SERVER_CONNECTIONS` in
-`home-automation/open-webui/app/helmrelease.yaml` - **not** in the admin UI.
-
-`TOOL_SERVER_CONNECTIONS` is nominally a PersistentConfig variable, which would
-normally mean env seeds the database once at first boot and is ignored forever
-after. That trap does not apply here because that HelmRelease already sets
-`ENABLE_PERSISTENT_CONFIG: "false"`, which makes env authoritative on every
-start. If that flag is ever flipped back on, this connection stops tracking git
-and has to be maintained in the UI instead.
-
-Two details worth knowing, both taken from the v0.11.3 source rather than
-guessed: for `type: mcp`, open-webui passes `url` to the MCP client verbatim and
-**ignores `path`**, so the `/mcp` suffix belongs in the url; and
-`config.enable` must be `true` or the connection is parsed and then silently
-skipped. The URL points at the gateway Service directly, so it bypasses envoy
-and `auth_type: none` is correct rather than an oversight.
-
-### Adding another MCP server
-
-Create `toolhive/mcp-servers/<name>/` with an `MCPServer` (or `MCPServerEntry`
-for something already running elsewhere), `groupRef: mcp-tools`, and its own
-ServiceAccount if it needs cluster access. Add a Kustomization to
-`toolhive/ks.yaml` depending on `toolhive-config`, which owns the MCPGroup. The
-gateway discovers new backends at runtime; tool-name collisions are resolved by
-the `{workload}_` prefix.
-
-Everything is written against the `v1beta1` toolhive APIs. `v1alpha1` is still
-served but deprecated, and `v1beta1` is the storage version for every kind here.
+Open WebUI's connection to it is `TOOL_SERVER_CONNECTIONS` in
+`open-webui/app/helmrelease.yaml`, not the admin UI.
 
 ## Voice
 
@@ -304,8 +177,3 @@ should use are in the tool descriptions in `virtualmcpserver.yaml`.
 
 whisper serves an English-only model, whatever language a client asks for, and
 Open WebUI's dictation uses the same server.
-
-## Known follow-ups
-
-- No `PrometheusRule` or Grafana dashboards yet; the chart ships dashboards
-  (`grafana.dashboards.enabled`) if wanted.

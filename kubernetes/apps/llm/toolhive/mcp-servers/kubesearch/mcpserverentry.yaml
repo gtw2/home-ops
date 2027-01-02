@@ -5,12 +5,8 @@ kind: MCPServerEntry
 metadata:
   name: kubesearch
 spec:
-  # kubesearch.dev's hosted MCP server: read-only search over its crawl of
-  # public home-ops repos (HelmRelease values, images, stored release
-  # manifests). Stateless streamable HTTP, no key, so nothing to forward. The
-  # gateway calls it itself; queries leave the cluster to beta.kubesearch.dev.
-  # As joryirving/home-ops, except in this gateway's group: the reference's
-  # groupRef "all" names a group it never defines.
+  # kubesearch.dev's hosted server, a search over public home-ops repositories. Queries leave the
+  # cluster.
   remoteUrl: https://beta.kubesearch.dev/mcp
   transport: streamable-http
   groupRef:
