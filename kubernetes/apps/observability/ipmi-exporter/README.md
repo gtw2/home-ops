@@ -26,5 +26,10 @@ controller. On 2026-12-05 iDRAC refused this exporter's account. The failed logi
 used up iDRAC's sessions, so about half of the fan controller's readings failed.
 It takes a failed reading as 0°C and sets the fans to 25%, even for a hot CPU.
 
-Scale the exporter to 0 to free the sessions, then fix the account.
-`IpmiExporterAbsent` fires while it is off, which is expected.
+The exporter's log says which fault it is:
+
+- **`username invalid` or `BMC busy`:** scale the exporter to 0 to free the
+  sessions, then fix the account. `IpmiExporterAbsent` fires while it is off, which
+  is expected.
+- **Timeouts:** a network rule blocks it. Look at `pods-deny-idrac`, and leave the
+  exporter running.

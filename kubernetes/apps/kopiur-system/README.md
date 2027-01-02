@@ -6,8 +6,8 @@ app joins with `components/kopiur/backup`.
 ## How backups are found
 
 Kopia files every backup under `<app>@<namespace>:/data`. The names come from
-`identityDefaults` in `repository/clusterrepository.yaml`, and the path from
-`sourcePathOverride` in the component. If any of the three changes, backups
+`identityDefaults` in `kopiur/repository/clusterrepository.yaml`, and the path
+from `sourcePathOverride` in the component. If any of the three changes, backups
 start a new history without an error, and a restore no longer finds the old one.
 
 Two more things fail quietly:

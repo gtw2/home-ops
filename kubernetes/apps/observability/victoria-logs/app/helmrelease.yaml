@@ -34,7 +34,7 @@ spec:
       persistentVolume:
         enabled: true
         storageClassName: ceph-block
-        # More than enough for 14 days: the same logs took 2.3GiB in Loki.
+        # 14 days took 2.3GiB in Loki, but without the logs of the Framework. Not measured since.
         size: 20Gi
       # Room for the first start, when every node sends its old logs at once. 1Gi was not enough.
       resources:

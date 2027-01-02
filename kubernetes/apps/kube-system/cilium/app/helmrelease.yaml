@@ -15,8 +15,8 @@ spec:
       enabled: true
       bbr: true
     bpf:
-      # Not netkit: gVisor's network does not work on it, and policies would need rules for
-      # replies. To change it, move one node at a time with a reboot.
+      # Not netkit: gVisor's network fails on it. Never change it here first: agents refuse to
+      # start beside pods of the other mode. ../README.md#changing-the-datapath-mode
       datapathMode: veth
       masquerade: true
       preallocateMaps: true

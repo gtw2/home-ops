@@ -15,6 +15,7 @@ and send its own job here. Whatever the runner's pod can do, a stranger can do.
   kubeconfig. It can reboot nodes, stop Talos services, capture traffic and take
   etcd snapshots.
 
-A workflow with a `container:` needs to create pods. Give it a Role in this
-namespace with the rules from the chart's `templates/kube_mode_role.yaml`, never
-cluster-admin, and turn `automountServiceAccountToken` back on.
+A workflow with a `container:` needs to create pods, so it cannot run here. The
+chart's role for that (`templates/kube_mode_role.yaml`) can read Secrets, and this
+namespace holds the GitHub App's private key. Give such jobs a second runner in a
+namespace of its own, for trusted workflows only.

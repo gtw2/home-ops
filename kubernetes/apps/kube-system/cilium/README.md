@@ -52,3 +52,10 @@ cilium=$(kubectl -n kube-system get pod -l k8s-app=cilium \
   --field-selector spec.nodeName="$node" -o name)
 kubectl -n kube-system exec "$cilium" -- cilium-dbg monitor --type drop
 ```
+
+## Changing the datapath mode
+
+`bpf.datapathMode` is a setting for all nodes at once, and an agent refuses to
+start in one mode next to pods of the other. So move the nodes one at a time: a
+`CiliumNodeConfig` with the new mode for that node, then a reboot. Change the
+HelmRelease only when every node has moved.

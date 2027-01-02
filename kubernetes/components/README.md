@@ -23,7 +23,9 @@ points at the current master.
 ```yaml
 components:
   - ../../../../components/dragonfly
-dependsOn: # the dragonfly operator in database, for the CRD
+dependsOn:
+  - name: dragonfly # the operator
+    namespace: database
 postBuild:
   substitute:
     APP: romm
@@ -36,7 +38,7 @@ between databases too: RomM and Open WebUI both publish on `socketio`, and
 neither can rename it. With one instance per app, the NetworkPolicy is the
 access control and there are no credentials to manage.
 
-**Size:** each pod used about 360Mi with almost no data, which is the request.
+**Size:** each pod used about 360Mi with almost no data, and asks for 384Mi.
 Dragonfly refuses to start with less than 256MiB per thread, so with two threads
 the limit stays at 512Mi. Two replicas, so a drain or an upgrade fails over.
 

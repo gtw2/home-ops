@@ -10,11 +10,11 @@ spec:
     name: kopiur
   interval: 1h
   install:
-    # Replaces the CRDs on an upgrade, which Helm alone never does.
     crds: Create
     remediation:
       retries: 3
   upgrade:
+    # Replaces the CRDs on an upgrade, which Helm alone never does.
     crds: CreateReplace
     cleanupOnFail: true
     remediation:

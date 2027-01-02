@@ -33,7 +33,8 @@ spec:
     tolerations:
       - effect: NoSchedule
         operator: Exists
-    # Only /var/log. The chart also mounts /var/lib, where every pod's Secrets are, and etcd.
+    # Replaces the chart's own list, which also mounts /var/lib. That holds every pod's Secrets,
+    # and etcd.
     defaultVolumes:
       - name: varlog
         hostPath:

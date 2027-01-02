@@ -63,8 +63,8 @@ spec:
       terminationGracePeriodSeconds: 60
       # SAFETY: must not be evicted, because nothing else can release the fans.
       priorityClassName: system-cluster-critical
-      # SAFETY: moves to another node after 30s instead of 5 minutes, because the fans stay at a
-      # fixed speed until the new pod takes over.
+      # SAFETY: eviction starts after 30s, not after 5 minutes. The fans stay at a fixed speed
+      # until the new pod runs, because an unreachable node never runs the shutdown.
       tolerations:
         - key: node.kubernetes.io/unreachable
           operator: Exists
