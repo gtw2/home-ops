@@ -48,6 +48,7 @@ scripts/, .taskfiles/       operational tasks; run `task` for the list
 ## Docs
 
 - [`AGENTS.md`](AGENTS.md): repository conventions
+- [`local-agents`](kubernetes/apps/observability/local-agents/README.md): starting an agent with a read-only login instead of the admin one
 - [`docs/talos.md`](docs/talos.md): rendering, applying and upgrading Talos config, and adding nodes
 - [`docs/rebuild.md`](docs/rebuild.md): rebuilding the cluster from its backups, and testing a restore
 - [`kubernetes/apps/llm/README.md`](kubernetes/apps/llm/README.md): models, LiteLLM and the GPUs
