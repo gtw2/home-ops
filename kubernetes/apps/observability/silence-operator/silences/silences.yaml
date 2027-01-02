@@ -21,3 +21,16 @@ spec:
     - name: device
       value: /dev/nvme.*
       matchType: "=~"
+---
+apiVersion: observability.giantswarm.io/v1alpha2
+kind: Silence
+metadata:
+  name: kritika-model-fallback
+spec:
+  # Every fallback is one of our own models, so it costs nothing. Remove this if one is ever billed.
+  # It also hides a lost ChatGPT login: kritika-system/README.md#signing-in
+  matchers:
+    - name: alertname
+      value: KritikaModelFallback
+    - name: namespace
+      value: kritika-system
