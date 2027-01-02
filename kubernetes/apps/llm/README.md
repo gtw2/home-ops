@@ -16,6 +16,8 @@ litellm/app/        # the proxy, its database, and the models it serves
   prometheusrule.yaml #   the engines' metrics under shared names (llm:*); a new engine is added here
   models/             #   LiteLLMModel for the backends that are not the Framework's model
   virtualkeys/        #   one API key per consumer; out-of-namespace ones pushed to 1Password
+whisper/            # speech-to-text, for Open WebUI's dictation and the voice assistant
+kokoro/             # text-to-speech, for the voice assistant
 toolhive/           # MCP tooling: the operator, the servers, and the gateway
   crds/ app/          #   operator install, split so CRDs land first
   config/             #   MCPGroup, embedding model, VirtualMCPServer, route
@@ -270,6 +272,21 @@ the `{workload}_` prefix.
 
 Everything is written against the `v1beta1` toolhive APIs. `v1alpha1` is still
 served but deprecated, and `v1beta1` is the storage version for every kind here.
+
+## Voice
+
+Home Assistant's Assist runs the voice assistant; this directory holds its three
+models, all behind LiteLLM. Home Assistant keeps the connection in its own
+storage, so a rebuild needs it set up again, in the UI:
+
+1. Add the LiteLLM integration, with `http://litellm.llm.svc.cluster.local:4000`
+   and the key `LITELLM_HOME_ASSISTANT_API_KEY` (1Password, item `litellm`).
+2. Under it, add a conversation agent (`nemochonk-nano`), speech-to-text
+   (`whisper-small.en`) and text-to-speech (`kokoro`, voice `af_heart`).
+3. Choose the three in an Assist pipeline whose language is English.
+
+whisper serves an English-only model, whatever language a client asks for, and
+Open WebUI's dictation uses the same server.
 
 ## Known follow-ups
 

@@ -1,0 +1,37 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: home-assistant
+spec:
+  proxyRef: litellm
+  keyAlias: Home Assistant
+  secretName: litellm-key-home-assistant
+  secretKey: api-key
+  # Scoped to the voice assistant's three parts: the model that answers,
+  # speech-to-text and text-to-speech. Home Assistant asks for this key in its
+  # LiteLLM integration, so it is set by hand there.
+  models:
+    - nemochonk-nano
+    - whisper-small.en
+    - kokoro
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/pushsecret_v1alpha1.json
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: home-assistant
+spec:
+  # To 1Password, to copy it into Home Assistant from there.
+  secretStoreRefs:
+    - name: onepassword-connect
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: litellm-key-home-assistant
+  data:
+    - match:
+        secretKey: api-key
+        remoteRef:
+          remoteKey: litellm
+          property: LITELLM_HOME_ASSISTANT_API_KEY

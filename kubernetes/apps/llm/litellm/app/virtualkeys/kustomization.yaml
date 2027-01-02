@@ -6,3 +6,4 @@ resources:
   - ./open-webui.yaml
   - ./memini.yaml
   - ./kritika.yaml
+  - ./home-assistant.yaml

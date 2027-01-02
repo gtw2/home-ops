@@ -1,0 +1,19 @@
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: whisper-small.en
+spec:
+  # Speech-to-text (llm/whisper), for Home Assistant's voice assistant. Open
+  # WebUI's dictation goes to the server directly. whisper-server ignores the
+  # model name, so this one has to follow the model in llm/whisper by hand.
+  modelName: whisper-small.en
+  proxyRef: litellm
+  params:
+    model: openai/whisper-small.en
+    apiBase: http://whisper.llm.svc.cluster.local:8080/v1
+    # whisper.cpp serves without auth in-cluster; litellm still insists on a
+    # non-empty key.
+    apiKey: sk-whisper-noauth
+  info:
+    mode: audio_transcription
