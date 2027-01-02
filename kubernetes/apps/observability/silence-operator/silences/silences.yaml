@@ -32,3 +32,5 @@ spec:
   matchers:
     - name: alertname
       value: KritikaModelFallback
+    - name: namespace
+      value: kritika-system
