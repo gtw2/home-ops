@@ -342,9 +342,8 @@ def main():
                 status = code or 1
                 stopping.set()
         if not stopping.is_set() and brokers() != started:
-            # A map server never reconnects to a broker that restarted: it
-            # keeps running, cut off from the others, and logs the same error
-            # hundreds of times a second (local test, 2026-12-22).
+            # A map server never reconnects to a broker that restarted. It runs on, cut off, and
+            # fills the log.
             log("a broker restarted, so the maps start over")
             status = 1
             stopping.set()

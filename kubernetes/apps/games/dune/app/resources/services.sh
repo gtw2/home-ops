@@ -19,12 +19,8 @@ brokers() {
   cat /run/dune/broker-admin /run/dune/broker-game
 }
 
-# Runs a service with its secrets taken out of its output, which goes to
-# VictoriaLogs. Our own (prepare.py, SECRETS) are removed by value: the
-# gateway prints the database's URL and the Funcom token, the Director the join
-# password whenever it reports to Funcom. The logins that the Director and the
-# text router make up are only known by the words before them. The Director's
-# travel requests are also copied to /travel, where maps.py waits for them.
+# Takes the secrets out of a service's output: ours by value, and the logins it makes up by the
+# words before them. Copies the Director's travel requests to /travel for maps.py.
 run() {
   : "${DUNE_SECRETS:?}"
   # /tmp outlives the container, so a restart finds the last one's.
@@ -77,10 +73,8 @@ run() {
   exit "$code"
 }
 
-# Runs the rabbitmqctl commands the web console asks for (../../console), which
-# is how it sends messages to the servers. A request is a file with the
-# arguments, each ending in a NUL; the reply is the output, with the exit
-# status on the last line.
+# Runs the web console's rabbitmqctl commands. A request is a file with the arguments, each ending
+# in a NUL; the reply is the output, with the exit status on the last line.
 console_commands() {
   # Nobody waits any more for what was asked of an earlier start.
   rm -f /link/broker/*

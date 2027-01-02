@@ -1,9 +1,6 @@
 #!/bin/bash
-# The server container (cm2network/steamcmd, uid 1000). Builds
-# serverconfig.xml from the game's own copy, ../settings.conf and the
-# deployment's SDTD_CFG_<Property> variables, runs the server, and on SIGTERM
-# saves the world and shuts it down over telnet before the kubelet's grace
-# period runs out.
+# The server container. Builds serverconfig.xml, runs the server, and on SIGTERM saves the world
+# and stops it over telnet. README.md, "Settings"
 set -euo pipefail
 
 server=/opt/sdtd/install/server
@@ -33,9 +30,8 @@ trim() {
   printf '%s' "$s"
 }
 
-# settings.conf: Name=value lines, the value literal to the end of the line.
-# Lines before the first [section] apply to every variant; the running
-# variant's own section comes after them, so it wins.
+# settings.conf: Name=value, literal to the end of the line. The variant's own section comes after
+# the shared part, so it wins.
 declare -A value=() from=()
 section=
 n=0
@@ -69,9 +65,8 @@ while IFS= read -r line || [ -n "$line" ]; do
   fi
 done <"$settings"
 
-# The deployment's own properties, SDTD_CFG_<Property> in the HelmRelease's
-# env and in sdtd-secret: what the Service, the probes and the shutdown below
-# depend on. settings.conf can't change them.
+# SDTD_CFG_<Property> from the HelmRelease: what the Service, the probes and the shutdown depend
+# on. settings.conf cannot change them.
 while IFS='=' read -r var _; do
   name=${var#SDTD_CFG_}
   if [ -n "${from[$name]:-}" ]; then
@@ -82,19 +77,15 @@ while IFS='=' read -r var _; do
   from[$name]=$var
 done < <(env | grep -o '^SDTD_CFG_[A-Za-z0-9_]*=' | sort -u)
 
-# With anything but A to Z in its SandboxCode, V3.5 starts, throws on the
-# code, and never loads the world: a server that is never ready (local test,
-# 2026-12-19). A short or cut code is no such trouble: it drops the
-# incomplete part, and the log's "Sandbox Options:" shows what applied.
+# With anything but A to Z in it, the server starts but never loads the world. A code that is too
+# short does no harm.
 if [ -n "${value[SandboxCode]+set}" ] && [[ ! ${value[SandboxCode]} =~ ^[A-Z]+$ ]]; then
   echo "start: ${from[SandboxCode]}: SandboxCode takes the letters A to Z only" >&2
   exit 1
 fi
 
-# Each property replaces its line, or adds one when the game ships it
-# commented out (UserDataFolder). A name the branch's own file does not
-# mention at all is a typo, or one another branch has, and stops the start
-# rather than being ignored.
+# Replaces each property's line, or adds one if the game has it commented out. A name that the file
+# does not mention at all is a typo, and stops the start.
 cp "$server/serverconfig.xml" "$config"
 while IFS= read -r name; do
   [ -n "$name" ] || continue
@@ -119,10 +110,8 @@ mkdir -p "$XDG_DATA_HOME"
 
 cd "$server"
 export LD_LIBRARY_PATH=.
-# BepInEx (Undead Legacy ships it) loads through Doorstop, preloaded into the
-# game. These are the variables the mod's run_bepinex.sh would set: that
-# script needs `file`, which this image lacks, and its server wrapper sends
-# the game's log to a file instead of stdout.
+# BepInEx, for Undead Legacy. Sets what the mod's own run_bepinex.sh would: that script needs
+# `file`, which this image lacks, and hides the game's log in a file.
 if [ "${SDTD_BEPINEX:-false}" = true ]; then
   export DOORSTOP_ENABLED=1
   export DOORSTOP_TARGET_ASSEMBLY=$server/BepInEx/core/BepInEx.Preloader.dll
@@ -130,9 +119,8 @@ if [ "${SDTD_BEPINEX:-false}" = true ]; then
   export LD_PRELOAD=libdoorstop_x64.so
 fi
 
-# Runs the game until it exits, with any extra arguments. Its log goes
-# through sed, which keeps a copy of the line it quits on when Epic refuses:
-# it exits 0 then, as after a normal shutdown.
+# Runs the game until it exits. When Epic refuses it, the game exits with 0, so keep the line that
+# says so.
 refused=/tmp/epic-refused
 run() {
   exec {log}> >(
@@ -147,9 +135,8 @@ run() {
   wait "$pid"
 }
 
-# The telnet console listens on loopback only while TelnetPassword is empty,
-# which is how this file leaves it. `shutdown` saves before it exits;
-# `saveworld` first is a cheap second copy of that.
+# The console listens only inside the pod while TelnetPassword is empty. `shutdown` saves too;
+# `saveworld` is a second copy.
 stop() {
   echo "start: stopping, saving the world first"
   if exec 3<>/dev/tcp/127.0.0.1/8081; then
@@ -166,9 +153,8 @@ trap stop TERM INT
 code=0
 run || code=$?
 wait "$logger" || true
-# Epic refuses new servers at times (every start on 2026-12-28), and the game
-# then quits rather than wait. Run without Epic instead of crash looping. The
-# next start tries Epic again.
+# Epic sometimes refuses new servers. Run without it instead of restarting forever; the next start
+# tries again.
 if [ -s "$refused" ]; then
   echo "start: Epic refused the sign-in, starting without it: Steam players only"
   code=0
