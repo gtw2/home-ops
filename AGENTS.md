@@ -14,6 +14,8 @@ from `main`: a merge rolls out within minutes.
 - `talos/`: Talos machine config, rendered from `machineconfig.yaml.j2`
   by minijinja (`.taskfiles/talos`).
 - `docker/sentinel/`: Compose stacks for the external VPS, not the cluster.
+- `.agents/skills/`: step-by-step guides for agents. `.claude/skills` is a
+  link to it. Add a skill here when a task keeps coming back.
 - `.taskfiles/`, `Taskfile.yaml`: operational tasks. Tools are managed by
   mise (`.mise.toml`).
 
