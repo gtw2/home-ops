@@ -8,8 +8,9 @@ tasks:
     desc: Write the read-only kubeconfig for local agents [DURATION=2160h]
     cmd: '{{.SCRIPTS_DIR}}/agent-kubeconfig.sh {{.DURATION | default "2160h"}}'
     preconditions:
-      - test -f {{.KUBECONFIG}}
-      - kubectl --namespace observability get serviceaccount local-agent
+      # Named, because in an agent's shell KUBECONFIG is the login that this renews.
+      - test -f {{.ROOT_DIR}}/kubeconfig
+      - kubectl --kubeconfig {{.ROOT_DIR}}/kubeconfig --namespace observability get serviceaccount local-agent
       - which kubectl jq
 
   browse-pvc:

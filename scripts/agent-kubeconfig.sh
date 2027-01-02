@@ -18,9 +18,19 @@ kubectl --kubeconfig kubeconfig config view --raw --minify --flatten --output js
     "current-context": "local-agent"
   }' >"$tmp"
 
-# Try it before it replaces a login that works.
+# Try it before it replaces a login that works. One of its roles grows with every operator that
+# ships read rights, so ask for each thing that it must never do.
 kubectl --kubeconfig "$tmp" get nodes --output name >/dev/null
-for right in "get secrets" "delete pods" "create pods --subresource=exec"; do
+never=(
+  "get secrets" "list secrets" "watch secrets"
+  "create pods" "patch deployments.apps" "delete pods"
+  "create serviceaccounts --subresource=token" "impersonate users"
+)
+for verb in get create; do
+  never+=("$verb services --subresource=proxy" "$verb nodes --subresource=proxy")
+  for sub in exec attach portforward proxy; do never+=("$verb pods --subresource=$sub"); done
+done
+for right in "${never[@]}"; do
   # shellcheck disable=SC2086
   answer=$(kubectl --kubeconfig "$tmp" auth can-i $right --all-namespaces 2>/dev/null || true)
   [[ $answer == no ]] || { echo "Not written: may it '$right'? The cluster says '$answer'."; exit 1; }

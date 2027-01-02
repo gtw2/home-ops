@@ -31,7 +31,10 @@ all; it does not fall back to admin.
 | No | Read Secrets, change anything, open a shell in a pod, forward a port, reach another Service through the API server |
 | Also gone | The Talos login, the SOPS key's path and the 1Password Connect token |
 
-The two ClusterRoles are the ones that the `kubectl` and `flux` MCP servers use.
+The two ClusterRoles are the ones that the `kubectl` and `flux` MCP servers use. One
+of them grows by itself when an operator brings read rights of its own, and a login
+that exists gets those too. The task refuses to write a login with any right from the
+"No" row, so run it again after adding an operator if you want to be sure.
 
 ## What it does not stop
 
