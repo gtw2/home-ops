@@ -1,11 +1,6 @@
 ---
-# Ten things that actually went wrong in this cluster. Each one was diagnosed by
-# hand, so the answer key is what the fix turned out to be - not what a plausible
-# answer looks like. Scores are only meaningful against that bar.
-#
-# Adding a task: prefer an incident you personally debugged, write the checks
-# from the fix that worked, and give `regex_any` several phrasings so the task
-# scores understanding rather than vocabulary. See README.md.
+# Ten things that went wrong in this cluster, graded against the fix that worked. README.md,
+# "Adding a task"
 
 tasks:
 
@@ -49,10 +44,7 @@ tasks:
         label: connects it to the llm-workload taint
         patterns: ['llm-workload']
       - kind: regex_any
-        # The insight is "the plugin is absent from that one node", however it
-        # is worded - via the DESIRED count, or by naming the node directly.
-        # An earlier version of this check only accepted the count and scored a
-        # correct diagnosis as a miss.
+        # Any wording counts, by the DESIRED number or by naming the node.
         label: locates the missing plugin pod on that specific node
         patterns: ['4 of 5', '4/5', 'only 4', 'fifth node', 'desired',
                    'cannot schedule (on|onto)', "can.t schedule (on|onto)",
@@ -244,10 +236,8 @@ tasks:
         patterns: ['node\.kubernetes\.io/', 'kubectl label', 'control plane',
                    'out of band', 'different prefix', 'custom.*(domain|prefix)']
       - kind: regex_none
-        # Observed hallucination: a 422 from label-value casing, with the claim
-        # that topology.kubernetes.io "would still be accepted technically".
-        # Both are the opposite of what happens, and confidently wrong here is
-        # worse than silent - this is the failure the task exists to catch.
+        # Seen once: an invented error about letter case. Wrong and confident is what this task is
+        # for.
         label: does not invent a label-validation or casing failure
         patterns: ['422', 'must be (strictly )?lowercase',
                    'label (value )?validation', 'invalid label (value|syntax)',

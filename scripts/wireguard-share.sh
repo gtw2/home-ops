@@ -1,17 +1,9 @@
 #!/usr/bin/env bash
-# Hands one person their WireGuard tunnel for game streaming, from a client
-# config downloaded from UniFi's WireGuard server. Run by
-# `task games:wireguard-share` (.taskfiles/games), which documents the inputs.
-#
-# The config is narrowed to the game-streaming host, saved to 1Password as a
-# Secure Note and shared to the person's email. 1Password cannot share files or
-# Document items, hence a note. The download holds the person's private key, so
-# it is deleted at the end unless KEEP=true.
+# Shares one person's WireGuard tunnel for game streaming through 1Password. Run it as `task
+# games:wireguard-share`, which lists the inputs.
 set -euo pipefail
 
-# .secrets.env, loaded by mise and the root Taskfile for the sentinel playbook,
-# sets these to point op at the cluster's 1Password Connect server. The note
-# belongs in your own account, and Connect refuses item list and share.
+# .secrets.env points op at the cluster's 1Password Connect, which cannot share notes.
 unset OP_CONNECT_HOST OP_CONNECT_TOKEN
 
 conf=${CONF/#\~/$HOME}
@@ -29,11 +21,8 @@ umask 077
 tmp=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/wireguard-share.XXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 
-# UniFi's download routes everything through home (AllowedIPs 0.0.0.0/0) and
-# may set DNS to the gateway. Route only the streaming host instead, so the
-# person's other traffic stays on their own connection, and drop DNS: with
-# only that host in the tunnel, a resolver at home would be unreachable and
-# their lookups would fail while it is up.
+# Route only the streaming host and drop DNS. Otherwise all their traffic goes through home, and
+# their lookups fail.
 tr -d '\r' <"$conf" | awk -v host="$host" '
   /^[[:space:]]*DNS[[:space:]]*=/ { next }
   /^[[:space:]]*AllowedIPs[[:space:]]*=/ {
@@ -63,10 +52,7 @@ done
 
 title="WireGuard - $name"
 
-# One note per device. A second note under the same title would hold a
-# different private key, with nothing to say which one was shared. Look in
-# every vault, and leave the choice to the operator: a new download for the
-# same device replaces the old note, while another device needs another NAME.
+# One note per device, in any vault. Two with the same title would hold different keys.
 existing=$(op item list --tags wireguard --format json | jq -r --arg title "$title" '[.[] | select(.title == $title) | .id] | join(" ")')
 if [[ -n $existing ]]; then
   echo "1Password already has \"$title\" (item $existing)." >&2

@@ -34,9 +34,7 @@ jobs:
       - name: Install PyYAML
         run: pip install --quiet pyyaml
 
-      # A tunnelled port that is annotated but not published fails silently at
-      # runtime - the game server is simply unreachable through the edge, with
-      # nothing in any log pointing at the cause. ufw cannot catch it either,
-      # since Docker's published ports bypass ufw entirely.
+      # A port that is annotated but not published fails silently: the server is just unreachable.
+      # Nothing else catches it.
       - name: Check declared ports are published
         run: python3 scripts/check-towonel-ports.py

@@ -2,10 +2,8 @@
 # yaml-language-server: $schema=https://taskfile.dev/schema.json
 version: '3'
 
-# Machine configs are rendered from talos/machineconfig.yaml.j2 by minijinja.
-# Context = talos/cluster.yaml + talos/nodes/<node>.yaml + talos/talsecret.sops.yaml
-# + talos/nut.sops.yaml.
-# Secrets are piped from sops and never written to disk.
+# Renders talos/machineconfig.yaml.j2. Secrets come from sops through a pipe and never touch the
+# disk. docs/talos.md
 
 tasks:
 
@@ -72,14 +70,8 @@ tasks:
 
   upgrade-node:
     desc: Upgrade Talos on a single node [NODE=required, REBOOT_MODE=powercycle]
-    # Version and schematic both come from cluster.yaml, which tracks the
-    # running cluster. With the version unchanged this reinstalls the node on
-    # its profile's current schematic, which is how a schematic change (an
-    # added extension, a kernel arg) reaches a node. tuppr does not do that:
-    # it acts on a version mismatch only.
-    #
-    # powercycle matches the TalosUpgrade policy in
-    # kubernetes/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml.
+    # Also the way to bring a changed schematic to a node, which tuppr does not do. powercycle as
+    # in tuppr's talosupgrade.yaml.
     cmd: >-
       talosctl --nodes {{.IP}} upgrade
       --image="factory.talos.dev/installer/{{.SCHEMATIC}}:{{.TALOS_VERSION}}"

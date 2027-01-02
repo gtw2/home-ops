@@ -1,21 +1,6 @@
 ---
-# The hard set. tasks.yaml tells whether a model works here at all; this one is
-# for choosing between models that do. README.md, "The hard set".
-#
-# Each entry is one review finding and two versions of the code it is about:
-# `code`, for which the finding is `truth`, and the same code after `flip`, for
-# which it is the opposite. A model that always agrees with a finding, or always
-# doubts it, gets half. The answer is one word on the last line, so nothing is
-# scored by keyword.
-#
-# `source` is the pull request where kritika made the finding, right or wrong,
-# or the file that taught us the trap; "own" is a trap of the same kind.
-# `checked` says how both answers were verified: by running that code, or, where
-# it says so, against the tool's source or documentation.
-#
-# Adding a pair: the finding has to be true for one version and false for the
-# other exactly as worded, and no comment may give it away. Run both. Entries
-# that every model gets right every time measure nothing: leave them out.
+# For choosing between models that work here; tasks.yaml shows whether one does. Fields and how to
+# add a pair: README.md, "The hard set"
 
 run:
   repeat: 3

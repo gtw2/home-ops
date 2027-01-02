@@ -2,18 +2,8 @@
 # yaml-language-server: $schema=https://taskfile.dev/schema.json
 version: '3'
 
-# Tasks for managing Minecraft creative-clone worlds.
-#
-# Naming convention (any server family that has a creative variant works, not just vanilla/create):
-#   Source StatefulSet: minecraft-<SOURCE>            (e.g. minecraft-vanilla)
-#   Target StatefulSet: minecraft-<SOURCE>-creative
-#   Target PVC:         minecraft-<SOURCE>-creative   (RWO, ceph-block, RBD CoW clone of source PVC)
-#
-# Runtime assumptions:
-#   - Source has RCON enabled (itzg default) with RCON_PASSWORD env from its secret.
-#   - Both source and target StatefulSets may be at replicas: 0 (mc-router scale-from-zero).
-#     The task wakes the source for the RCON dance and restores its prior replica count.
-#   - SIZE defaults to whatever the source PVC currently requests; override with SIZE=...
+# Creative copies of Minecraft worlds: server and volume are both called
+# minecraft-<SOURCE>-creative. kubernetes/apps/games/minecraft/README.md
 
 vars:
   MC_RESOURCES_DIR: '{{.ROOT_DIR}}/.taskfiles/minecraft/resources'

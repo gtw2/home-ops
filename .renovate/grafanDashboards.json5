@@ -9,12 +9,8 @@
   },
   customManagers: [
     {
-      // GrafanaDashboards here pin a grafana.com dashboard by its download
-      // URL, revision included. The earlier pattern looked for the Grafana
-      // Helm chart's gnetId/revision values, which nothing in this repo uses,
-      // so it matched nothing and the Envoy dashboards sat on revision 1.
-      // The template rewrites the whole URL: the default would replace every
-      // copy of the old revision in it, dashboard id included.
+      // Dashboards are pinned by their grafana.com URL, revision included. The template rewrites
+      // the whole URL, or the dashboard's id could change too.
       description: "Process Grafana dashboards",
       customType: "regex",
       managerFilePatterns: ["/(^|/)kubernetes/.+\\.ya?ml$/"],

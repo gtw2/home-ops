@@ -44,9 +44,8 @@ tasks:
       NAME: '{{.NAME | default ""}}'
       KEEP: '{{.KEEP | default "false"}}'
       GAMESTREAM_HOST: '{{.GAMESTREAM_HOST}}'
-    # op is not pinned in .mise.toml: on Linux the desktop app's sign-in only
-    # trusts the packaged binary (setgid onepassword-cli). qrencode has no
-    # release binaries for mise to fetch.
+    # Not from mise: on Linux the 1Password app trusts only the packaged op, and qrencode has no
+    # releases.
     preconditions:
       - sh: which op
         msg: 'op, the 1Password CLI, is missing: install it from your package manager (https://developer.1password.com/docs/cli/get-started/)'
