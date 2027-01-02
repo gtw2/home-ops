@@ -1,6 +1,6 @@
 ---
-# The model API is public with a key; every other path answers only home and the VPN. Never name a
-# route "litellm": the operator deletes it. ../README.md#who-can-reach-what
+# The model API is public with a key. Except for a health check, the rest answers only home and the
+# VPN. Never name a route "litellm": the operator deletes it. ../README.md#who-can-reach-what
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

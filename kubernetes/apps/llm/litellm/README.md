@@ -19,6 +19,7 @@ app/dashboard/          Grafana dashboards
 - **The model API** (`/v1/chat/completions`, `/v1/models` and so on) is public
   and needs a key, so coding tools work from anywhere. To publish another path,
   add it to the list in `httproute.yaml`.
+- **`/health/liveliness`** is public without a key, for the Gatus check.
 - **Everything else**, the admin UI included, answers only at home and on the
   VPN.
 - **`/metrics`** is refused. It needs no login and shows email addresses, client
@@ -51,6 +52,8 @@ Clients ask for a model by its real name, so change these in the same commit:
 - memini and Open WebUI's task model
 - the `models` of the keys in `app/virtualkeys/`
 - for the 3090, `model_group_retry_policy` in `app/litellmproxy.yaml`
+- for the Framework, the conversation agent in Home Assistant's UI, which git
+  does not cover ([Voice](../README.md#voice))
 
 Flash-Next also needs the BIOS memory carve-out at its minimum
 ([docs/talos.md](../../../../docs/talos.md)). It keeps the node at about 92% of
@@ -58,7 +61,8 @@ its memory, so it needs a Silence for `NodeMemoryHighUtilization` on `framework`
 
 ### The Framework
 
-NemoChonk Nano against Flash-Next, both on gufo 0.46.0 at low effort:
+NemoChonk Nano against Flash-Next, at low effort on gufo 0.46.0. Flash-Next's
+two `task llm:eval` scores are from 0.45.0:
 
 | | NemoChonk | Flash-Next |
 |---|---|---|
@@ -114,8 +118,9 @@ It writes 122 tok/s on a short prompt, 59 at 135k tokens and 44 at 218k.
 ## Metrics
 
 `app/prometheusrule.yaml` gives every engine's metrics the same `llm:*` names.
-The Local AI and Games and AI dashboards and homepage read only those, so a new
-engine is added there and nowhere else. Until then its panels are empty.
+The engine panels of the Local AI and Games and AI dashboards and homepage read
+those, so a new engine is added there and nowhere else. Until then they are
+empty. Local AI's panels about the proxy read LiteLLM's own metrics.
 
 llama.cpp and gufo leave reused tokens out of their prompt count; Strata and
 QEngine include them. Three things are left out because the engines mean

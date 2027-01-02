@@ -1,8 +1,9 @@
 # whisper
 
 Speech-to-text for the voice assistant (through LiteLLM) and for Open WebUI's
-dictation (directly). English only; for other languages use
-`ggml-small-q8_0.bin`.
+dictation (directly). English only. For other languages use
+`ggml-small-q8_0.bin`, in two places in `app/helmrelease.yaml`: the download with
+its checksum, and the server's `--model`.
 
 ## Why small.en
 

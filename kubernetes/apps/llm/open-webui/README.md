@@ -12,11 +12,14 @@ is hidden. Two things to know:
   when Authentik is down. An old local account keeps its password until it is
   deleted under Admin > Users, and a first Authentik login with the same email
   address attaches to it.
-- **On an empty database** the first Authentik login becomes the admin.
+- **On an empty database** the first Authentik login becomes the admin, whatever
+  their group. After a rebuild, sign in as an admin before friends can reach it.
 
-Roles and groups come from Authentik at every login. Only `authentik Admins`
-become admins, who can use the Cluster tools. Models are granted to groups in
-the UI, and those grants live in the database.
+Otherwise roles and groups come from Authentik at every login. Only
+`authentik Admins` become admins, who can use the Cluster tools. Someone in other
+groups only is refused, but if Authentik sends no groups at all, an existing
+account keeps the role it had. Models are granted to groups in the UI, and those
+grants live in the database.
 
 ## Memory
 
