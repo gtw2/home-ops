@@ -78,7 +78,9 @@ rules:
   - id: short-comments
     rule: >-
       A comment is two lines at most. Flag a longer one that a change adds;
-      its detail belongs in the README.md next to the app.
+      its detail belongs in the README.md next to the app. Upstream's own
+      comments in copied config files (minecraft/*/config,
+      sdtd/app/settings.conf) are fine.
   - id: explained-values
     rule: >-
       Comments and the README.md next to an app explain why a value was chosen.

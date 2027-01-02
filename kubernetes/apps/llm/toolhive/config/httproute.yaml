@@ -6,7 +6,7 @@ metadata:
   name: mcp-gateway
   annotations:
     # envoy-internal routes are guarded: this only checks that the name resolves. Do not add
-    # conditions or a url. Real health is the status of the MCPServer resources.
+    # conditions or a url. Real health is the status of the VirtualMCPServer.
     gatus.home-operations.com/endpoint: |-
       group: internal
 spec:

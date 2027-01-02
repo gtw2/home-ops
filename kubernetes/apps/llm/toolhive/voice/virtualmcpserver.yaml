@@ -30,7 +30,7 @@ spec:
           overrides:
             query_prometheus:
               # Ready-made queries make the answers fast and right. Add one when a question goes
-              # wrong.
+              # wrong. ../README.md#voice-queries
               description: |
                 Query Prometheus with a PromQL expression.
                 Use this first for health, usage, restarts, backups and whether an app runs. Always set queryType to "instant", or it fails. Good queries here, to copy as they are:

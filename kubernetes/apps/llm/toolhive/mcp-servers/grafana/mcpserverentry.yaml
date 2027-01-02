@@ -5,8 +5,8 @@ kind: MCPServerEntry
 metadata:
   name: grafana
 spec:
-  # Runs in observability, next to Grafana and its token. Keep the short host name: toolhive rejects
-  # anything that contains "cluster.local".
+  # Runs in observability, next to Grafana and its token. Keep the short host name: an entry rejects
+  # names that end in .svc.cluster.local.
   remoteUrl: http://mcp-grafana.observability:8000/mcp
   transport: streamable-http
   # mcp-grafana wants a token from every caller, the gateway's health checks included.

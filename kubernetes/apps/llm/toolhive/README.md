@@ -31,6 +31,11 @@ voice/          the voice assistant's own small gateway
 | `memini` | the memory store | Open WebUI's client key |
 | `kubesearch` | public home-ops repositories, outside the cluster | none |
 
+The Home Assistant token is the one credential to make by hand: create a
+long-lived access token in Home Assistant (Profile > Security) and put it in
+`HOMEASSISTANT_TOKEN` on the 1Password item `home-assistant`. `ha` does not start
+without it.
+
 `ha`, `arr`, `seerr` and `memini` can change things; the others cannot.
 
 `grafana`, `memini` and `kubesearch` are an `MCPServerEntry`: they run somewhere
@@ -39,13 +44,14 @@ npm fetches a pinned package at every start, and they do not start without npm.
 
 ## Access
 
-The gateway and the servers ask for no login at the pod. Two things protect
-them:
+The gateways ask for no login themselves, and most servers do not either.
+Grafana and Memini want a token, which the gateway adds from their server entry.
+Two things decide who reaches a gateway:
 
-- From the LAN, `config/securitypolicy.yaml` checks the `x-api-key` header. If
-  its Secret is missing, Envoy does not enforce the policy and the route is
-  open. After a change, `curl -so /dev/null -w '%{http_code}\n'
-  https://mcp.${SECRET_DOMAIN}/mcp` must print 401.
+- From the LAN, `config/securitypolicy.yaml` checks the `x-api-key` header.
+  The key is `MCP_GATEWAY_API_KEY` in the 1Password item `toolhive`. Without
+  that Secret Envoy answers 500. After a change, `curl -so /dev/null -w
+  '%{http_code}\n' https://mcp.${SECRET_DOMAIN}/mcp` must print 401.
 - In the cluster, `config/networkpolicy.yaml` lists who may connect. Only
   callers belong there; replies need no entry.
 
@@ -74,15 +80,30 @@ node. Measured on 423 tool descriptions: median 136 tokens, longest 5332.
 - **Slots:** 16 reached 12GiB at peak, against 4GiB idle. 4 slots were too slow
   (1.03 descriptions a second) and 32 would need about 20GiB.
 - **After a model change:** check that searches still find the right tool. Wrong
-  pooling gives no error.
+  pooling gives no error. [Memini](../memini/app/helmrelease.yaml) uses the same
+  endpoint and expects 1024 dimensions, so check that it still finds memories.
+
+## Voice queries
+
+`voice/virtualmcpserver.yaml` puts ready-made PromQL in the description of
+`query_prometheus`. They were tried on NemoChonk with 16 spoken questions.
+Without them:
+
+- "Is Ceph healthy" took 10 seconds instead of 2.
+- Restarted pods were miscounted.
+- One lookup returned more than the model's context holds, which Home Assistant
+  reports as an error.
+
+The query for broken pods wants them not ready for 10 minutes and leaves out
+jobs. Otherwise pods that are still starting and finished backups look broken.
 
 ## Adding a server
 
 1. Create `mcp-servers/<name>/` with an `MCPServer`, or an `MCPServerEntry` for
-   something that already runs elsewhere, and `groupRef: mcp-tools`.
+   something that already runs elsewhere. Both need `groupRef: {name: mcp-tools}`.
 2. Add a Kustomization to `ks.yaml` that depends on `toolhive-config`.
-3. If it runs in another namespace, use the short host name
-   (`http://mcp-grafana.observability:8000/mcp`): toolhive rejects any host that
-   contains `cluster.local`.
+3. In an `MCPServerEntry`, use the Service's short name
+   (`http://mcp-grafana.observability:8000/mcp`): it rejects names that end in
+   `.svc.cluster.local`.
 
 The gateway finds it by itself and prefixes its tools with the server's name.
