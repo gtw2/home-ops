@@ -15,10 +15,8 @@ spec:
         seccompProfile: { type: RuntimeDefault }
     controllers:
       factorio:
-        # Left out of the manifest so a warden Stop survives a Helm upgrade: with
-        # a value here, every upgrade sets it back. Deployments only. On a
-        # StatefulSet this chart renders an empty `replicas:`, which wakes the
-        # server on every upgrade instead.
+        # Left out, so a server stopped in warden stays stopped through a Helm upgrade. This works
+        # only on a Deployment.
         replicas: null
         annotations:
           reloader.stakater.com/auto: "true"
@@ -26,10 +24,8 @@ spec:
           app:
             image:
               repository: factoriotools/factorio
-              # Clients must run exactly this version and saves migrate forward
-              # only: move to a new minor (2.0 -> 2.1) only once every player
-              # has it, with the save backed up. Renovate holds those bumps on
-              # the Dependency Dashboard until approved (.renovaterc.json5).
+              # Players need exactly this version, and a save cannot go back. Move to a new minor
+              # only when everyone has it, with the save backed up.
               tag: stable-2.0.69@sha256:feeebedf6754969a43d7c08a48fc9508b2d91b34f5cbf1e120740b3fbdf3a75e
             env:
               TZ: ${TIMEZONE}
@@ -51,18 +47,15 @@ spec:
         annotations:
           io.cilium/lb-ipam-ips: 10.10.40.146
           warden.dev/enabled: "true"
-          # Factorio speaks no A2S; warden shows lifecycle from Kubernetes
-          # with no player count. 27015/tcp is RCON, the admin console, not a
-          # status query.
+          # Factorio answers no status query, so warden shows no player count. 27015/tcp is the
+          # admin console.
           warden.dev/game: "factorio"
           warden.dev/control: "true"
           warden.dev/channels: "steam-servers"
           # The game port on the LoadBalancer. Swap for a public hostname if
           # this ever gets a DNS record, as palworld has.
           warden.dev/address: "factorio.${SECRET_GAMING_DOMAIN}:34197"
-          # Split horizon: unifi-dns answers the LAN with the LoadBalancer
-          # address; cloudflare-dns has no service source, so the public
-          # record keeps pointing at the towonel edge.
+          # Only for the LAN. The public record points at the towonel edge.
           external-dns.alpha.kubernetes.io/hostname: factorio.${SECRET_GAMING_DOMAIN}
           # Factorio resolves hostnames in Connect to address, so the name is
           # genuinely usable here rather than decorative.
@@ -70,10 +63,7 @@ spec:
           towonel.io/tunnel-ref: network/home-ops
           towonel.io/factorio-game.udp: "true"
           towonel.io/factorio-game.public-port: "34197"
-          # factorio-query is deliberately not tunnelled: it is RCON, and on
-          # the edge it was the admin console open to the internet behind
-          # only the image's generated password. Nothing remote needs it -
-          # the image's own `rcon` works from kubectl exec.
+          # Never tunnel factorio-query: it is the admin console.
         ports:
           factorio-game:
             enabled: true

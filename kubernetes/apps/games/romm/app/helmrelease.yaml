@@ -10,11 +10,8 @@ spec:
     name: app-template
   interval: 30m
   maxHistory: 3
-  # Outlasts the startup probe's 25m. RomM runs its migrations before it
-  # listens, and upstream warns they can take 15-20 minutes on a large
-  # library. On the default 5m the upgrade would fail and the cluster-wide
-  # remediation would roll back with recreate, killing the migration and
-  # starting the old version against a half-migrated database.
+  # Longer than the startup probe's 25m. A timeout during a migration would roll back to the old
+  # version on a half-changed database.
   timeout: 30m
   values:
     defaultPodOptions:
@@ -64,11 +61,7 @@ spec:
                   secretKeyRef:
                     name: romm-postgres-app
                     key: password
-              # Downloads need a logged-in session or credentials. With this
-              # true, /api/roms/<id>/content answered anyone on the public
-              # route, and the ids are sequential. If a handheld or other
-              # client stops downloading after this, it was relying on that;
-              # give it credentials, or reach RomM through envoy-internal.
+              # With true, anyone could download from the public route by counting up the ids.
               DISABLE_DOWNLOAD_ENDPOINT_AUTH: false
               DISABLE_USERPASS_LOGIN: false
               ENABLE_RESCAN_ON_FILESYSTEM_CHANGE: "true"
@@ -84,21 +77,12 @@ spec:
               SCHEDULED_RESCAN_CRON: "0 3 * * *"
               LAUNCHBOX_API_ENABLED: "true"
               ROMM_DB_DRIVER: postgresql
-              # Browsers only reach RomM over HTTPS (envoy-external), so the
-              # session and CSRF cookies can be marked Secure. The homepage
-              # widget's in-cluster HTTP call uses a bearer token, not a cookie.
+              # Browsers reach RomM only over HTTPS. The homepage widget uses a token, not a
+              # cookie.
               ROMM_SESSION_SECURE_COOKIE: "true"
-              # /run is an emptyDir for the read-only root filesystem below.
-              # The kubelet creates it root-owned and world-writable, which
-              # s6-overlay's preinit refuses as a non-root user unless this
-              # is set.
+              # The image refuses to start on /run as an emptyDir unless this is set.
               S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES: "1"
-              # Chunked web uploads stage 10MiB parts under resources/tmp on the
-              # 8Gi data PVC by default, and RomM only clears an abandoned one
-              # after a fixed 24h. Four parallel uploads stalled at ~1.8GiB each
-              # filled it on 2026-10-17. /tmp is the node-disk emptyDir (~500GB
-              # free); the cache already defaults to /tmp/romm/cache, and
-              # finished uploads assemble straight into the NFS library.
+              # Uploads wait here in parts. On the 8Gi data volume, a few stalled ones filled it.
               ROMM_TMP_PATH: /tmp/romm
               # RomM's own Dragonfly (components/dragonfly), on its default db 0.
               REDIS_HOST: romm-dragonfly.games.svc.cluster.local
@@ -118,9 +102,7 @@ spec:
               liveness: &probes
                 enabled: true
               readiness: *probes
-              # Port 8080 stays closed while `alembic upgrade head` runs, and a
-              # restart re-runs the migration from the start. 300 x 5s = 25m
-              # covers the 15-20 minutes upstream warns a migration can take.
+              # 25m: a migration can take 20, and a restart begins it again.
               startup:
                 enabled: true
                 spec:
@@ -132,22 +114,8 @@ spec:
                 memory: 500Mi
               limits:
                 memory: 2Gi
-            # RomM unpacks and hashes uploaded files, so this is the container
-            # an exploited parser would run in. It already runs as uid 1000
-            # with no effective capabilities, and the image has no setuid,
-            # setgid or file-capability binaries (checked in 5.4.1), so
-            # neither the privilege-escalation nor the capabilities setting
-            # changes what RomM itself can do; they take away what an
-            # attacker could regain.
-            #
-            # The root filesystem is read-only. The image leaves
-            # /etc/gunicorn/gunicorn.conf.py world-writable, and gunicorn runs
-            # that file as Python whenever s6 restarts the server, so a
-            # writable root is a place to plant code. Outside its volumes
-            # RomM writes only /run (s6) and /etc/nginx/conf.d (nginx's
-            # envsubst), both on the tmp emptyDir below; nginx keeps its temp
-            # and pid files in /tmp. Checked in 5.5.2, in the image's docker/
-            # scripts and with a find over the running pod.
+            # RomM unpacks uploads, so an exploit would run here. Read-only root, because gunicorn
+            # runs a world-writable file as code; RomM writes only to the mounts below.
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -176,9 +144,7 @@ spec:
           gethomepage.dev/weight: "60"
           gethomepage.dev/widget.type: romm
           gethomepage.dev/widget.url: http://romm.games:8080
-          # RomM 5.5 put /api/stats behind the roms.read scope; unauthenticated,
-          # the widget gets 401. The token is a RomM client token with only
-          # roms.read, from the romm item (homepage's ExternalSecret).
+          # A RomM client token with only roms.read; without it the widget gets 401.
           gethomepage.dev/widget.headers.Authorization: "{{ `Bearer {{HOMEPAGE_VAR_ROMM_TOKEN}}` }}"
     persistence:
       config:
@@ -197,13 +163,8 @@ spec:
                 subPath: assets
               - path: /romm/resources
                 subPath: resources
-      # Uploads stage their chunks under /tmp (ROMM_TMP_PATH) until the whole
-      # file is assembled, and archives are unpacked here. Without a limit an
-      # archive that unpacks to a huge size fills the node disk and gets other
-      # pods on the node evicted; with one, only this pod is evicted. The
-      # largest file in the library is 25.8GiB (2026-11-27), so 64Gi fits two
-      # of those uploading at once. /run and /etc/nginx/conf.d live here too,
-      # for the read-only root filesystem; together they hold a few KiB.
+      # Uploads are put together here. The limit fits two of the largest files and keeps a bad
+      # archive from filling the node's disk.
       tmp:
         type: emptyDir
         sizeLimit: 64Gi

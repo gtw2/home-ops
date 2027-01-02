@@ -1,10 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/issuer_v1.json
-#
-# GameStream's server certificate. Moonlight pins whatever certificate it sees
-# when it pairs and never checks a name or a CA, so self-signed is what every
-# GameStream host uses. What matters is that it stays the same: a new one means
-# re-pairing every client. Hence the long duration, and a key that is kept.
+# Moonlight remembers this certificate when it pairs, so a new one means pairing every device
+# again. Self-signed is normal here.
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:

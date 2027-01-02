@@ -7,10 +7,8 @@ resources:
   - ./mutatingadmissionpolicy.yaml
   - ./networkpolicy.yaml
 configMapGenerator:
-  # A shell script: Flux's postBuild would read its ${GPU_GUARD_GRACE:-60}
-  # and friends as its own variables, fail on them in strict mode, and stop
-  # the whole apply. The name keeps its hash, so a change to the script rolls
-  # the guard rather than editing a file a running shell is reading.
+  # Flux would otherwise try to fill in the script's ${...} and fail. The hash in the name restarts
+  # the guard when the script changes.
   - name: gpu-guard
     files:
       - ./resources/gpu-guard.sh

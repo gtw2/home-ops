@@ -27,7 +27,5 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      # /config holds the SteamCMD install as well as the saves - the image
-      # warns below 8GB free before downloading - plus its rotating autosaves
-      # and the copies it takes into /config/backups on every start.
+      # Holds the game itself, the saves and their copies.
       KOPIUR_CAPACITY: 30Gi

@@ -1,9 +1,6 @@
 ---
-# Creative copy of the vanilla world.
-# - Scaled 0→1 by mc-router on /server VanillaCreative; back to 0 after 30m idle.
-# - World is a CoW clone of the vanilla PVC, refreshed via `task minecraft:refresh-creative SOURCE=vanilla`.
-# - Mods + version + image MUST match the survival HR — the cloned world is version-locked.
-#   When updating vanilla, mirror the changes here.
+# Creative copy of the vanilla world. Image, version and mods must match helmrelease.yaml, or the
+# cloned world does not load. ../README.md
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -124,10 +121,8 @@ spec:
               VIEW_DISTANCE: 14
               REMOVE_OLD_MODS: "true"
               MODRINTH_DEFAULT_VERSION_TYPE: release
-              # Must match vanilla's mod list so the cloned world loads cleanly
-              # See vanilla/helmrelease.yaml for the rationale on the
-              # fabricexporter pin. Comments must stay outside the |- block —
-              # itzg parses lines inside as project slugs.
+              # Must match helmrelease.yaml, which explains the fabricexporter pin. No comments
+              # inside the list: each line is read as a project.
               MODRINTH_PROJECTS: |-
                 fabric-api
                 luckperms:OrIs0S6b

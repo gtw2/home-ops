@@ -12,9 +12,7 @@ spec:
   values:
     defaultPodOptions:
       securityContext:
-        # Rootless: init.sh skips its usermod/chown/gosu path when not root, and
-        # only accepts a non-root uid that matches the image's steam user
-        # (1000:1000). /config is already 1000-owned in the image.
+        # The image accepts only this uid when it does not run as root.
         runAsUser: 1000
         runAsGroup: 1000
         runAsNonRoot: true
@@ -23,10 +21,8 @@ spec:
         seccompProfile: { type: RuntimeDefault }
     controllers:
       satisfactory:
-        # Left out of the manifest so a warden Stop survives a Helm upgrade: with
-        # a value here, every upgrade sets it back. Deployments only. On a
-        # StatefulSet this chart renders an empty `replicas:`, which wakes the
-        # server on every upgrade instead.
+        # Left out, so a server stopped in warden stays stopped through a Helm upgrade. This works
+        # only on a Deployment.
         replicas: null
         annotations:
           reloader.stakater.com/auto: "true"
@@ -38,22 +34,13 @@ spec:
               tag: v1.10.0@sha256:ca895e72c78a586c4b9f50774a852f53915dc7299977af5ba26978607fad9213
             env:
               TZ: ${TIMEZONE}
-              # Not the 7777/8888 defaults: dragonwilds already holds 7777/udp
-              # on the towonel edge, and every public port there is a single
-              # listener shared by all games. The game port carries both the
-              # game (UDP) and the HTTPS API the Server Manager talks to (TCP),
-              # so it has to move as a pair.
-              #
-              # The messaging port can keep 8888 - dragonwilds' 8888 is UDP,
-              # this one is TCP. run.sh passes it as both -ReliablePort and
-              # -ExternalReliablePort, and clients learn it from the server, so
-              # only the game port is ever typed in.
+              # Not the default 7777, which dragonwilds uses on the towonel edge. The game (UDP)
+              # and its API (TCP) must share one number. Players type only this one.
               SERVERGAMEPORT: &gameport 7778
               SERVERMESSAGINGPORT: &msgport 8888
               MAXPLAYERS: "8"
-            # No secret: the server name, admin password and join password are
-            # all set in-game when the server is first claimed through the
-            # Server Manager, and live in the save, not the environment.
+            # No secret: name and passwords are set in the game when the server is claimed, and
+            # live in the save.
             probes:
               liveness:
                 enabled: false
@@ -76,11 +63,8 @@ spec:
         annotations:
           io.cilium/lb-ipam-ips: 10.10.40.151
           warden.dev/enabled: "true"
-          # Online from the unauthenticated Lightweight Query (UDP) on the
-          # game port; the player count from the HTTPS API (TCP, same port)
-          # only once QUERYAUTH_SATISFACTORY holds a server.GenerateAPIToken
-          # token. Unset, the panel still reaches Online with the count as -.
-          # Needs warden 0.1.11; older releases treat it as Kubernetes-only.
+          # The player count needs an API token in QUERYAUTH_SATISFACTORY; without it warden shows
+          # a dash.
           warden.dev/game: "satisfactory"
           warden.dev/query-port: "7778"
           warden.dev/query-auth-env: "QUERYAUTH_SATISFACTORY"
@@ -88,13 +72,9 @@ spec:
           warden.dev/channels: "steam-servers"
           warden.dev/password-env: "JOIN_SATISFACTORY"   # join password, spoilered on the panel
           warden.dev/address: "satisfactory.${SECRET_GAMING_DOMAIN}:7778"
-          # Split horizon: unifi-dns answers the LAN with the LoadBalancer
-          # address; cloudflare-dns has no service source, so the public
-          # record keeps pointing at the towonel edge.
+          # Only for the LAN. The public record points at the towonel edge.
           external-dns.alpha.kubernetes.io/hostname: satisfactory.${SECRET_GAMING_DOMAIN}
-          # Same port on both protocols is intentional - the game is UDP and
-          # the HTTPS API is TCP on 7778, and the edge binds them as separate
-          # listeners.
+          # 7778 twice on purpose: UDP for the game, TCP for its API.
           towonel.io/tunnel: enable
           towonel.io/tunnel-ref: network/home-ops
           towonel.io/sf-game.udp: "true"

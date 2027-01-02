@@ -102,9 +102,7 @@ spec:
               # Performance
               JVM_XX_OPTS: -XX:MaxRAMPercentage=75
               JVM_DD_OPTS: disable.watchdog:true
-              # Flat hub with WorldEdit + LuckPerms + voice — heap stays small.
-              # JVM overhead pushes RSS to ~1.4× heap, hence the 1536Mi memory
-              # limit further down.
+              # Java needs about 1.4 times this in total, hence the limit of 1536Mi below.
               MAX_MEMORY: 1024M
               USE_AIKAR_FLAGS: "true"
               SNOOPER_ENABLED: "false"
@@ -114,22 +112,14 @@ spec:
               ## Mods
               REMOVE_OLD_MODS: "true"
               MODRINTH_DEFAULT_VERSION_TYPE: release
-              # unifiedmetrics:Ypqt7eH1 is UnifiedMetrics 0.3.8 (Apr 2023), the
-              # latest release on Modrinth — no version tagged for MC 1.21.x
-              # exists. Pinning the version ID bypasses itzg's game-version
-              # filter. The plugin uses stable Bukkit/Paper APIs (TPS, online
-              # players, heap), so it loads on newer Paper versions without
-              # NMS breakage. NB: comments inside the |- block are parsed as
-              # project slugs by itzg, so they have to live outside it.
+              # unifiedmetrics is pinned by version ID, since no release names this Minecraft
+              # version. Never put a comment inside the list: each line is read as a project.
               MODRINTH_PROJECTS: |-
                 luckperms:OrIs0S6b
                 signedvelocity
                 simple-voice-chat
                 unifiedmetrics:Ypqt7eH1
                 worldedit
-              # signedvelocity:TKC72r9l
-              # discordsrv
-              # PLUGINS: |-
               ENABLE_QUERY: "true"
               EXISTING_OPS_FILE: SYNCHRONIZE
             envFrom:
@@ -146,9 +136,8 @@ spec:
                 cpu: 100m
                 memory: 768Mi
               limits:
-                # No CPU limit: throttling kills MC tick rate. Memory limit
-                # leaves ~512Mi headroom over MAX_MEMORY for JVM metaspace,
-                # direct buffers, and threads.
+                # No CPU limit: it would slow the game. About 512Mi above MAX_MEMORY for Java
+                # itself.
                 memory: 1536Mi
     service:
       minecraft:
