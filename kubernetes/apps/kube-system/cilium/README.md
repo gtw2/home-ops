@@ -36,13 +36,19 @@ These pods are left out of the rules because they need one of them:
   every pod in the cluster would lose all its outgoing traffic.
 - **A deny wins over any allow**, so an exception has to be left out of the
   selector. An allow rule does not help.
+- **Nodes are not covered** by the address rules, while `policy-cidr-match-mode`
+  is unset in Cilium's settings.
 - **Host network traffic is not covered:** NFS mounts and the Talos UPS client
   work as before.
 - **On the gateway**, DNS, UDP and ping stay open. Home Assistant also has an
   address on the IoT VLAN itself, which these rules do not see.
 
-To see what is being dropped on a node:
+To see what is being dropped for a pod:
 
 ```sh
-kubectl -n kube-system exec <cilium pod> -- cilium-dbg monitor --type drop
+pod=the-pods-name; ns=its-namespace
+node=$(kubectl -n "$ns" get pod "$pod" -o jsonpath='{.spec.nodeName}')
+cilium=$(kubectl -n kube-system get pod -l k8s-app=cilium \
+  --field-selector spec.nodeName="$node" -o name)
+kubectl -n kube-system exec "$cilium" -- cilium-dbg monitor --type drop
 ```
