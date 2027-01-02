@@ -1,12 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
-#
-# The login for code-server, which has none of its own (--auth none in
-# helmrelease.yaml). networkpolicy.yaml keeps pods from going around it, and
-# --bind-addr keeps the IoT VLAN from doing so.
-#
-# Who may log in is decided in authentik:
-# security/authentik/app/blueprints/hass-code.yaml.
+# The login for code-server, which has none of its own. Who may log in:
+# security/authentik/app/blueprints/hass-code.yaml
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:
@@ -32,13 +27,8 @@ spec:
     # Not sent along with what another site's page posts here.
     cookieConfig:
       sameSite: Lax
-  # Commands only from code-server's own pages: browsers say where one comes
-  # from. code-server checks that itself for the shell, but not for what it
-  # passes on to other ports of the pod (/proxy/<port>), so a page from
-  # elsewhere could reach Home Assistant from localhost (local test on 4.151.0,
-  # 2026-12-22). That includes the other apps on this domain, which sameSite
-  # does not cover. GET and HEAD still work from any page of theirs, also to
-  # those ports, but it cannot see the answer.
+  # Changes only from code-server's own pages. Without this, a page elsewhere could reach Home
+  # Assistant through its /proxy/<port>.
   authorization:
     defaultAction: Deny
     rules:

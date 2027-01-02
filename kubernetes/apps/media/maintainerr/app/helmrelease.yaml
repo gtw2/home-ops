@@ -44,9 +44,8 @@ spec:
                 cpu: 5m
                 memory: 128Mi
               limits:
-                # Node caps its heap at about half of this: 816 MiB here, 268
-                # at 512Mi (3.36.0, Node 26). At 268 the TV rule ran out of
-                # heap seconds into almost every run and never finished.
+                # Node uses about half of this. At 512Mi the TV rule ran out of memory and never
+                # finished.
                 memory: 1536Mi
     persistence:
       data:

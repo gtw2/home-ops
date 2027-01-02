@@ -1,15 +1,6 @@
 ---
-# The family page: the Home tab of the internal dashboard (../app), for people
-# outside the LAN.
-#
-# Every tile is written out here instead of discovered from the routes'
-# annotations. Discovery shows an annotated route on every instance unless the
-# route says otherwise, so the next admin app would turn up on this page. It
-# also needs a token for the cluster. No widgets either: they need the apps'
-# API keys, and this pod is to hold none.
-#
-# An app added here has to be on envoy-external, and needs a rule in
-# networkpolicy.yaml for its status dot.
+# The family page, for people outside the LAN. Every tile is written out, so no admin app can turn
+# up here. Adding one: ../README.md#the-family-page
 apiVersion: v1
 kind: ConfigMap
 metadata:

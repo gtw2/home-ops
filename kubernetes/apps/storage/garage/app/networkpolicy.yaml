@@ -1,15 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# Only envoy-internal may connect to the web UI, because that is where the login
-# is (securitypolicy.yaml). Without this any pod could call garage-webui.storage
-# and use Garage's admin token. The kubelet's probes come from the pod's own
-# node, which Cilium always lets in.
-#
-# The web UI only. Garage itself is not selected: the databases and oCIS use
-# its S3 port, and both its ports ask for a key or a token.
-#
-# Ingress only: egress is untouched.
+# Only envoy-internal, where the login is: the web UI holds Garage's admin token. Garage itself
+# stays open, because both its ports want a key.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

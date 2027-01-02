@@ -6,12 +6,8 @@ metadata:
   name: immich
 spec:
   interval: 1h
-  # Outlasts the server's 15m startup probe, which is the ceiling on the
-  # migrations Immich runs before it listens. Helm waits for the rollout
-  # (default 5m) and the Deployment has its own progress deadline (600s by
-  # default; raised below). Either firing first fails the upgrade, and the
-  # cluster-wide remediation then rolls back with recreate, starting the old
-  # image against the migrated schema.
+  # Longer than the startup probe's 15m. A timeout during a migration would roll back to the old
+  # version on a changed database.
   timeout: 20m
   chartRef:
     kind: OCIRepository
@@ -48,12 +44,8 @@ spec:
           configmap.reloader.stakater.com/reload: immich-configmap
         pod:
           enableServiceLinks: false
-          # The iGPU, for ffmpeg's Quick Sync encoding (ffmpeg.accel: qsv in
-          # immich-config.yaml). Without a device Immich falls back to
-          # software. The claim also keeps the pod on the MS-01s (talos-1 to
-          # talos-4), the only nodes that can allocate one: Pending here means
-          # no iGPU or no driver. renderD128 is mode 0666 on the nodes, so no
-          # extra group.
+          # The iGPU, for video encoding. Also keeps the pod on the MS-01s, so Pending here means
+          # no iGPU or no driver.
           resourceClaims:
             - name: gpu
               resourceClaimTemplateName: immich-igpu
@@ -65,16 +57,8 @@ spec:
             fsGroupChangePolicy: OnRootMismatch
         containers:
           main:
-            # Every Immich container gets this. The server decodes uploaded
-            # photos and videos (sharp/libvips, ffmpeg, exiftool), so it is
-            # where an exploited parser would run, with write access to the
-            # whole photos dataset. The pods already run as uid 3003 with no
-            # effective capabilities, but both images ship Debian's setuid
-            # binaries (su, passwd, mount, chfn and others; checked in
-            # v3.4.2). allowPrivilegeEscalation false stops those from
-            # raising privileges, and dropping ALL empties the bounding set;
-            # Immich uses neither. The root filesystem stays writable: the
-            # paths Immich writes outside its volumes were not mapped.
+            # Immich decodes what people upload, so an exploit would run here. The root filesystem
+            # stays writable, because what it writes there is not known.
             securityContext: &securityContext
               allowPrivilegeEscalation: false
               capabilities:
@@ -117,9 +101,8 @@ spec:
                   timeoutSeconds: 1
                   failureThreshold: 3
               readiness: *serverProbe
-              # Database migrations run before the API listens; an upgrade
-              # that rebuilds the vector index can take minutes. 90 x 10s.
-              # spec.timeout and progressDeadlineSeconds above must outlast it.
+              # 15 minutes for a database migration. spec.timeout and progressDeadlineSeconds must
+              # be longer.
               startup:
                 enabled: true
                 custom: true
@@ -130,12 +113,8 @@ spec:
                   periodSeconds: 10
                   timeoutSeconds: 1
                   failureThreshold: 90
-            # p50 962Mi, p95 1037Mi, peak 1.2Gi over Prometheus' 14 days,
-            # which held no full re-index; thumbnailing and ffmpeg transcodes
-            # of large videos are what grow it. The request is the p95; the
-            # 4Gi limit (the most common across the repos on kubesearch) is
-            # headroom. Without a request, Kubernetes copies the limit and the
-            # scheduler reserves all 4Gi.
+            # Usually about 1Gi; large videos need more. Without a request the scheduler would
+            # reserve the whole limit.
             resources:
               claims:
                 - name: gpu
@@ -150,10 +129,8 @@ spec:
           configmap.reloader.stakater.com/reload: immich-configmap
         pod:
           enableServiceLinks: false
-          # The iGPU, for the OpenVINO image below: it runs the models on the
-          # GPU when OpenVINO finds one and on the CPU otherwise, and caches
-          # the compiled models beside them in /cache. Like the server's, the
-          # claim keeps the pod on the MS-01s.
+          # The iGPU, for OpenVINO, which uses the CPU when it finds none. Also keeps the pod on
+          # the MS-01s.
           resourceClaims:
             - name: gpu
               resourceClaimTemplateName: immich-igpu
@@ -169,18 +146,13 @@ spec:
             image:
               repository: ghcr.io/immich-app/immich-machine-learning
               tag: v4.0.1-openvino@sha256:c2134c95f5c721825a799852f27be7399bbb3fe84744425dc24ee9c998017ff4
-            # No secret: machine learning reads only MACHINE_LEARNING_*,
-            # IMMICH_HOST/PORT/LOG_LEVEL, NO_COLOR and DEVICE
-            # (immich_ml/config.py, v4.0.0).
+            # No Secret: machine learning reads none of it.
             envFrom:
               - configMapRef:
                   name: immich-configmap
             env:
               MPLCONFIGDIR: "/cache/matplotlib"
-              # v3.3 re-exports the same models in an optimized format; the ML speed
-              # and memory gains only apply to these. Outputs are numerically
-              # equivalent, so no jobs need re-running. Upstream makes v2 the
-              # default in a later release, after which this can be dropped.
+              # The same models in a faster format. Remove this once it is the default.
               MACHINE_LEARNING_MODEL_REVISION: v2
             probes:
               liveness: &mlProbe
@@ -194,15 +166,8 @@ spec:
                   timeoutSeconds: 1
                   failureThreshold: 3
               readiness: *mlProbe
-            # Idle at 289Mi over Prometheus' 14 days: models load on demand
-            # and unload after 5 minutes, and no bulk job (smart search or
-            # face re-index) ran in that window. A re-index holds CLIP and the
-            # face models at once; 4Gi is the most common limit on kubesearch.
-            # The request is that idle plus headroom; without one, Kubernetes
-            # copies the limit and the scheduler reserves all 4Gi. Those
-            # figures are from the CPU image; recheck them after the first
-            # re-index on the iGPU, where OpenVINO's GPU buffers are system
-            # memory too.
+            # 289Mi when idle. Searching or faces for the whole library loads every model at once;
+            # not measured yet.
             resources:
               claims:
                 - name: gpu

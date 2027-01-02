@@ -1,22 +1,5 @@
 ---
-# Least-privilege access for warden, in the `games` namespace only.
-#
-#   READ  — derive lifecycle state and discover annotated Services. No writes.
-#           Only the verbs warden calls (k8s.py and scale.py in gtw2/warden):
-#           grant another with the code that needs it.
-#   SCALE — the only mutation warden makes: patch /scale. Namespace-wide, so
-#           making a game controllable is an annotation and not an RBAC edit.
-#           The 0/1 ceiling is enforced by the ValidatingAdmissionPolicy in
-#           ../guard, not here — RBAC can express which resources, not which
-#           values.
-#
-# The ServiceAccount itself is created by the HelmRelease
-# (`serviceAccount: { warden: {} }`), matching how homepage does it.
-#
-# A full compromise of the bot pod yields exactly: toggle games workloads
-# between 0 and 1 replicas, plus the query passwords already in its own env.
-# It cannot exec, cannot read any Secret through the API, cannot create or
-# delete anything, and cannot touch another namespace.
+# Reads the game servers and scales them, in games only. What a stolen bot could do: ../README.md
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -26,18 +9,14 @@ metadata:
     app.kubernetes.io/instance: warden
     app.kubernetes.io/name: warden
 rules:
-  # Each workload is read by name: its replicas and readyReplicas are the
-  # whole lifecycle state, so warden never lists or watches workloads and
-  # never reads Pods.
+  # By name only: warden never lists workloads and never reads pods.
   - apiGroups: ["apps"]
     resources: ["deployments", "statefulsets"]
     verbs: ["get"]
   - apiGroups: [""]
     resources: ["services"] # annotation-driven discovery: one list per pass
     verbs: ["list"]
-  # NOTE: no `secrets` rule, deliberately. Query passwords reach the bot as
-  # environment variables from warden-secret via envFrom, so warden has zero
-  # Kubernetes access to read Secrets.
+  # No Secrets, on purpose: passwords reach the bot through its environment.
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -48,9 +27,7 @@ metadata:
     app.kubernetes.io/instance: warden
     app.kubernetes.io/name: warden
 rules:
-  # patch alone: warden never reads /scale. Neither does `kubectl scale`
-  # without --current-replicas, so checking the guard by impersonating this
-  # SA with --dry-run=server needs no get here either.
+  # patch is enough: neither warden nor `kubectl scale` reads the scale first.
   - apiGroups: ["apps"]
     resources: ["deployments/scale", "statefulsets/scale"]
     verbs: ["patch"]

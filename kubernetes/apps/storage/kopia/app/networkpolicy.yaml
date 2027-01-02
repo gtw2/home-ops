@@ -1,13 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-#
-# Only envoy-internal may connect, because that is where the login is
-# (securitypolicy.yaml). Without this any pod could call kopia.storage and get
-# every app's backups. The kubelet's probes come from the pod's own node, which
-# Cilium always lets in. kopiur's movers mount the repository themselves and do
+# Only envoy-internal, where the login is: anyone else could read every backup. The backup jobs do
 # not use this server.
-#
-# Ingress only: egress is untouched.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
